@@ -1,0 +1,54 @@
+# ==============================================================================
+# Musika - .gitignore
+# ==============================================================================
+
+# --- Seguridad: nunca subir claves de firma ni secretos ------------------------
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+signing.properties
+secrets.properties
+google-services.json
+.env
+.env.*
+
+# --- Rutas locales (SDK) ------------------------------------------------------
+local.properties
+
+# --- Binarios generados --------------------------------------------------------
+*.apk
+*.apks
+*.aab
+release/
+
+# --- Gradle y compilación ------------------------------------------------------
+.gradle/
+build/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+/captures/
+*.hprof
+
+# Mantener el wrapper y el catálogo de versiones
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+
+# --- IDEs ----------------------------------------------------------------------
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# --- Sistema operativo y temporales -------------------------------------------
+.DS_Store
+._*
+Thumbs.db
+*~
+*.swp
+*.bak
+*.orig
+*.log

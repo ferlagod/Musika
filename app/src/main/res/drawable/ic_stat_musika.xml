@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de estado (notificación, barra de estado, píldora de One UI): auriculares con nota,
+     monocromo y sin las ondas del logo, que a 24 dp solo ensucian. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="1.55" android:scaleY="1.55" android:pivotX="54" android:pivotY="55">
+        <path android:pathData="M31,62 V54 a23,23 0 0 1 46,0 V62" android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" />
+        <path android:pathData="M30,56 h2 a6,6 0 0 1 6,6 v10 a6,6 0 0 1 -6,6 h-2 a6,6 0 0 1 -6,-6 v-10 a6,6 0 0 1 6,-6 z" android:fillColor="#FFFFFFFF" />
+        <path android:pathData="M76,56 h2 a6,6 0 0 1 6,6 v10 a6,6 0 0 1 -6,6 h-2 a6,6 0 0 1 -6,-6 v-10 a6,6 0 0 1 6,-6 z" android:fillColor="#FFFFFFFF" />
+        <path android:pathData="M48,47 l14,-3.5 v4 l-14,3.5 z M48,47 h2.4 v20 h-2.4 z M59.6,44 h2.4 v20 h-2.4 z" android:fillColor="#FFFFFFFF" />
+        <group android:rotation="-20" android:pivotX="46" android:pivotY="67"><path android:pathData="M41.8,67 a4.2,3.2 0 1 0 8.4,0 a4.2,3.2 0 1 0 -8.4,0 z" android:fillColor="#FFFFFFFF" /></group>
+        <group android:rotation="-20" android:pivotX="57.6" android:pivotY="64"><path android:pathData="M53.4,64 a4.2,3.2 0 1 0 8.4,0 a4.2,3.2 0 1 0 -8.4,0 z" android:fillColor="#FFFFFFFF" /></group>
+    </group>
+</vector>

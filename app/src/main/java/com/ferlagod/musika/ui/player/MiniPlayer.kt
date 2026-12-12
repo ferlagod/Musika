@@ -1,0 +1,97 @@
+package com.ferlagod.musika.ui.player
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ferlagod.musika.R
+import com.ferlagod.musika.ui.common.Artwork
+
+/**
+ * Contenido del mini-reproductor flotante. El contenedor (fondo, esquinas, gesto de arrastre) lo
+ * pone [PlayerSheetScaffold]; aquí solo la carátula, el título y los controles rápidos.
+ */
+@Composable
+fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val track by vm.currentTrack.collectAsStateWithLifecycle()
+    val positionState = vm.positionUpdates().collectAsStateWithLifecycle(state.positionMs)
+    val duration = state.durationMs
+
+    Box(modifier.fillMaxSize().clickable(onClick = onOpen)) {
+        Row(
+            Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedContent(track?.contentUri, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "miniArt") { uri ->
+                Artwork(uri, Modifier.size(46.dp), RoundedCornerShape(10.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track?.title ?: state.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    track?.artist ?: state.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = vm::togglePlayPause) {
+                Icon(
+                    if (state.showPause) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(if (state.showPause) R.string.action_pause else R.string.action_play),
+                    Modifier.size(30.dp),
+                )
+            }
+            IconButton(onClick = vm::next) { Icon(Icons.Default.SkipNext, stringResource(R.string.action_next)) }
+        }
+        // Línea fina de progreso pegada al borde inferior. La posición se lee al dibujar, no al
+        // componer: avanzar la barra no recompone el mini-reproductor.
+        val lineColor = MaterialTheme.colorScheme.onSurface
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 14.dp)
+                .fillMaxWidth()
+                .height(2.dp)
+                .drawBehind {
+                    val progress = if (duration > 0) (positionState.value.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                    val r = CornerRadius(size.height / 2)
+                    drawRoundRect(lineColor.copy(alpha = 0.15f), cornerRadius = r)
+                    drawRoundRect(lineColor, size = size.copy(width = size.width * progress), cornerRadius = r)
+                },
+        )
+    }
+}

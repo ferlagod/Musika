@@ -1,0 +1,356 @@
+package com.ferlagod.musika.data.repository
+
+import com.ferlagod.musika.core.di.IoDispatcher
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ferlagod.musika.data.discover.FavoritesTaste
+import com.ferlagod.musika.data.discover.LibraryAnalyzer
+import com.ferlagod.musika.domain.model.LocalTrack
+import com.ferlagod.musika.domain.repository.FavoritesRepository
+import com.ferlagod.musika.data.discover.MusicMatching
+import com.ferlagod.musika.data.local.db.dao.DiscoveredItemDao
+import com.ferlagod.musika.data.local.db.entity.DiscoveredItemEntity
+import com.ferlagod.musika.data.local.db.entity.DiscoveredItemType
+import com.ferlagod.musika.data.local.db.entity.ReasonType
+import com.ferlagod.musika.data.remote.LastFmApi
+import com.ferlagod.musika.data.remote.LastFmException
+import com.ferlagod.musika.data.remote.ListenBrainzLabsApi
+import com.ferlagod.musika.data.remote.MusicBrainzApi
+import com.ferlagod.musika.data.remote.youtube.YouTubeMusicSource
+import com.ferlagod.musika.domain.model.DiscoveredItem
+import com.ferlagod.musika.domain.model.DiscoverySource
+import com.ferlagod.musika.domain.model.RecommendationReason
+import com.ferlagod.musika.domain.model.RemoteResults
+import com.ferlagod.musika.domain.model.RemoteTrack
+import com.ferlagod.musika.domain.repository.DiscoverRepository
+import com.ferlagod.musika.domain.repository.LibraryRepository
+import com.ferlagod.musika.domain.repository.PlayHistoryRepository
+import com.ferlagod.musika.domain.repository.SettingsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import retrofit2.HttpException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class DiscoverRepositoryImpl @Inject constructor(
+    private val dao: DiscoveredItemDao,
+    private val library: LibraryRepository,
+    private val history: PlayHistoryRepository,
+    private val settings: SettingsRepository,
+    private val lastFm: LastFmApi,
+    private val musicBrainz: MusicBrainzApi,
+    private val listenBrainz: ListenBrainzLabsApi,
+    private val youtube: YouTubeMusicSource,
+    private val favorites: FavoritesRepository,
+    private val prefs: DataStore<Preferences>,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) : DiscoverRepository {
+
+    private val refreshLock = Mutex()
+    private val mbLock = Mutex()
+    private var lastMbCall = 0L
+    private val mbidCache = HashMap<String, String?>()
+
+    override fun observeRecommendations(): Flow<List<DiscoveredItem>> =
+        dao.observeAll().map { rows -> rows.sortedByDescending { it.score }.map { it.toDomain() } }
+
+    override suspend fun refreshRecommendations(force: Boolean): Result<Int> = withContext(io) {
+        refreshLock.withLock {
+            val now = System.currentTimeMillis()
+            val liked = favorites.observeFavorites().first()
+            // Si cambian las Favoritas, las recomendaciones se recalculan aunque la caché sea reciente.
+            val signature = liked.map { it.id }.sorted().hashCode().toString()
+            val newest = dao.newestFetchedAt()
+            if (!force && newest != null && now - newest < MAX_AGE_MS && signature == storedSignature()) {
+                return@withLock Result.success(-1)
+            }
+            runCatchingNonCancel {
+                val tracks = library.getAllTracks()
+                val index = MusicMatching.LibraryIndex(tracks)
+                val key = settings.settings.first().lastFmApiKey
+                val source = if (key != null) DiscoverySource.LASTFM else DiscoverySource.MUSICBRAINZ
+
+                // Con Favoritas se parte de lo que te gusta; sin ellas, de lo que más escuchas.
+                val fromLikes = liked.isNotEmpty()
+                val reasonType = if (fromLikes) ReasonType.SIMILAR_TO_LIKED else ReasonType.SIMILAR_TO_ARTIST
+                val seeds = if (fromLikes) {
+                    FavoritesTaste.seedArtists(liked, SEEDS)
+                } else {
+                    LibraryAnalyzer.profile(tracks, history.playCountsSince(now - PLAYS_WINDOW_MS), now).topArtists.take(SEEDS)
+                }
+
+                val perSeed = seeds.mapNotNull { seed ->
+                    val similar = runCatchingNonCancel {
+                        if (key != null) similarFromLastFm(seed.name, key) else similarFromListenBrainz(seed.name)
+                    }.onFailure { if (it is LastFmException && it.isInvalidKey) throw it }
+                        .getOrNull()
+                    similar?.let { seed to it }
+                }
+
+                val merged = LibraryAnalyzer.mergeSimilar(perSeed, isOwned = index::ownsArtist)
+                val artistRows = merged.map { m ->
+                    DiscoveredItemEntity(
+                        key = "${source.name.lowercase()}:artist:${MusicMatching.normalize(m.name)}",
+                        type = DiscoveredItemType.ARTIST,
+                        source = source,
+                        reasonType = reasonType,
+                        reasonSeed = m.seed,
+                        title = m.name,
+                        subtitle = null, album = null, year = null, trackCount = null, durationMs = null,
+                        artworkUrl = null, externalId = null, isrc = null, url = null, tags = null,
+                        localTrackId = null,
+                        score = m.score,
+                        fetchedAtEpochMs = now,
+                    )
+                }
+
+                val radios = if (fromLikes) songRadios(FavoritesTaste.seedSongs(liked, SEEDS)) else artistRadios(seeds.map { it.name })
+                val similarBySeed = perSeed.associate { (seed, list) -> seed.name to list.map { it.first } }
+                val mixRows = radios.mapIndexed { i, r ->
+                    // Debajo del mix, artistas que suenan en él y que no tienes; si la radio no cargó, los parecidos.
+                    val names = FavoritesTaste.newArtists(r.tracks, index).ifEmpty {
+                        similarBySeed[r.artist].orEmpty().filterNot(index::ownsArtist)
+                    }.take(3)
+                    DiscoveredItemEntity(
+                        key = "youtube_music:mix:${MusicMatching.normalize(r.artist)}|${MusicMatching.normalize(r.label)}",
+                        type = DiscoveredItemType.PLAYLIST,
+                        source = DiscoverySource.YOUTUBE_MUSIC,
+                        reasonType = reasonType,
+                        reasonSeed = r.artist,
+                        title = r.label,
+                        subtitle = names.joinToString(", ").ifEmpty { null },
+                        album = null, year = null, trackCount = null, durationMs = null,
+                        artworkUrl = r.artworkUrl, externalId = null, isrc = null, url = r.url, tags = null,
+                        localTrackId = null,
+                        score = 1f - i * 0.01f,
+                        fetchedAtEpochMs = now,
+                    )
+                }
+
+                // Las radios suelen estar llenas del propio artista; se completan con lo más popular de
+                // los artistas parecidos que no tienes, con menos peso que lo que sale en las radios.
+                val fromRadios = FavoritesTaste.newTracks(radios.map { it.label to it.tracks }, index, NEW_TRACKS)
+                val fromArtists = topSongsOf(merged.take(TOP_ARTISTS_FOR_SONGS), index)
+                val newTracks = (fromRadios + fromArtists)
+                    .distinctBy { MusicMatching.trackKey(it.track.title, it.track.artist) }
+                    .sortedByDescending { it.score }
+                    .take(NEW_TRACKS)
+                val trackRows = newTracks.map { n ->
+                    val t = n.track
+                    DiscoveredItemEntity(
+                        key = "youtube_music:track:${MusicMatching.trackKey(t.title, t.artist)}",
+                        type = DiscoveredItemType.TRACK,
+                        source = DiscoverySource.YOUTUBE_MUSIC,
+                        reasonType = reasonType,
+                        reasonSeed = n.seed,
+                        title = t.title,
+                        subtitle = t.artist,
+                        album = t.album, year = null, trackCount = null, durationMs = t.durationMs,
+                        artworkUrl = t.artworkUrl, externalId = null, isrc = null, url = t.sourceUrl, tags = null,
+                        localTrackId = null,
+                        score = n.score,
+                        fetchedAtEpochMs = now,
+                    )
+                }
+
+                val rows = artistRows + mixRows + trackRows
+                if (rows.isEmpty() && seeds.isNotEmpty()) throw java.io.IOException("Sin respuesta del servicio de recomendaciones")
+                dao.replaceAll(rows, now)
+                saveSignature(signature)
+                rows.size
+            }
+        }
+    }
+
+    /** Radio de YouTube Music ya cargada: [label] es la canción (o el artista) de la que parte. */
+    private class Radio(val label: String, val artist: String, val url: String, val artworkUrl: String?, val tracks: List<RemoteTrack>)
+
+    /** Radios a partir de canciones de Favoritas. Un fallo en una no impide las demás. */
+    private suspend fun songRadios(songs: List<LocalTrack>): List<Radio> = coroutineScope {
+        songs.map { song ->
+            async {
+                val (url, seed) = runCatchingNonCancel { youtube.mixForSong(song.title, song.artistNames.first(), song.durationMs) }
+                    .getOrNull() ?: return@async null
+                Radio(song.title, song.artistNames.first(), url, seed.artworkUrl, radioTracks(url))
+            }
+        }.awaitAll().filterNotNull()
+    }
+
+    /** Sin Favoritas: radios a partir de una canción de cada artista que más escuchas. */
+    private suspend fun artistRadios(artists: List<String>): List<Radio> = coroutineScope {
+        artists.map { artist ->
+            async {
+                val (url, seed) = runCatchingNonCancel { youtube.mixFor(artist) }.getOrNull() ?: return@async null
+                Radio(artist, artist, url, seed.artworkUrl, radioTracks(url))
+            }
+        }.awaitAll().filterNotNull()
+    }
+
+    /** Las canciones más populares (en YouTube Music) de cada artista recomendado que sean nuevas. */
+    private suspend fun topSongsOf(artists: List<LibraryAnalyzer.MergedArtist>, index: MusicMatching.LibraryIndex): List<FavoritesTaste.NewTrack> =
+        coroutineScope {
+            artists.map { m ->
+                async {
+                    val wanted = MusicMatching.artistKey(m.name)
+                    runCatchingNonCancel { youtube.searchSongs(m.name, limit = 10) }.getOrDefault(emptyList())
+                        .filter { val got = MusicMatching.normalize(it.artist); got == wanted || wanted in got }
+                        .filter { FavoritesTaste.isNew(it, index) }
+                        .distinctBy { MusicMatching.baseTitle(it.title) }
+                        .take(SONGS_PER_ARTIST)
+                        .mapIndexed { i, t -> FavoritesTaste.NewTrack(t, m.seed, ARTIST_SONG_WEIGHT * m.score * (1f - 0.1f * i)) }
+                }
+            }.awaitAll().flatten()
+        }
+
+    /** Canciones de una radio; YouTube falla a veces de forma pasajera, así que se reintenta una vez. */
+    private suspend fun radioTracks(url: String): List<RemoteTrack> {
+        repeat(2) { attempt ->
+            runCatchingNonCancel { youtube.playlist(url, maxItems = RADIO_TRACKS).tracks }
+                .onSuccess { if (it.isNotEmpty()) return it }
+                .onFailure { android.util.Log.w(TAG, "Radio $url (intento ${attempt + 1})", it) }
+            if (attempt == 0) delay(RETRY_DELAY_MS)
+        }
+        return emptyList()
+    }
+
+    private suspend fun storedSignature(): String? = prefs.data.first()[SIGNATURE_KEY]
+    private suspend fun saveSignature(value: String) { prefs.edit { it[SIGNATURE_KEY] = value } }
+
+    override suspend fun playlist(url: String): Result<RemoteResults> = withContext(io) {
+        runCatchingNonCancel {
+            val index = MusicMatching.LibraryIndex(library.getAllTracks())
+            val results = youtube.playlist(url)
+            results.copy(tracks = results.tracks.map(index::mark))
+        }
+    }
+
+    private suspend fun similarFromLastFm(artist: String, key: String): List<Pair<String, Float>> {
+        val response = lastFmCall { lastFm.similarArtists(artist, key) }
+        response.error?.let { throw LastFmException(it, response.message) }
+        return response.similar?.artist.orEmpty().map { it.name to (it.match?.toFloatOrNull() ?: 0f) }
+    }
+
+    private suspend fun similarFromListenBrainz(artist: String): List<Pair<String, Float>> {
+        val mbid = mbidFor(artist) ?: return emptyList()
+        val list = listenBrainz.similarArtists(mbid).take(30)
+        val max = list.maxOfOrNull { it.score }?.takeIf { it > 0 } ?: return emptyList()
+        return list.map { it.name to (it.score / max).toFloat() }
+    }
+
+    /** MBID del artista; respeta el límite de MusicBrainz de una petición por segundo. */
+    private suspend fun mbidFor(artist: String): String? {
+        val norm = MusicMatching.normalize(artist)
+        mbLock.withLock {
+            if (mbidCache.containsKey(norm)) return mbidCache[norm]
+            val wait = lastMbCall + MB_INTERVAL_MS - System.currentTimeMillis()
+            if (wait > 0) delay(wait)
+            lastMbCall = System.currentTimeMillis()
+            val escaped = artist.replace("\"", "\\\"")
+            val found = musicBrainz.searchArtist("artist:\"$escaped\"").artists
+            val best = found.firstOrNull { MusicMatching.normalize(it.name) == norm && it.score >= 80 }
+                ?: found.firstOrNull { it.score >= 95 }
+            mbidCache[norm] = best?.id
+            return best?.id
+        }
+    }
+
+    override suspend fun topTracks(artist: String): Result<List<RemoteTrack>> = withContext(io) {
+        runCatchingNonCancel {
+            val index = MusicMatching.LibraryIndex(library.getAllTracks())
+            val key = settings.settings.first().lastFmApiKey
+            val fromLastFm = key?.let { k ->
+                runCatchingNonCancel {
+                    val r = lastFmCall { lastFm.topTracks(artist, k) }
+                    r.error?.let { throw LastFmException(it, r.message) }
+                    r.topTracks?.track.orEmpty().map { RemoteTrack(title = it.name, artist = it.artist?.name ?: artist) }
+                }.getOrNull()
+            }
+            val tracks = fromLastFm?.takeIf { it.isNotEmpty() } ?: run {
+                // Sin Last.fm: canciones de YouTube Music del artista (vienen ordenadas por popularidad).
+                val wanted = MusicMatching.artistKey(artist)
+                youtube.searchSongs(artist, limit = 40)
+                    .filter { val got = MusicMatching.normalize(it.artist); got == wanted || wanted in got }
+                    .distinctBy { MusicMatching.baseTitle(it.title) }
+                    .take(25)
+            }
+            tracks.map(index::mark)
+        }
+    }
+
+    override suspend fun search(query: String): Result<RemoteResults> = withContext(io) {
+        runCatchingNonCancel {
+            val index = MusicMatching.LibraryIndex(library.getAllTracks())
+            val text = query.trim()
+            val results = youtube.fromUrl(text) ?: RemoteResults(youtube.searchSongs(text))
+            results.copy(tracks = results.tracks.map(index::mark))
+        }
+    }
+
+    /** Last.fm responde 4xx con el error en el cuerpo; se traduce a [LastFmException]. */
+    private suspend fun <T> lastFmCall(block: suspend () -> T): T = try {
+        block()
+    } catch (e: HttpException) {
+        throw when (e.code()) {
+            403 -> LastFmException(10, "Clave de Last.fm no válida")
+            429 -> LastFmException(29, "Límite de Last.fm superado")
+            else -> e
+        }
+    }
+
+    private fun DiscoveredItemEntity.toDomain(): DiscoveredItem {
+        val reason = if (reasonType == ReasonType.SIMILAR_TO_LIKED) RecommendationReason.SimilarToLiked(reasonSeed)
+        else RecommendationReason.SimilarToArtist(reasonSeed)
+        return when (type) {
+            DiscoveredItemType.PLAYLIST -> DiscoveredItem.Playlist(
+                key = key, source = source, reason = reason, artworkUrl = artworkUrl, score = score,
+                title = title, owner = subtitle, url = url.orEmpty(), trackCount = trackCount,
+            )
+            DiscoveredItemType.TRACK -> DiscoveredItem.Track(
+                key = key, source = source, reason = reason, artworkUrl = artworkUrl, score = score,
+                title = title, artist = subtitle.orEmpty(), album = album, durationMs = durationMs, isrc = isrc,
+                localTrackId = localTrackId, url = url,
+            )
+            else -> DiscoveredItem.Artist(
+                key = key, source = source, reason = reason, artworkUrl = artworkUrl, score = score,
+                name = title, musicBrainzId = externalId, tags = tags?.split('|').orEmpty(),
+            )
+        }
+    }
+
+    private companion object {
+        const val SEEDS = 6
+        const val MAX_AGE_MS = 24L * 60 * 60 * 1000
+        const val PLAYS_WINDOW_MS = 90L * 24 * 60 * 60 * 1000
+        const val MB_INTERVAL_MS = 1_100L
+        const val RADIO_TRACKS = 50
+        const val RETRY_DELAY_MS = 1_500L
+        const val TAG = "DiscoverRepository"
+        const val NEW_TRACKS = 30
+        const val TOP_ARTISTS_FOR_SONGS = 10
+        const val SONGS_PER_ARTIST = 2
+        const val ARTIST_SONG_WEIGHT = 0.6f
+        val SIGNATURE_KEY = stringPreferencesKey("discover_favorites_signature")
+    }
+}
+
+/** Como [runCatching], pero deja pasar la cancelación de corrutinas. */
+internal inline fun <T> runCatchingNonCancel(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
+}

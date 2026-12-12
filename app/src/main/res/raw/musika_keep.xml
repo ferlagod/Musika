@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los iconos de pestaña de Android Auto solo se referencian por nombre (android.resource://...):
+     sin esto, la reducción de recursos de la compilación release los eliminaría. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_auto_*" />

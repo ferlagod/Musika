@@ -1,0 +1,601 @@
+package com.ferlagod.musika.ui.discover
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.ferlagod.musika.R
+import com.ferlagod.musika.domain.model.DiscoveredItem
+import com.ferlagod.musika.domain.model.DownloadStatus
+import com.ferlagod.musika.domain.model.RemoteTrack
+import com.ferlagod.musika.ui.common.ArtistAvatar
+import com.ferlagod.musika.ui.common.EmptyState
+import com.ferlagod.musika.ui.common.SectionHeader
+import com.ferlagod.musika.ui.common.formatDuration
+import com.ferlagod.musika.ui.library.BackTopBar
+import kotlin.math.abs
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DiscoverScreen(
+    onOpenArtist: (name: String, seed: String?) -> Unit,
+    onOpenPlaylist: (url: String, title: String, subtitle: String?, artworkUrl: String?) -> Unit,
+    onOpenDownloads: () -> Unit,
+    vm: DiscoverViewModel = hiltViewModel(),
+) {
+    val groups by vm.groups.collectAsStateWithLifecycle()
+    val mixes by vm.mixes.collectAsStateWithLifecycle()
+    val newTracks by vm.newTracks.collectAsStateWithLifecycle()
+    val fromLikes by vm.fromLikes.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
+    val search by vm.search.collectAsStateWithLifecycle()
+    val statuses by vm.statuses.collectAsStateWithLifecycle()
+    val active by vm.activeDownloads.collectAsStateWithLifecycle()
+    val usingLastFm by vm.usingLastFm.collectAsStateWithLifecycle()
+    val hasLibrary by vm.hasLibrary.collectAsStateWithLifecycle()
+    val focus = LocalFocusManager.current
+    val requestDownload = rememberDownloadRequester(vm)
+    // Cada vez que se vuelve a Descubrir: si han cambiado las Favoritas, se recalcula (si no, no hace nada).
+    LaunchedEffect(Unit) { vm.refresh(force = false) }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.tab_discover)) },
+            actions = {
+                IconButton(onClick = onOpenDownloads) {
+                    BadgedBox(badge = { if (active > 0) Badge { Text(active.toString()) } }) {
+                        Icon(Icons.Default.Download, stringResource(R.string.downloads_title))
+                    }
+                }
+            },
+        )
+        TextField(
+            value = query,
+            onValueChange = vm::onQueryChange,
+            placeholder = { Text(stringResource(R.string.discover_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { vm.clearSearch(); focus.clearFocus() }) { Icon(Icons.Default.Close, stringResource(R.string.action_clear)) }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { vm.search(); focus.clearFocus() }),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        when (val s = search) {
+            SearchState.Idle -> PullToRefreshBox(
+                isRefreshing = refreshing && (groups.isNotEmpty() || mixes.isNotEmpty() || newTracks.isNotEmpty()),
+                onRefresh = { vm.refresh(force = true) },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Recommendations(
+                    groups = groups,
+                    mixes = mixes,
+                    newTracks = newTracks,
+                    fromLikes = fromLikes,
+                    statuses = statuses,
+                    pendingNew = vm.downloadable(newTracks).size,
+                    onDownload = { requestDownload(it, null) },
+                    onPlayLocal = vm::playLocal,
+                    refreshing = refreshing,
+                    error = error,
+                    usingLastFm = usingLastFm,
+                    hasLibrary = hasLibrary,
+                    onRetry = { vm.refresh(force = true) },
+                    onOpenArtist = onOpenArtist,
+                    onOpenMix = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
+                )
+            }
+            SearchState.Loading -> Box(Modifier.fillMaxSize().padding(top = 48.dp), contentAlignment = Alignment.TopCenter) {
+                CircularProgressIndicator()
+            }
+            is SearchState.Error -> ErrorState(s.message, onRetry = vm::search)
+            is SearchState.Results -> {
+                val tracks = s.results.tracks
+                if (tracks.isEmpty()) {
+                    EmptyState(stringResource(R.string.discover_no_results), icon = Icons.Default.Search)
+                } else {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                        s.results.playlistTitle?.let { title ->
+                            item {
+                                DownloadAllHeader(
+                                    title = title,
+                                    pending = vm.downloadable(tracks).size,
+                                    onDownloadAll = { requestDownload(tracks, query.trim()) },
+                                )
+                            }
+                        }
+                        remoteTracks(tracks, statuses, onDownload = { requestDownload(listOf(it), null) }, onPlayLocal = vm::playLocal)
+                    }
+                }
+            }
+        }
+    }
+    DownloadNotice(vm)
+}
+
+@Composable
+private fun Recommendations(
+    groups: List<RecommendationGroup>,
+    mixes: List<DiscoveredItem.Playlist>,
+    newTracks: List<RemoteTrack>,
+    fromLikes: Boolean,
+    statuses: Map<String, DownloadStatus>,
+    pendingNew: Int,
+    onDownload: (List<RemoteTrack>) -> Unit,
+    onPlayLocal: (Long) -> Unit,
+    refreshing: Boolean,
+    error: Int?,
+    usingLastFm: Boolean,
+    hasLibrary: Boolean,
+    onRetry: () -> Unit,
+    onOpenArtist: (String, String?) -> Unit,
+    onOpenMix: (DiscoveredItem.Playlist) -> Unit,
+) {
+    val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty()
+    var showAllNew by rememberSaveable { mutableStateOf(false) }
+    when {
+        empty && refreshing -> Column(
+            Modifier.fillMaxSize().padding(top = 48.dp, start = 32.dp, end = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(16.dp))
+            Text(
+                stringResource(R.string.discover_loading), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        empty && error != null -> ErrorState(error, onRetry)
+        empty -> EmptyState(
+            stringResource(if (hasLibrary) R.string.discover_empty else R.string.discover_empty_library),
+            icon = Icons.Default.Explore,
+        )
+        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            if (error != null) {
+                item {
+                    Text(
+                        stringResource(error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            if (mixes.isNotEmpty()) {
+                item(key = "mixes") {
+                    SectionHeader(stringResource(R.string.discover_mixes), Modifier.padding(top = 8.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(mixes, key = { it.key }) { m -> MixCard(m) { onOpenMix(m) } }
+                    }
+                }
+            }
+            if (newTracks.isNotEmpty()) {
+                item(key = "new_header") {
+                    Column(Modifier.padding(top = 16.dp)) {
+                        DownloadAllHeader(stringResource(R.string.discover_new_tracks), pendingNew, onDownloadAll = { onDownload(newTracks) })
+                        Text(
+                            stringResource(R.string.discover_new_tracks_hint), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+                val shown = if (showAllNew) newTracks else newTracks.take(NEW_TRACKS_PREVIEW)
+                remoteTracks(shown, statuses, onDownload = { onDownload(listOf(it)) }, onPlayLocal = onPlayLocal)
+                if (newTracks.size > NEW_TRACKS_PREVIEW) {
+                    item(key = "new_more") {
+                        TextButton(onClick = { showAllNew = !showAllNew }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(
+                                if (showAllNew) stringResource(R.string.discover_show_less)
+                                else stringResource(R.string.discover_show_all, newTracks.size),
+                            )
+                        }
+                    }
+                }
+            }
+            items(groups, key = { it.seed }) { g ->
+                SectionHeader(
+                    title = g.seed,
+                    overline = stringResource(if (g.fromLikes) R.string.discover_because_liked_overline else R.string.discover_because_overline),
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(g.artists, key = { it.key }) { a -> ArtistCard(a) { onOpenArtist(a.name, g.seed) } }
+                }
+            }
+            item {
+                if (!fromLikes) {
+                    Text(
+                        stringResource(R.string.discover_like_hint), style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
+                    )
+                }
+                Text(
+                    stringResource(if (usingLastFm) R.string.discover_source_lastfm else R.string.discover_source_listenbrainz),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistCard(artist: DiscoveredItem.Artist, onClick: () -> Unit) {
+    Column(
+        Modifier.width(128.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ArtistAvatar(artist.name, 120.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            artist.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2,
+            textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
+private const val NEW_TRACKS_PREVIEW = 8
+
+/** Tarjeta cuadrada de un mix: carátula de la canción semilla con el nombre del mix encima. */
+@Composable
+private fun MixCard(mix: DiscoveredItem.Playlist, onClick: () -> Unit) {
+    Column(Modifier.width(160.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)) {
+        Box(Modifier.size(160.dp)) {
+            RemoteArtwork(mix.artworkUrl, Modifier.fillMaxSize())
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(
+                    Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)),
+                ),
+            )
+            Text(
+                stringResource(R.string.discover_mix_of, mix.title), color = Color.White,
+                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            mix.owner.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Círculo con las iniciales del artista en un color estable derivado de su nombre. */
+@Composable
+fun Initials(name: String, size: Dp) {
+    val palette = listOf(
+        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer,
+        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer,
+    )
+    val (bg, fg) = palette[abs(name.lowercase().hashCode()) % palette.size]
+    val initials = remember(name) {
+        name.split(' ', '-', '&').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+    }
+    Box(Modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+        Text(initials, color = fg, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun RemoteArtwork(url: String?, modifier: Modifier = Modifier) {
+    Box(
+        modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+        if (url != null) {
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+fun LazyListScope.remoteTracks(
+    tracks: List<RemoteTrack>,
+    statuses: Map<String, DownloadStatus>,
+    onDownload: (RemoteTrack) -> Unit,
+    onPlayLocal: (Long) -> Unit,
+    numbered: Boolean = false,
+) {
+    items(tracks.size, key = { i -> "${tracks[i].sourceUrl ?: tracks[i].key()}#$i" }) { i ->
+        val t = tracks[i]
+        RemoteTrackRow(t, statuses[t.key()], number = if (numbered) i + 1 else null, onDownload = { onDownload(t) }, onPlayLocal = onPlayLocal)
+    }
+}
+
+@Composable
+fun RemoteTrackRow(track: RemoteTrack, status: DownloadStatus?, number: Int?, onDownload: () -> Unit, onPlayLocal: (Long) -> Unit) {
+    val owned = track.localTrackId
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = owned != null) { owned?.let(onPlayLocal) }
+            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (number != null) {
+            Text(
+                number.toString(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(32.dp),
+            )
+        }
+        if (track.artworkUrl != null || number == null) RemoteArtwork(track.artworkUrl, Modifier.size(48.dp).padding(start = if (number != null) 4.dp else 0.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = buildList {
+                add(track.artist)
+                if (owned != null) add(stringResource(R.string.discover_owned))
+            }.joinToString(" · ")
+            Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        track.durationMs?.let {
+            Text(formatDuration(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+        }
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            when {
+                owned != null || status == DownloadStatus.COMPLETED ->
+                    Icon(Icons.Default.CheckCircle, stringResource(R.string.discover_owned), tint = MaterialTheme.colorScheme.primary)
+                status != null && status in DownloadStatus.ACTIVE ->
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                else -> IconButton(onClick = onDownload) {
+                    Icon(Icons.Default.Download, stringResource(R.string.action_download), tint = if (status == DownloadStatus.FAILED) MaterialTheme.colorScheme.error else Color.Unspecified)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadAllHeader(title: String, pending: Int, onDownloadAll: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (pending > 0) {
+            Button(
+                onClick = onDownloadAll,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface,
+                    contentColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Icon(Icons.Default.Download, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(pluralStringResource(R.plurals.discover_download_all, pending, pending))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorState(message: Int, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(message), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onRetry) {
+            Icon(Icons.Default.Refresh, null)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.action_retry))
+        }
+    }
+}
+
+/**
+ * Lanza descargas; en Android 9 o anterior pide antes el permiso de escritura (desde Android 10
+ * la app guarda en Música sin permisos).
+ */
+@Composable
+fun rememberDownloadRequester(vm: DownloadingViewModel): (List<RemoteTrack>, String?) -> Unit {
+    val context = LocalContext.current
+    val pending = remember { mutableStateOf<Pair<List<RemoteTrack>, String?>?>(null) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pending.value?.let { (t, url) -> vm.download(t, url) }
+        pending.value = null
+    }
+    return remember(vm) {
+        { tracks, url ->
+            val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+            if (legacy) {
+                pending.value = tracks to url
+                launcher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                vm.download(tracks, url)
+            }
+        }
+    }
+}
+
+@Composable
+fun DownloadNotice(vm: DownloadingViewModel) {
+    val pending by vm.pendingNotice.collectAsStateWithLifecycle()
+    if (pending == null) return
+    AlertDialog(
+        onDismissRequest = vm::dismissNotice,
+        icon = { Icon(Icons.Default.Download, null) },
+        title = { Text(stringResource(R.string.download_notice_title)) },
+        text = { Text(stringResource(R.string.download_notice_text)) },
+        confirmButton = { TextButton(onClick = vm::confirmNotice) { Text(stringResource(R.string.download_notice_accept)) } },
+        dismissButton = { TextButton(onClick = vm::dismissNotice) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+fun DiscoverArtistScreen(onBack: () -> Unit, vm: DiscoverArtistViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val statuses by vm.statuses.collectAsStateWithLifecycle()
+    val requestDownload = rememberDownloadRequester(vm)
+    Column(Modifier.fillMaxSize()) {
+        BackTopBar("", onBack)
+        when (val s = state) {
+            ArtistTracksState.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            is ArtistTracksState.Error -> ErrorState(s.message, onRetry = vm::load)
+            is ArtistTracksState.Loaded -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        ArtistAvatar(vm.route.name, 168.dp)
+                        Spacer(Modifier.height(12.dp))
+                        Text(vm.route.name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                        vm.route.seed?.let {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stringResource(R.string.discover_because, it),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                if (s.tracks.isEmpty()) {
+                    item { EmptyState(stringResource(R.string.discover_no_results), icon = Icons.Default.Search) }
+                } else {
+                    item {
+                        DownloadAllHeader(
+                            title = stringResource(R.string.discover_popular),
+                            pending = vm.downloadable(s.tracks).size,
+                            onDownloadAll = { requestDownload(s.tracks, null) },
+                        )
+                    }
+                    remoteTracks(s.tracks, statuses, onDownload = { requestDownload(listOf(it), null) }, onPlayLocal = vm::playLocal, numbered = true)
+                }
+            }
+        }
+    }
+    DownloadNotice(vm)
+}
+
+/** Canciones de un mix o lista de YouTube Music, con cabecera grande y «Descargar N». */
+@Composable
+fun DiscoverPlaylistScreen(onBack: () -> Unit, vm: DiscoverPlaylistViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val statuses by vm.statuses.collectAsStateWithLifecycle()
+    val requestDownload = rememberDownloadRequester(vm)
+    val route = vm.route
+    Column(Modifier.fillMaxSize()) {
+        BackTopBar("", onBack)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    RemoteArtwork(route.artworkUrl, Modifier.size(220.dp))
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        stringResource(R.string.discover_mix_of, route.title), style = MaterialTheme.typography.headlineSmall,
+                        textAlign = TextAlign.Center,
+                    )
+                    route.subtitle?.let {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            when (val s = state) {
+                ArtistTracksState.Loading -> item {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                is ArtistTracksState.Error -> item { ErrorState(s.message, onRetry = vm::load) }
+                is ArtistTracksState.Loaded -> if (s.tracks.isEmpty()) {
+                    item { EmptyState(stringResource(R.string.discover_no_results), icon = Icons.Default.Search) }
+                } else {
+                    item {
+                        DownloadAllHeader(
+                            title = pluralStringResource(R.plurals.discover_mix_songs, s.tracks.size, s.tracks.size),
+                            pending = vm.downloadable(s.tracks).size,
+                            onDownloadAll = { requestDownload(s.tracks, route.url) },
+                        )
+                    }
+                    remoteTracks(s.tracks, statuses, onDownload = { requestDownload(listOf(it), route.url) }, onPlayLocal = vm::playLocal)
+                }
+            }
+        }
+    }
+    DownloadNotice(vm)
+}

@@ -1,0 +1,75 @@
+package com.ferlagod.musika.domain.playback
+
+import com.ferlagod.musika.domain.model.RepeatMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Control del reproductor desde la capa de presentación. La implementación habla con el
+ * servicio Media3 a través de un MediaController; los ViewModels solo conocen esta interfaz.
+ */
+interface PlaybackController {
+    val state: StateFlow<PlaybackState>
+
+    /** Posición actual cada ~500 ms mientras se recolecta (para barras de progreso y letras). */
+    fun positionUpdates(): Flow<Long>
+    /** Posición exacta en este instante (para marcar tiempos en el editor de letras). */
+    fun currentPositionMs(): Long
+
+    fun play()
+    fun pause()
+    fun togglePlayPause()
+    fun skipToNext()
+    fun skipToPrevious()
+    fun skipToIndex(index: Int)
+    fun seekTo(positionMs: Long)
+    fun setRepeatMode(mode: RepeatMode)
+    fun setShuffleEnabled(enabled: Boolean)
+
+    /**
+     * Reproduce [trackIds] empezando en [startIndex]. Con [inNewQueue] crea una cola nueva y la
+     * activa (la cola anterior conserva su pista y posición); si no, sustituye la cola activa.
+     */
+    suspend fun playTracks(trackIds: List<Long>, startIndex: Int, inNewQueue: Boolean): PlayTracksResult
+
+    /** Cambia a otra cola y reanuda en la pista y el milisegundo donde se quedó. */
+    suspend fun activateQueue(queueId: Long, play: Boolean): Boolean
+
+    /** Añade al final de la cola activa, o justo después de la pista actual con [next]. */
+    fun enqueue(trackIds: List<Long>, next: Boolean)
+
+    /** Edición de la cola activa (el servicio persiste el resultado). */
+    fun moveQueueItem(from: Int, to: Int)
+    fun removeQueueItem(index: Int)
+
+    /**
+     * Suelta el archivo que está sonando para poder reescribirlo (editor de etiquetas) y
+     * devuelve si estaba reproduciendo. Después hay que llamar a [reloadAfterFileEdit].
+     */
+    fun releaseForFileEdit(): Boolean
+    /** Vuelve a abrir la pista actual en la misma posición tras modificar su archivo. */
+    fun reloadAfterFileEdit(play: Boolean)
+}
+
+data class PlaybackState(
+    val isConnected: Boolean = false,
+    val currentTrackId: Long? = null,
+    val title: String? = null,
+    val artist: String? = null,
+    val artworkUri: String? = null,
+    val currentIndex: Int = 0,
+    val queueSize: Int = 0,
+    val isPlaying: Boolean = false,
+    /**
+     * El botón debe mostrar «pausa»: el usuario quiere que suene aunque esté cargando o esperando el
+     * foco de audio. Usar esto para el icono (con [isPlaying] parpadea durante la carga).
+     */
+    val showPause: Boolean = false,
+    val isBuffering: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val shuffleEnabled: Boolean = false,
+)
+
+enum class PlayTracksResult { SUCCESS, QUEUE_LIMIT_REACHED, NOT_CONNECTED, EMPTY }

@@ -1,0 +1,279 @@
+package com.ferlagod.musika.ui.settings
+
+import android.content.Intent
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.ferlagod.musika.BuildConfig
+import com.ferlagod.musika.R
+import com.ferlagod.musika.domain.model.AppSettings
+import com.ferlagod.musika.domain.model.ThemeMode
+import com.ferlagod.musika.domain.repository.LibraryRepository
+import com.ferlagod.musika.domain.repository.SettingsRepository
+import com.ferlagod.musika.ui.common.UiMessages
+import com.ferlagod.musika.ui.common.rememberFolderPicker
+import com.ferlagod.musika.ui.library.BackTopBar
+import com.ferlagod.musika.ui.library.SectionTitle
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    private val library: LibraryRepository,
+    private val messages: UiMessages,
+) : ViewModel() {
+    val settings: StateFlow<AppSettings> =
+        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
+
+    fun setTheme(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    fun setDynamic(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
+    fun setLyricsFolder(uri: String?) = viewModelScope.launch { settingsRepository.setLyricsTreeUri(uri) }
+    fun setLastFmKey(key: String?) = viewModelScope.launch { settingsRepository.setLastFmApiKey(key) }
+
+    fun rescan() = viewModelScope.launch {
+        library.refresh()
+        val count = library.getAllTracks().size
+        messages.post(R.string.msg_rescan_done, count)
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenDuplicates: () -> Unit,
+    vm: SettingsViewModel = hiltViewModel(),
+) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val pickFolder = rememberFolderPicker { vm.setLyricsFolder(it) }
+
+    Column(Modifier.fillMaxSize()) {
+        BackTopBar(stringResource(R.string.settings_title), onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            SectionTitle(stringResource(R.string.settings_appearance))
+            val modes = listOf(
+                ThemeMode.SYSTEM to R.string.theme_system,
+                ThemeMode.LIGHT to R.string.theme_light,
+                ThemeMode.DARK to R.string.theme_dark,
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                modes.forEachIndexed { i, (mode, label) ->
+                    SegmentedButton(
+                        selected = settings.themeMode == mode,
+                        onClick = { vm.setTheme(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                    ) { Text(stringResource(label)) }
+                }
+            }
+            val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_dynamic_color)) },
+                supportingContent = {
+                    Text(stringResource(if (dynamicAvailable) R.string.settings_dynamic_color_desc else R.string.settings_dynamic_color_unavailable))
+                },
+                trailingContent = {
+                    Switch(checked = settings.dynamicColor && dynamicAvailable, onCheckedChange = vm::setDynamic, enabled = dynamicAvailable)
+                },
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_sound))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.eq_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_sound_desc)) },
+                leadingContent = { Icon(Icons.Default.GraphicEq, null) },
+                modifier = Modifier.clickable(onClick = onOpenEqualizer),
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_lyrics))
+            val tree = settings.lyricsTreeUri
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_lyrics_folder)) },
+                supportingContent = {
+                    Text(tree?.let { describeTree(it) } ?: stringResource(R.string.settings_lyrics_folder_none))
+                },
+                trailingContent = {
+                    if (tree == null) {
+                        TextButton(onClick = pickFolder) { Text(stringResource(R.string.action_choose)) }
+                    } else {
+                        TextButton(onClick = {
+                            runCatching {
+                                context.contentResolver.releasePersistableUriPermission(
+                                    tree.toUri(),
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                                )
+                            }.recoverCatching {
+                                context.contentResolver.releasePersistableUriPermission(tree.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            vm.setLyricsFolder(null)
+                        }) { Text(stringResource(R.string.action_remove)) }
+                    }
+                },
+            )
+            Text(
+                stringResource(R.string.settings_lyrics_explain),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_discover))
+            var editingKey by remember { mutableStateOf(false) }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_lastfm_key)) },
+                supportingContent = {
+                    Text(stringResource(if (settings.lastFmApiKey != null) R.string.settings_lastfm_key_set else R.string.settings_lastfm_key_none))
+                },
+                leadingContent = { Icon(Icons.Default.Key, null) },
+                modifier = Modifier.clickable { editingKey = true },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.downloads_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_downloads_desc)) },
+                leadingContent = { Icon(Icons.Default.Download, null) },
+                modifier = Modifier.clickable(onClick = onOpenDownloads),
+            )
+            if (editingKey) {
+                LastFmKeyDialog(
+                    current = settings.lastFmApiKey,
+                    onSave = { vm.setLastFmKey(it); editingKey = false },
+                    onDismiss = { editingKey = false },
+                )
+            }
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_library))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_rescan)) },
+                supportingContent = { Text(stringResource(R.string.settings_rescan_desc)) },
+                trailingContent = { TextButton(onClick = vm::rescan) { Text(stringResource(R.string.action_rescan)) } },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.duplicates_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_duplicates_desc)) },
+                leadingContent = { Icon(Icons.Default.ContentCopy, null) },
+                modifier = Modifier.clickable(onClick = onOpenDuplicates),
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_about))
+            val uriHandler = LocalUriHandler.current
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.app_name)) },
+                supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_stat_musika), null) },
+            )
+            ListItem(
+                overlineContent = { Text(stringResource(R.string.developer_title)) },
+                headlineContent = { Text(stringResource(R.string.developer_name)) },
+                leadingContent = { Icon(Icons.Default.Person, null) },
+            )
+            val web = stringResource(R.string.developer_web)
+            ListItem(
+                headlineContent = { Text(web.removePrefix("https://")) },
+                leadingContent = { Icon(Icons.Default.Language, null) },
+                modifier = Modifier.clickable { runCatching { uriHandler.openUri(web) } },
+            )
+            val email = stringResource(R.string.developer_email)
+            ListItem(
+                headlineContent = { Text(email) },
+                leadingContent = { Icon(Icons.Default.Email, null) },
+                modifier = Modifier.clickable { runCatching { uriHandler.openUri("mailto:$email") } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LastFmKeyDialog(current: String?, onSave: (String?) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(current.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_lastfm_key)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.settings_lastfm_key_explain), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { v -> text = v.filter { it.isLetterOrDigit() } },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.settings_lastfm_key_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text.ifBlank { null }) }) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = {
+            Row {
+                if (current != null) TextButton(onClick = { onSave(null) }) { Text(stringResource(R.string.action_remove)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+/** `primary:Music/Rock` → `Almacenamiento interno/Music/Rock`. */
+@Composable
+private fun describeTree(uri: String): String {
+    val docId = runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(uri)) }.getOrNull() ?: return uri
+    val (root, path) = docId.substringBefore(':') to docId.substringAfter(':', "")
+    val rootName = if (root == "primary") stringResource(R.string.volume_internal) else root
+    return if (path.isEmpty()) rootName else "$rootName/$path"
+}

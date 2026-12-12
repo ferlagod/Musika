@@ -1,0 +1,410 @@
+package com.ferlagod.musika.playback
+
+import android.os.SystemClock
+import android.util.Log
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
+import com.ferlagod.musika.core.di.ApplicationScope
+import com.ferlagod.musika.domain.model.LocalTrack
+import com.ferlagod.musika.domain.model.PlaybackQueue
+import com.ferlagod.musika.domain.playback.PlayTracksResult
+import com.ferlagod.musika.domain.repository.LibraryRepository
+import com.ferlagod.musika.domain.repository.PlayHistoryRepository
+import com.ferlagod.musika.domain.repository.QueueRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+
+/**
+ * Mantiene sincronizados el reproductor y las colas de Room.
+ *
+ * - La cola activa es un espejo del reproductor: cualquier cambio en su lista (venga de la UI,
+ *   de Android Auto o de la notificación) se persiste aquí, con un pequeño debounce.
+ * - La pista y el milisegundo se guardan al pausar, al cambiar de pista, al buscar, cada 10 s
+ *   reproduciendo y al destruirse el servicio.
+ * - Cambiar de cola guarda primero el estado de la actual y luego carga la nueva donde se quedó.
+ *
+ * Todo se ejecuta en el hilo principal (el del reproductor); el [Mutex] serializa las operaciones
+ * que intercalan accesos a Room.
+ */
+class QueuePlaybackManager @Inject constructor(
+    private val queues: QueueRepository,
+    private val library: LibraryRepository,
+    private val history: PlayHistoryRepository,
+    @ApplicationScope private val appScope: CoroutineScope,
+) {
+    private lateinit var player: Player
+    private lateinit var scope: CoroutineScope
+
+    private val mutex = Mutex()
+    private var loadedQueueId: Long? = null
+    /**
+     * La cola cargada tiene pistas guardadas pero ninguna se encontró (sin permiso o biblioteca
+     * aún vacía). Mientras sea así no se sobrescribe: si se reproduce otra cosa va a una cola nueva.
+     */
+    private var loadedUnresolved = false
+    private var persistItemsJob: Job? = null
+    private var tickerJob: Job? = null
+    private val listenTracker = ListenTracker()
+    /** Errores seguidos sin que nada llegue a sonar: evita saltar sin fin si todo falla (SD expulsada...). */
+    private var consecutiveErrors = 0
+
+    fun attach(player: Player, scope: CoroutineScope) {
+        this.player = player
+        this.scope = scope
+        player.addListener(listener)
+        // La primera emisión restaura la cola activa al arrancar; las siguientes reflejan cambios
+        // hechos fuera del servicio (p. ej. la UI borra la cola activa).
+        scope.launch {
+            queues.observeActiveQueueId().collect { id -> syncWithActiveQueue(id) }
+        }
+        // Cuando la biblioteca vuelve a estar disponible (permiso concedido), se recarga la cola
+        scope.launch {
+            library.observeTracks().collect { tracks ->
+                if (tracks.isNotEmpty()) {
+                    retryUnresolved()
+                    refreshMetadata(tracks)
+                }
+            }
+        }
+    }
+
+    /**
+     * Tras editar etiquetas, actualiza título, artista... de las pistas ya cargadas en el
+     * reproductor (notificación, Android Auto) sin interrumpir la reproducción.
+     */
+    private fun refreshMetadata(tracks: List<LocalTrack>) {
+        if (player.mediaItemCount == 0) return
+        val byId = tracks.associateBy { it.id }
+        for (i in 0 until player.mediaItemCount) {
+            val old = player.getMediaItemAt(i)
+            val track = MediaIds.trackIdOf(old.mediaId)?.let(byId::get) ?: continue
+            val fresh = track.toMediaItem(old.mediaId)
+            if (!fresh.mediaMetadata.sameTags(old.mediaMetadata)) player.replaceMediaItem(i, fresh)
+        }
+    }
+
+    private fun MediaMetadata.sameTags(o: MediaMetadata) =
+        title == o.title && artist == o.artist && albumTitle == o.albumTitle &&
+            albumArtist == o.albumArtist && genre == o.genre && trackNumber == o.trackNumber &&
+            discNumber == o.discNumber && releaseYear == o.releaseYear &&
+            // La URI lleva la fecha de modificación: si cambia, la carátula se editó
+            artworkUri == o.artworkUri
+
+    private suspend fun retryUnresolved() {
+        val prepared = mutex.withLock {
+            if (!loadedUnresolved) return
+            val queue = loadedQueueId?.let { queues.getQueue(it) } ?: return
+            resolve(queue).takeIf { it.mediaItems.isNotEmpty() }?.also { loadedUnresolved = false }
+        } ?: return
+        applyToPlayer(prepared)
+    }
+
+    // ---------------------------------------------------------------- Operaciones públicas
+
+    /** Cambia a [queueId] y aplica el resultado al reproductor. */
+    suspend fun activate(queueId: Long, play: Boolean): Boolean {
+        val prepared = prepareActivation(queueId) ?: return false
+        applyToPlayer(prepared)
+        if (play) player.play()
+        return true
+    }
+
+    /**
+     * Guarda la cola actual, marca [queueId] como activa y devuelve lo que hay que cargar. Lo usa
+     * también `onSetMediaItems` cuando Android Auto elige una cola: allí es Media3 quien carga.
+     */
+    suspend fun prepareActivation(queueId: Long): MediaItemsWithStartPosition? = mutex.withLock {
+        if (queueId == loadedQueueId) return@withLock currentAsStartPosition()
+        persistAllLocked()
+        val queue = queues.getQueue(queueId) ?: return@withLock null
+        loadedQueueId = queueId
+        queues.setActiveQueue(queueId)
+        player.repeatMode = queue.repeatMode.toPlayer()
+        player.shuffleModeEnabled = queue.shuffleEnabled
+        resolve(queue).also { loadedUnresolved = queue.trackIds.isNotEmpty() && it.mediaItems.isEmpty() }
+    }
+
+    suspend fun playInNewQueue(trackIds: List<Long>, startIndex: Int): PlayTracksResult {
+        if (trackIds.isEmpty()) return PlayTracksResult.EMPTY
+        val prepared = mutex.withLock {
+            persistAllLocked()
+            val id = queues.createQueue(trackIds = trackIds, startIndex = startIndex)
+                ?: return PlayTracksResult.QUEUE_LIMIT_REACHED
+            loadedQueueId = id
+            loadedUnresolved = false
+            queues.setActiveQueue(id)
+            player.repeatMode = Player.REPEAT_MODE_OFF
+            player.shuffleModeEnabled = false
+            resolve(queues.getQueue(id) ?: return PlayTracksResult.EMPTY)
+        }
+        applyToPlayer(prepared)
+        player.play()
+        return PlayTracksResult.SUCCESS
+    }
+
+    /** Para la reanudación del sistema (Android 13+ tras reiniciar, botón de auriculares...). */
+    suspend fun resumptionItems(): MediaItemsWithStartPosition {
+        val queue = queues.getActiveQueue()
+        return queue?.let { resolve(it) } ?: MediaItemsWithStartPosition(emptyList(), 0, 0)
+    }
+
+    /** Guarda la posición sin depender del ciclo de vida del servicio (se llama al destruirlo). */
+    fun savePositionDetached() {
+        val qid = loadedQueueId ?: return
+        if (player.mediaItemCount == 0) return
+        val index = player.currentMediaItemIndex
+        val pos = player.currentPosition
+        appScope.launch { queues.savePlaybackState(qid, index, pos) }
+    }
+
+    fun release() {
+        listenTracker.onStop()
+        savePositionDetached()
+        player.removeListener(listener)
+    }
+
+    // ---------------------------------------------------------------- Internos
+
+    private suspend fun syncWithActiveQueue(activeId: Long?) {
+        val prepared = mutex.withLock {
+            if (activeId == loadedQueueId) return
+            if (activeId == null) {
+                loadedQueueId = null
+                loadedUnresolved = false
+                null
+            } else {
+                // La cola anterior puede haber sido borrada: replaceTracks no hace nada en ese caso
+                persistAllLocked()
+                val queue = queues.getQueue(activeId) ?: return
+                loadedQueueId = activeId
+                player.repeatMode = queue.repeatMode.toPlayer()
+                player.shuffleModeEnabled = queue.shuffleEnabled
+                resolve(queue).also { loadedUnresolved = queue.trackIds.isNotEmpty() && it.mediaItems.isEmpty() }
+            }
+        }
+        if (prepared == null) {
+            player.stop()
+            player.clearMediaItems()
+        } else {
+            applyToPlayer(prepared)
+        }
+    }
+
+    private fun applyToPlayer(p: MediaItemsWithStartPosition) {
+        if (p.mediaItems.isEmpty()) {
+            player.stop()
+            player.clearMediaItems()
+            return
+        }
+        player.setMediaItems(p.mediaItems, p.startIndex, p.startPositionMs)
+        player.prepare()
+    }
+
+    /**
+     * Convierte una cola guardada en elementos reproducibles. Las pistas que ya no existen se
+     * descartan y el índice se recalcula para seguir apuntando a la misma canción.
+     */
+    private suspend fun resolve(queue: PlaybackQueue): MediaItemsWithStartPosition {
+        val tracks = library.getTracksByIds(queue.trackIds)
+        val existing = tracks.mapTo(HashSet()) { it.id }
+        val keptBefore = queue.trackIds.take(queue.currentIndex).count { it in existing }
+        val currentExists = queue.currentTrackId in existing
+        val index = keptBefore.coerceAtMost((tracks.size - 1).coerceAtLeast(0))
+        val position = if (currentExists) queue.positionMs else 0L
+        return MediaItemsWithStartPosition(tracks.map { it.toMediaItem() }, index, position)
+    }
+
+    private fun currentAsStartPosition() = MediaItemsWithStartPosition(
+        (0 until player.mediaItemCount).map { player.getMediaItemAt(it) },
+        player.currentMediaItemIndex,
+        player.currentPosition,
+    )
+
+    private fun playerTrackIds(): List<Long> =
+        (0 until player.mediaItemCount).mapNotNull { MediaIds.trackIdOf(player.getMediaItemAt(it).mediaId) }
+
+    /** Guarda lista + posición de la cola cargada. Debe llamarse con el mutex tomado. */
+    private suspend fun persistAllLocked() {
+        persistItemsJob?.cancel()
+        val ids = playerTrackIds()
+        val qid = loadedQueueId
+        if (qid != null && loadedUnresolved) {
+            if (ids.isEmpty()) return
+            // No se pisa la cola que no se pudo cargar: lo nuevo va a una cola propia
+            val id = queues.createQueue(trackIds = ids, startIndex = player.currentMediaItemIndex) ?: return
+            loadedQueueId = id
+            loadedUnresolved = false
+            queues.setActiveQueue(id)
+            return
+        }
+        if (qid == null) {
+            // Se reprodujo algo sin ninguna cola (primera vez, o desde Android Auto): se crea una
+            if (ids.isEmpty()) return
+            val id = queues.createQueue(trackIds = ids, startIndex = player.currentMediaItemIndex) ?: return
+            loadedQueueId = id
+            queues.setActiveQueue(id)
+            return
+        }
+        queues.replaceTracks(qid, ids, player.currentMediaItemIndex, player.currentPosition)
+    }
+
+    private fun schedulePersistItems() {
+        persistItemsJob?.cancel()
+        persistItemsJob = scope.launch {
+            delay(400)
+            mutex.withLock {
+                // Desvincula este job antes de persistir: persistAllLocked() cancela
+                // persistItemsJob y, si siguiera apuntando aquí, se cancelaría a sí mismo
+                // y Room revertiría la transacción
+                if (persistItemsJob == coroutineContext[Job]) persistItemsJob = null
+                persistAllLocked()
+            }
+        }
+    }
+
+    private fun savePosition() {
+        val qid = loadedQueueId ?: return
+        if (player.mediaItemCount == 0) return
+        val index = player.currentMediaItemIndex
+        val pos = player.currentPosition
+        scope.launch { queues.savePlaybackState(qid, index, pos) }
+    }
+
+    private fun saveModes() {
+        val qid = loadedQueueId ?: return
+        val repeat = repeatModeFromPlayer(player.repeatMode)
+        val shuffle = player.shuffleModeEnabled
+        scope.launch { queues.setModes(qid, repeat, shuffle) }
+    }
+
+    private fun startTicker() {
+        tickerJob?.cancel()
+        tickerJob = scope.launch {
+            while (isActive) {
+                delay(10_000)
+                savePosition()
+                listenTracker.checkThreshold()
+            }
+        }
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) schedulePersistItems()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            listenTracker.onTransition(mediaItem)
+            savePosition()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) consecutiveErrors = 0
+            listenTracker.onIsPlayingChanged(isPlaying)
+            if (isPlaying) {
+                startTicker()
+            } else {
+                tickerJob?.cancel()
+                savePosition()
+            }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) savePosition()
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) = saveModes()
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = saveModes()
+
+        override fun onPlayerError(error: PlaybackException) {
+            // Archivo borrado o ilegible: se salta a la siguiente en vez de quedarse parado
+            Log.w(TAG, "Error de reproducción en ${player.currentMediaItem?.mediaId}", error)
+            consecutiveErrors++
+            // Con «repetir todo» siempre hay siguiente: tras recorrer la cola entera fallando, se para
+            if (consecutiveErrors < player.mediaItemCount.coerceAtMost(MAX_CONSECUTIVE_ERRORS) && player.hasNextMediaItem()) {
+                player.seekToNextMediaItem()
+                player.prepare()
+                player.play()
+            }
+        }
+    }
+
+    /**
+     * Cuenta como escucha una reproducción de al menos la mitad de la pista (máximo 4 min),
+     * el mismo criterio que usa Last.fm. Alimenta el historial de «más escuchados».
+     */
+    private inner class ListenTracker {
+        private var trackId: Long? = null
+        private var durationMs = 0L
+        private var accumulatedMs = 0L
+        private var playingSince: Long? = null
+        private var recorded = false
+
+        fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (trackId == null) reset(player.currentMediaItem)
+            if (isPlaying) playingSince = SystemClock.elapsedRealtime() else flush()
+        }
+
+        fun onTransition(item: MediaItem?) {
+            flush()
+            maybeRecord()
+            reset(item)
+            if (player.isPlaying) playingSince = SystemClock.elapsedRealtime()
+        }
+
+        fun checkThreshold() {
+            flush()
+            if (player.isPlaying) playingSince = SystemClock.elapsedRealtime()
+            maybeRecord()
+        }
+
+        fun onStop() {
+            flush()
+            maybeRecord()
+        }
+
+        private fun flush() {
+            playingSince?.let { accumulatedMs += SystemClock.elapsedRealtime() - it }
+            playingSince = null
+        }
+
+        private fun maybeRecord() {
+            val id = trackId ?: return
+            if (recorded) return
+            val duration = durationMs.takeIf { it > 0 } ?: player.duration.takeIf { it > 0 } ?: return
+            val threshold = minOf(duration / 2, 4 * 60_000L)
+            if (accumulatedMs >= threshold) {
+                recorded = true
+                val listened = accumulatedMs
+                appScope.launch { history.recordPlay(id, listened) }
+            }
+        }
+
+        private fun reset(item: MediaItem?) {
+            trackId = item?.mediaId?.let(MediaIds::trackIdOf)
+            durationMs = item?.mediaMetadata?.durationMs ?: 0L
+            accumulatedMs = 0L
+            playingSince = null
+            recorded = false
+        }
+    }
+
+    private companion object {
+        const val TAG = "QueuePlaybackManager"
+        const val MAX_CONSECUTIVE_ERRORS = 20
+    }
+}

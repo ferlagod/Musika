@@ -1,0 +1,157 @@
+package com.ferlagod.musika.ui.queues
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import com.ferlagod.musika.R
+import com.ferlagod.musika.domain.model.LocalTrack
+import com.ferlagod.musika.domain.model.PlaybackQueue
+import com.ferlagod.musika.domain.model.ResolvedQueue
+import com.ferlagod.musika.domain.playback.PlaybackController
+import com.ferlagod.musika.domain.repository.QueueRepository
+import com.ferlagod.musika.domain.usecase.ObserveResolvedQueuesUseCase
+import com.ferlagod.musika.ui.common.TrackActions
+import com.ferlagod.musika.ui.common.TrackListViewModel
+import com.ferlagod.musika.ui.common.UiMessages
+import com.ferlagod.musika.ui.navigation.QueueDetailRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+private val sharing = SharingStarted.WhileSubscribed(5_000)
+
+data class QueueCardState(
+    val resolved: ResolvedQueue,
+    val isActive: Boolean,
+    /** Pista actual y posición: en la cola activa, las del reproductor en vivo. */
+    val currentTrack: LocalTrack?,
+    val currentIndex: Int,
+    val positionMs: Long,
+)
+
+@HiltViewModel
+class QueuesViewModel @Inject constructor(
+    observeResolvedQueues: ObserveResolvedQueuesUseCase,
+    private val queues: QueueRepository,
+    private val playback: PlaybackController,
+    private val messages: UiMessages,
+) : ViewModel() {
+
+    /** `null` mientras se carga. */
+    val cards: StateFlow<List<QueueCardState>?> = combine(
+        observeResolvedQueues(), queues.observeActiveQueueId(), playback.state,
+    ) { list, activeId, player ->
+        list.map { rq ->
+            val active = rq.queue.id == activeId
+            val index = if (active && player.queueSize > 0) player.currentIndex else currentResolvedIndex(rq)
+            QueueCardState(
+                resolved = rq,
+                isActive = active,
+                currentTrack = rq.tracks.getOrNull(index),
+                currentIndex = index,
+                positionMs = if (active) player.positionMs else rq.queue.positionMs,
+            )
+        }
+    }.stateIn(viewModelScope, sharing, null)
+
+    fun activate(queueId: Long) = viewModelScope.launch { playback.activateQueue(queueId, play = true) }
+
+    fun rename(queueId: Long, name: String) = viewModelScope.launch {
+        if (name.isNotBlank()) queues.renameQueue(queueId, name)
+    }
+
+    fun delete(queueId: Long) = viewModelScope.launch {
+        queues.deleteQueue(queueId)
+        messages.post(R.string.msg_queue_deleted)
+    }
+}
+
+/** Índice de la pista actual dentro de la lista ya resuelta (sin las pistas desaparecidas). */
+internal fun currentResolvedIndex(rq: ResolvedQueue): Int {
+    val q = rq.queue
+    val existing = rq.tracks.mapTo(HashSet()) { it.id }
+    return q.trackIds.take(q.currentIndex).count { it in existing }.coerceAtMost((rq.tracks.size - 1).coerceAtLeast(0))
+}
+
+data class QueueDetailState(
+    val queue: PlaybackQueue,
+    val tracks: List<LocalTrack>,
+    val isActive: Boolean,
+    val currentIndex: Int,
+    val totalDurationMs: Long,
+)
+
+@HiltViewModel
+class QueueDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    observeResolvedQueues: ObserveResolvedQueuesUseCase,
+    private val queues: QueueRepository,
+    private val playback: PlaybackController,
+    actions: TrackActions,
+) : TrackListViewModel(actions) {
+    private val queueId = savedStateHandle.toRoute<QueueDetailRoute>().queueId
+
+    val state: StateFlow<QueueDetailState?> = combine(
+        observeResolvedQueues().map { list -> list.firstOrNull { it.queue.id == queueId } },
+        queues.observeActiveQueueId(),
+        playback.state,
+    ) { rq, activeId, player ->
+        rq ?: return@combine null
+        val active = activeId == queueId
+        QueueDetailState(
+            queue = rq.queue,
+            tracks = rq.tracks,
+            isActive = active,
+            currentIndex = if (active && player.queueSize > 0) player.currentIndex else currentResolvedIndex(rq),
+            totalDurationMs = rq.tracks.sumOf { it.durationMs },
+        )
+    }.stateIn(viewModelScope, sharing, null)
+
+    fun playAt(index: Int) = viewModelScope.launch {
+        val s = state.value ?: return@launch
+        if (s.isActive) {
+            playback.skipToIndex(index)
+            playback.play()
+        } else {
+            queues.replaceTracks(queueId, s.tracks.map { it.id }, index, 0)
+            playback.activateQueue(queueId, play = true)
+        }
+    }
+
+    fun move(from: Int, to: Int) = viewModelScope.launch {
+        val s = state.value ?: return@launch
+        if (from == to) return@launch
+        if (s.isActive) {
+            playback.moveQueueItem(from, to)
+        } else {
+            val ids = s.tracks.map { it.id }.toMutableList().apply { add(to, removeAt(from)) }
+            val newIndex = when {
+                s.currentIndex == from -> to
+                from < s.currentIndex && to >= s.currentIndex -> s.currentIndex - 1
+                from > s.currentIndex && to <= s.currentIndex -> s.currentIndex + 1
+                else -> s.currentIndex
+            }
+            queues.replaceTracks(queueId, ids, newIndex, s.queue.positionMs)
+        }
+    }
+
+    fun remove(index: Int) = viewModelScope.launch {
+        val s = state.value ?: return@launch
+        if (s.isActive) {
+            playback.removeQueueItem(index)
+        } else {
+            val ids = s.tracks.map { it.id }.toMutableList().apply { removeAt(index) }
+            val newIndex = if (index < s.currentIndex) s.currentIndex - 1 else s.currentIndex
+            val keepPosition = index != s.currentIndex
+            queues.replaceTracks(queueId, ids, newIndex, if (keepPosition) s.queue.positionMs else 0)
+        }
+    }
+
+    fun activate() = viewModelScope.launch { playback.activateQueue(queueId, play = true) }
+}
