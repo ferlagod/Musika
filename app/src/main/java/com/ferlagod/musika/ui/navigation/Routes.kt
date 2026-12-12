@@ -29,3 +29,4 @@ import kotlinx.serialization.Serializable
 @Serializable data object DownloadsRoute
 @Serializable data object DuplicatesRoute
 @Serializable data object ExcludedFoldersRoute
+@Serializable data object StatsRoute

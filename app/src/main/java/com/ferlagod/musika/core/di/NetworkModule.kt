@@ -4,6 +4,8 @@ import com.ferlagod.musika.BuildConfig
 import com.ferlagod.musika.data.remote.LastFmApi
 import com.ferlagod.musika.data.remote.ListenBrainzLabsApi
 import com.ferlagod.musika.data.remote.MusicBrainzApi
+import com.ferlagod.musika.data.remote.MusicBrainzRecordingsApi
+import com.ferlagod.musika.data.remote.LrclibApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -63,6 +65,14 @@ object NetworkModule {
     @Provides @Singleton
     fun provideMusicBrainz(@MetadataClient client: OkHttpClient, json: Json): MusicBrainzApi =
         retrofit(MusicBrainzApi.BASE_URL, client, json).create(MusicBrainzApi::class.java)
+
+    @Provides @Singleton
+    fun provideMusicBrainzRecordings(@MetadataClient client: OkHttpClient, json: Json): MusicBrainzRecordingsApi =
+        retrofit(MusicBrainzApi.BASE_URL, client, json).create(MusicBrainzRecordingsApi::class.java)
+
+    @Provides @Singleton
+    fun provideLrclib(@MetadataClient client: OkHttpClient, json: Json): LrclibApi =
+        retrofit(LrclibApi.BASE_URL, client, json).create(LrclibApi::class.java)
 
     @Provides @Singleton
     fun provideListenBrainzLabs(@MetadataClient client: OkHttpClient, json: Json): ListenBrainzLabsApi =

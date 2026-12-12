@@ -97,6 +97,9 @@ import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.CloudDownload
+import com.ferlagod.musika.domain.playback.AbRepeat
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -124,6 +127,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -185,6 +189,9 @@ fun NowPlayingScreen(
     val quality by vm.qualityLabel.collectAsStateWithLifecycle()
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showSpeed by rememberSaveable { mutableStateOf(false) }
+    val ab by vm.abRepeat.collectAsStateWithLifecycle()
+    val lyricsSearching by vm.lyricsSearching.collectAsStateWithLifecycle()
     val appScheme = MaterialTheme.colorScheme
     val dark = appScheme.background.luminance() < 0.5f
     // Acento de la carátula para los estados activos, aclarado u oscurecido hasta que contraste
@@ -204,6 +211,12 @@ fun NowPlayingScreen(
                     onEditTags = track?.let { t -> { onEditTags(t.id) } },
                     onEditLyrics = track?.let { t -> { onEditLyrics(t.id) } },
                     onAddToPlaylist = track?.let { t -> picker?.let { pk -> { pk.open(listOf(t.id)) } } },
+                    speed = state.speed,
+                    onOpenSpeed = { showSpeed = true },
+                    ab = ab,
+                    abEnabled = state.durationMs > 0,
+                    onMarkAb = vm::markAbPoint,
+                    onClearAb = vm::clearAbRepeat,
                 )
             }
             val artwork: @Composable () -> Unit = {
@@ -221,7 +234,11 @@ fun NowPlayingScreen(
                         onToggleLike = vm::toggleLike,
                     )
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        LyricsPanel(lyrics, position, onSeek = vm::seekTo, onPickFolder = vm::setLyricsFolder, onWrite = { track?.let { onEditLyrics(it.id) } })
+                        LyricsPanel(
+                            lyrics, position, onSeek = vm::seekTo, onPickFolder = vm::setLyricsFolder,
+                            onWrite = { track?.let { onEditLyrics(it.id) } },
+                            searching = lyricsSearching, onDownload = vm::downloadLyrics,
+                        )
                     }
                 }
             }
@@ -239,8 +256,19 @@ fun NowPlayingScreen(
             }
             val controls: @Composable () -> Unit = {
                 Column {
-                    WavySeekBar(position, state.durationMs, isPlaying = state.showPause, onSeek = vm::seekTo) {
-                        quality?.let { QualityBadge(it) }
+                    val abFractions = ab.fractions(state.durationMs)
+                    WavySeekBar(
+                        position, state.durationMs, isPlaying = state.showPause, onSeek = vm::seekTo,
+                        abStart = abFractions?.first, abEnd = abFractions?.second, markerColor = accent,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (ab != AbRepeat.None) {
+                                AbChip(awaitingEnd = ab.awaitingEnd, onClear = vm::clearAbRepeat)
+                            } else {
+                                quality?.let { Box(Modifier.weight(1f, fill = false)) { QualityBadge(it) } }
+                            }
+                            if (state.speed != 1f) SpeedBadge(formatSpeed(state.speed)) { showSpeed = true }
+                        }
                     }
                     TransportControls(
                         showPause = state.showPause,
@@ -309,6 +337,12 @@ fun NowPlayingScreen(
                 }
             }
         }
+        }
+    }
+
+    if (showSpeed) {
+        MaterialTheme(colorScheme = appScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            SpeedPitchSheet(state.speed, state.pitch, onChange = vm::setSpeedAndPitch, onDismiss = { showSpeed = false })
         }
     }
 
@@ -518,6 +552,47 @@ private fun QueueSheet(
     }
 }
 
+/** Píldora con la velocidad cuando no es 1x; tocarla abre la hoja de velocidad y tono. */
+@Composable
+private fun SpeedBadge(label: String, onClick: () -> Unit) {
+    val accent = LocalPlayerAccent.current
+    Text(
+        label,
+        style = MaterialTheme.typography.labelSmall.tabular,
+        fontWeight = FontWeight.Bold,
+        color = accent,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(accent.copy(alpha = 0.16f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** Repetición A-B activa (o esperando B), con su botón para quitarla siempre a la vista. */
+@Composable
+private fun AbChip(awaitingEnd: Boolean, onClear: () -> Unit) {
+    val accent = LocalPlayerAccent.current
+    Row(
+        Modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(accent.copy(alpha = 0.16f))
+            .clickable(onClick = onClear)
+            .padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Repeat, null, tint = accent, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(if (awaitingEnd) R.string.ab_waiting_b else R.string.ab_active),
+            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = accent, maxLines = 1,
+        )
+        Spacer(Modifier.width(2.dp))
+        Icon(Icons.Default.Close, stringResource(R.string.ab_off), tint = accent, modifier = Modifier.size(16.dp))
+    }
+}
+
 /** Píldora discreta con el formato real del archivo; «Lossless» destaca con borde. */
 @Composable
 private fun QualityBadge(label: String) {
@@ -572,6 +647,12 @@ private fun TopBar(
     onEditTags: (() -> Unit)?,
     onEditLyrics: (() -> Unit)?,
     onAddToPlaylist: (() -> Unit)?,
+    speed: Float,
+    onOpenSpeed: () -> Unit,
+    ab: AbRepeat,
+    abEnabled: Boolean,
+    onMarkAb: () -> Unit,
+    onClearAb: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.action_close)) }
@@ -591,6 +672,35 @@ private fun TopBar(
                         text = { Text(stringResource(R.string.action_add_to_playlist)) },
                         leadingIcon = { Icon(Icons.Default.LibraryAdd, null) },
                         onClick = { menuOpen = false; add() },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.speed_and_pitch)) },
+                    leadingIcon = { Icon(Icons.Default.Speed, null) },
+                    trailingIcon = if (speed != 1f) ({ Text(formatSpeed(speed), style = MaterialTheme.typography.labelMedium.tabular) }) else null,
+                    onClick = { menuOpen = false; onOpenSpeed() },
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                when {
+                                    ab.isActive -> R.string.ab_new_range
+                                    ab.awaitingEnd -> R.string.ab_mark_b
+                                    else -> R.string.ab_mark_a
+                                },
+                            ),
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Default.Repeat, null) },
+                    enabled = abEnabled,
+                    onClick = { menuOpen = false; onMarkAb() },
+                )
+                if (ab != AbRepeat.None) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.ab_off)) },
+                        leadingIcon = { Icon(Icons.Default.Close, null) },
+                        onClick = { menuOpen = false; onClearAb() },
                     )
                 }
                 DropdownMenuItem(
@@ -795,6 +905,8 @@ private fun LyricsPanel(
     onSeek: (Long) -> Unit,
     onPickFolder: (String) -> Unit,
     onWrite: () -> Unit,
+    searching: Boolean,
+    onDownload: () -> Unit,
 ) {
     val pickFolder = rememberFolderPicker(onPickFolder)
     when (state) {
@@ -817,7 +929,17 @@ private fun LyricsPanel(
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            // LRCLIB: letra sincronizada en un toque
+            FilledTonalButton(onClick = onDownload, enabled = !searching) {
+                if (searching) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.CloudDownload, null, Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (searching) R.string.lyrics_searching else R.string.action_search_lyrics_online))
+            }
             TextButton(onClick = onWrite) { Text(stringResource(R.string.action_create_lyrics)) }
         }
         is LyricsState.Loaded -> when (val l = state.lyrics) {

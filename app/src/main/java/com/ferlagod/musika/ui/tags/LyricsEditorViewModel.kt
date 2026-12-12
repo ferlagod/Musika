@@ -38,6 +38,14 @@ data class LyricsEditorState(
     val hasChanges: Boolean get() = text.text != original
 }
 
+/** Búsqueda en LRCLIB desde el editor. */
+sealed interface OnlineLyricsState {
+    data object Idle : OnlineLyricsState
+    data object Loading : OnlineLyricsState
+    data class Results(val items: List<com.ferlagod.musika.domain.lyrics.LyricsCandidate>) : OnlineLyricsState
+    data object Error : OnlineLyricsState
+}
+
 sealed interface LyricsEditorEvent {
     data object PickFolder : LyricsEditorEvent
     data object Finished : LyricsEditorEvent
@@ -74,6 +82,37 @@ class LyricsEditorViewModel @Inject constructor(
             val raw = track?.let { lyrics.rawLyrics(it) }.orEmpty().replace("\r\n", "\n").trimEnd()
             _state.value = LyricsEditorState(loading = false, track = track, text = TextFieldValue(raw), original = raw)
         }
+    }
+
+    private val _online = MutableStateFlow<OnlineLyricsState>(OnlineLyricsState.Idle)
+    val online: StateFlow<OnlineLyricsState> = _online.asStateFlow()
+
+    /** Texto inicial del buscador: «Título Artista». */
+    val defaultQuery: String get() = _state.value.track?.let { "${it.title} ${it.artistNames.first()}" }.orEmpty()
+
+    /** Sin [query], busca por la firma de la pista (título, artista y duración). */
+    fun searchOnline(query: String? = null) {
+        val track = _state.value.track ?: return
+        _online.value = OnlineLyricsState.Loading
+        viewModelScope.launch {
+            val q = query?.trim()?.takeIf { it.isNotEmpty() && it != defaultQuery }
+            _online.value = lyrics.searchOnline(track, q).fold(
+                onSuccess = { OnlineLyricsState.Results(it) },
+                onFailure = { OnlineLyricsState.Error },
+            )
+        }
+    }
+
+    fun closeOnline() {
+        _online.value = OnlineLyricsState.Idle
+    }
+
+    /** Pasa la letra elegida al editor; se guarda con el botón de siempre. */
+    fun useCandidate(candidate: com.ferlagod.musika.domain.lyrics.LyricsCandidate) {
+        val content = candidate.content?.replace("\r\n", "\n")?.trimEnd() ?: return
+        _state.value = _state.value.copy(text = TextFieldValue(content, TextRange(0)))
+        _online.value = OnlineLyricsState.Idle
+        messages.post(R.string.msg_lyrics_loaded)
     }
 
     fun onTextChange(value: TextFieldValue) {

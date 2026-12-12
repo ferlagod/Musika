@@ -1,0 +1,112 @@
+package com.ferlagod.musika.domain.stats
+
+import com.ferlagod.musika.domain.model.LocalTrack
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+
+/** Una escucha registrada en el historial. */
+data class PlayEvent(val trackId: Long, val playedAtEpochMs: Long, val listenedMs: Long)
+
+/** Periodo del resumen. Las semanas empiezan en lunes, como en el calendario español. */
+enum class StatsPeriod {
+    WEEK, MONTH, YEAR, ALL;
+
+    /** Primer milisegundo del periodo que contiene [nowEpochMs] en la zona [zone] (0 = desde siempre). */
+    fun startEpochMs(nowEpochMs: Long, zone: ZoneId): Long {
+        val today = Instant.ofEpochMilli(nowEpochMs).atZone(zone).toLocalDate()
+        val start: LocalDate = when (this) {
+            WEEK -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            MONTH -> today.withDayOfMonth(1)
+            YEAR -> today.withDayOfYear(1)
+            ALL -> return 0L
+        }
+        return start.atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+}
+
+data class TrackStat(val track: LocalTrack, val plays: Int, val listenedMs: Long)
+data class ArtistStat(val name: String, val plays: Int, val listenedMs: Long)
+data class AlbumStat(val albumKey: Long, val album: String, val artist: String, val coverTrack: LocalTrack, val plays: Int)
+/** Parte de las escuchas (0..1) de un género. [name] null = sin género en las etiquetas. */
+data class GenreStat(val name: String?, val plays: Int, val share: Float)
+
+data class ListeningSummary(
+    val totalListenedMs: Long,
+    val plays: Int,
+    val distinctTracks: Int,
+    val topTracks: List<TrackStat>,
+    val topArtists: List<ArtistStat>,
+    val topAlbums: List<AlbumStat>,
+    val genres: List<GenreStat>,
+) {
+    val isEmpty: Boolean get() = plays == 0
+
+    companion object {
+        val Empty = ListeningSummary(0, 0, 0, emptyList(), emptyList(), emptyList(), emptyList())
+    }
+}
+
+/**
+ * Calcula el resumen de escucha a partir del historial. Las escuchas de pistas que ya no están en
+ * el teléfono cuentan en el tiempo total y en el número de reproducciones, pero no en los rankings
+ * (no hay título ni carátula que mostrar).
+ */
+object ListeningStats {
+    fun compute(
+        events: List<PlayEvent>,
+        tracksById: Map<Long, LocalTrack>,
+        topCount: Int = 5,
+        maxGenres: Int = 6,
+    ): ListeningSummary {
+        if (events.isEmpty()) return ListeningSummary.Empty
+        val known = events.filter { it.trackId in tracksById }
+
+        // Empates: más tiempo escuchado y después el nombre, para un orden estable
+        val perTrack = known.groupBy { it.trackId }.map { (id, list) ->
+            TrackStat(tracksById.getValue(id), list.size, list.sumOf { it.listenedMs })
+        }
+        val topTracks = perTrack
+            .sortedWith(compareByDescending<TrackStat> { it.plays }.thenByDescending { it.listenedMs }.thenBy { it.track.title.lowercase() })
+            .take(topCount)
+
+        // Una colaboración cuenta para cada artista; se agrupan sin distinguir mayúsculas
+        val artistPlays = HashMap<String, Pair<String, LongArray>>()
+        for (e in known) {
+            for (name in tracksById.getValue(e.trackId).artistNames) {
+                val entry = artistPlays.getOrPut(name.lowercase()) { name to LongArray(2) }
+                entry.second[0]++
+                entry.second[1] += e.listenedMs
+            }
+        }
+        val topArtists = artistPlays.values
+            .map { (name, acc) -> ArtistStat(name, acc[0].toInt(), acc[1]) }
+            .sortedWith(compareByDescending<ArtistStat> { it.plays }.thenByDescending { it.listenedMs }.thenBy { it.name.lowercase() })
+            .take(topCount)
+
+        val topAlbums = known.groupBy { tracksById.getValue(it.trackId).albumKey }
+            .map { (key, list) ->
+                val first = tracksById.getValue(list.first().trackId)
+                AlbumStat(key, first.album, first.groupingArtist, first, list.size)
+            }
+            .sortedWith(compareByDescending<AlbumStat> { it.plays }.thenBy { it.album.lowercase() })
+            .take(topCount)
+
+        val byGenre = known.groupingBy { tracksById.getValue(it.trackId).genre?.trim()?.takeIf { g -> g.isNotEmpty() } }.eachCount()
+        val genreTotal = byGenre.values.sum().coerceAtLeast(1)
+        val sortedGenres = byGenre.entries.sortedWith(compareByDescending<Map.Entry<String?, Int>> { it.value }.thenBy { it.key ?: "￿" })
+        val genres = sortedGenres.take(maxGenres).map { GenreStat(it.key, it.value, it.value.toFloat() / genreTotal) }
+
+        return ListeningSummary(
+            totalListenedMs = events.sumOf { it.listenedMs },
+            plays = events.size,
+            distinctTracks = events.map { it.trackId }.distinct().size,
+            topTracks = topTracks,
+            topArtists = topArtists,
+            topAlbums = topAlbums,
+            genres = genres,
+        )
+    }
+}

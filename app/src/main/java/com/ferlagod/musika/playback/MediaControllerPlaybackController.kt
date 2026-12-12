@@ -18,6 +18,11 @@ import com.ferlagod.musika.domain.playback.PlayTracksResult
 import com.ferlagod.musika.domain.playback.PlaybackController
 import com.ferlagod.musika.domain.playback.PlaybackState
 import com.ferlagod.musika.domain.playback.AudioFormatInfo
+import com.ferlagod.musika.domain.playback.AbRepeat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackParameters
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +120,52 @@ class MediaControllerPlaybackController @Inject constructor(
     override fun setRepeatMode(mode: RepeatMode) = withController { it.repeatMode = mode.toPlayer() }
     override fun setShuffleEnabled(enabled: Boolean) = withController { it.shuffleModeEnabled = enabled }
 
+    override fun setSpeedAndPitch(speed: Float, pitch: Float) = withController {
+        it.playbackParameters = PlaybackParameters(speed, pitch)
+    }
+
+    // ---------------------------------------------------------------- Repetición A-B
+
+    private val _abRepeat = MutableStateFlow(AbRepeat.None)
+    override val abRepeat: StateFlow<AbRepeat> = _abRepeat.asStateFlow()
+    private var abJob: Job? = null
+    /** Pista en la que se marcó A: si cambia, el tramo deja de tener sentido. */
+    private var abTrackId: Long? = null
+
+    override fun markAbPoint() = withController { c ->
+        if (_abRepeat.value == AbRepeat.None) abTrackId = c.currentMediaItem?.mediaId?.let(MediaIds::trackIdOf)
+        _abRepeat.value = _abRepeat.value.mark(c.currentPosition)
+        if (_abRepeat.value.isActive) {
+            startAbLoop()
+            // Al cerrar el tramo se salta a A para oírlo desde el principio
+            _abRepeat.value.startMs?.let { c.seekTo(it) }
+        }
+    }
+
+    override fun clearAbRepeat() {
+        abJob?.cancel()
+        abJob = null
+        abTrackId = null
+        _abRepeat.value = AbRepeat.None
+    }
+
+    /**
+     * Vigila la posición mientras suena: al llegar a B vuelve a A. Corre en el proceso de la app,
+     * que sigue vivo con el servicio, así que funciona también con la pantalla apagada.
+     */
+    private fun startAbLoop() {
+        abJob?.cancel()
+        abJob = appScope.launch(Dispatchers.Main) {
+            while (isActive) {
+                val c = controller
+                val range = _abRepeat.value
+                if (!range.isActive) break
+                if (c != null && c.isPlaying && range.shouldLoop(c.currentPosition)) c.seekTo(range.startMs!!)
+                delay(if (c?.isPlaying == true) AB_POLL_MS else 250)
+            }
+        }
+    }
+
     override suspend fun playTracks(trackIds: List<Long>, startIndex: Int, inNewQueue: Boolean): PlayTracksResult {
         if (trackIds.isEmpty()) return PlayTracksResult.EMPTY
         val c = awaitController() ?: return PlayTracksResult.NOT_CONNECTED
@@ -157,6 +208,11 @@ class MediaControllerPlaybackController @Inject constructor(
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updateState(player)
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // «Repetir una» vuelve a la misma pista: el tramo A-B se conserva
+            if (_abRepeat.value != AbRepeat.None && mediaItem?.mediaId?.let(MediaIds::trackIdOf) != abTrackId) clearAbRepeat()
+        }
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
@@ -183,11 +239,15 @@ class MediaControllerPlaybackController @Inject constructor(
             nextIndex = p.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET },
             nextTrackId = p.nextMediaItemIndex.trackIdAt(p),
             audioFormat = audioFormatOf(p),
+            speed = p.playbackParameters.speed,
+            pitch = p.playbackParameters.pitch,
         )
     }
 
     private companion object {
         const val TAG = "PlaybackController"
+        /** Precisión del salto de B a A (~1/25 s, inapreciable al oído). */
+        const val AB_POLL_MS = 40L
     }
 
     private fun Int.trackIdAt(p: Player): Long? =

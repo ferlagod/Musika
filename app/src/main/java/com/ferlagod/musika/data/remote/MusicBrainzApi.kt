@@ -41,3 +41,64 @@ data class LbSimilarArtist(
     val name: String,
     val score: Double = 0.0,
 )
+
+/** Búsqueda de grabaciones (canciones) en MusicBrainz para completar etiquetas. */
+interface MusicBrainzRecordingsApi {
+    /** [query] en sintaxis Lucene: `recording:"Título" AND artist:"Artista"`. */
+    @GET("ws/2/recording/?fmt=json")
+    suspend fun searchRecordings(@Query("query") query: String, @Query("limit") limit: Int = 15): MbRecordingSearch
+}
+
+@Serializable
+data class MbRecordingSearch(val recordings: List<MbRecording> = emptyList())
+
+@Serializable
+data class MbRecording(
+    val id: String,
+    val title: String,
+    val score: Int = 0,
+    /** Milisegundos. */
+    val length: Long? = null,
+    @SerialName("artist-credit") val artistCredit: List<MbArtistCredit> = emptyList(),
+    val releases: List<MbRelease> = emptyList(),
+    @SerialName("first-release-date") val firstReleaseDate: String? = null,
+    val tags: List<MbTag> = emptyList(),
+)
+
+@Serializable
+data class MbArtistCredit(val name: String, val joinphrase: String = "", val artist: MbArtistRef? = null)
+
+@Serializable
+data class MbArtistRef(val id: String = "", val name: String = "")
+
+@Serializable
+data class MbRelease(
+    val id: String,
+    val title: String,
+    val date: String? = null,
+    val status: String? = null,
+    @SerialName("artist-credit") val artistCredit: List<MbArtistCredit> = emptyList(),
+    @SerialName("release-group") val releaseGroup: MbReleaseGroup? = null,
+    val media: List<MbMedium> = emptyList(),
+    @SerialName("track-count") val trackCount: Int? = null,
+)
+
+@Serializable
+data class MbReleaseGroup(
+    val id: String = "",
+    @SerialName("primary-type") val primaryType: String? = null,
+    @SerialName("secondary-types") val secondaryTypes: List<String> = emptyList(),
+)
+
+@Serializable
+data class MbMedium(
+    val position: Int? = null,
+    val track: List<MbMediumTrack> = emptyList(),
+    @SerialName("track-count") val trackCount: Int? = null,
+)
+
+@Serializable
+data class MbMediumTrack(val number: String? = null, val position: Int? = null)
+
+@Serializable
+data class MbTag(val name: String, val count: Int = 0)

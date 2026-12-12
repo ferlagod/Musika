@@ -66,6 +66,25 @@ import com.ferlagod.musika.domain.model.EqCapabilities
 import com.ferlagod.musika.domain.model.EqProfile
 import com.ferlagod.musika.domain.model.EqualizerSettings
 import com.ferlagod.musika.domain.model.TransitionSettings
+import com.ferlagod.musika.domain.model.OutputDevice
+import com.ferlagod.musika.domain.model.ReplayGainMode
+import com.ferlagod.musika.domain.model.SoundSettings
+import com.ferlagod.musika.ui.player.SpeedPitchControls
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.BluetoothAudio
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.material.icons.filled.SpeakerGroup
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import com.ferlagod.musika.ui.library.BackTopBar
 import kotlin.math.roundToInt
 
@@ -74,6 +93,9 @@ fun EqualizerScreen(onBack: () -> Unit, vm: EqualizerViewModel = hiltViewModel()
     val eq by vm.eq.collectAsStateWithLifecycle()
     val profiles by vm.userProfiles.collectAsStateWithLifecycle()
     val transitions by vm.transitions.collectAsStateWithLifecycle()
+    val sound by vm.sound.collectAsStateWithLifecycle()
+    val speedPitch by vm.speedPitch.collectAsStateWithLifecycle()
+    val output by vm.currentOutput.collectAsStateWithLifecycle()
     val caps = vm.capabilities
 
     Column(Modifier.fillMaxSize()) {
@@ -87,8 +109,16 @@ fun EqualizerScreen(onBack: () -> Unit, vm: EqualizerViewModel = hiltViewModel()
                 Text(stringResource(R.string.eq_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (s != null) {
                 EqualizerCard(s, caps, profiles, vm)
+                OutputProfilesCard(output, sound, caps.presets + profiles, vm)
             }
-            TransitionsCard(transitions, vm)
+            Card {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.speed_and_pitch), style = MaterialTheme.typography.titleMedium)
+                    SpeedPitchControls(speedPitch.first, speedPitch.second, vm::setSpeedAndPitch)
+                }
+            }
+            VolumeCard(sound, vm)
+            TransitionsCard(transitions, sound, vm)
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -309,7 +339,7 @@ private fun formatFrequency(hz: Int): String = when {
 }
 
 @Composable
-private fun TransitionsCard(t: TransitionSettings, vm: EqualizerViewModel) {
+private fun TransitionsCard(t: TransitionSettings, sound: SoundSettings, vm: EqualizerViewModel) {
     Card {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.transitions), style = MaterialTheme.typography.titleMedium)
@@ -343,6 +373,151 @@ private fun TransitionsCard(t: TransitionSettings, vm: EqualizerViewModel) {
                     checked = t.gaplessAlbums,
                     onCheckedChange = vm::setGaplessAlbums,
                 )
+            }
+            SwitchRow(stringResource(R.string.skip_silence), stringResource(R.string.skip_silence_desc), sound.skipSilence, vm::setSkipSilence)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Normalización de volumen con ReplayGain: desactivada, por pista o por álbum. */
+@Composable
+private fun VolumeCard(sound: SoundSettings, vm: EqualizerViewModel) {
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.sound_volume), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.replay_gain), style = MaterialTheme.typography.bodyLarge)
+            val modes = listOf(
+                ReplayGainMode.OFF to R.string.replay_gain_off,
+                ReplayGainMode.TRACK to R.string.replay_gain_track,
+                ReplayGainMode.ALBUM to R.string.replay_gain_album,
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                modes.forEachIndexed { i, (mode, label) ->
+                    SegmentedButton(
+                        selected = sound.replayGain == mode,
+                        onClick = { vm.setReplayGain(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                    ) { Text(stringResource(label)) }
+                }
+            }
+            Text(stringResource(R.string.replay_gain_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Nombre legible de una salida: el del dispositivo o, si no lo tiene, el de su tipo. */
+@Composable
+private fun outputLabel(device: OutputDevice): String = when (device.kind) {
+    OutputDevice.Kind.SPEAKER -> stringResource(R.string.output_speaker)
+    OutputDevice.Kind.WIRED -> stringResource(R.string.output_wired)
+    OutputDevice.Kind.BLUETOOTH -> device.name.ifBlank { stringResource(R.string.output_bluetooth) }
+    OutputDevice.Kind.USB -> device.name.ifBlank { stringResource(R.string.output_usb) }
+    OutputDevice.Kind.OTHER -> device.name.ifBlank { stringResource(R.string.output_other) }
+}
+
+/** Reconstruye la salida a partir de su clave guardada (`bt:Nombre`, `wired`...) para listarla. */
+private fun deviceFromKey(key: String): OutputDevice {
+    val prefix = key.substringBefore(':')
+    val name = key.substringAfter(':', "")
+    val kind = when (prefix) {
+        "bt" -> OutputDevice.Kind.BLUETOOTH
+        "usb" -> OutputDevice.Kind.USB
+        "wired" -> OutputDevice.Kind.WIRED
+        "speaker" -> OutputDevice.Kind.SPEAKER
+        else -> OutputDevice.Kind.OTHER
+    }
+    return OutputDevice(key, name, kind)
+}
+
+private fun outputIcon(kind: OutputDevice.Kind): ImageVector = when (kind) {
+    OutputDevice.Kind.SPEAKER -> Icons.Default.Speaker
+    OutputDevice.Kind.WIRED -> Icons.Default.Headphones
+    OutputDevice.Kind.BLUETOOTH -> Icons.Default.BluetoothAudio
+    OutputDevice.Kind.USB -> Icons.Default.Usb
+    OutputDevice.Kind.OTHER -> Icons.Default.SpeakerGroup
+}
+
+/**
+ * Perfil de ecualización por salida (Poweramp): el de los auriculares Bluetooth, el del coche, el
+ * del altavoz... y reanudar al conectar.
+ */
+@Composable
+private fun OutputProfilesCard(current: OutputDevice, sound: SoundSettings, allProfiles: List<EqProfile>, vm: EqualizerViewModel) {
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.output_profiles), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.output_profiles_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutputRow(
+                device = current,
+                overline = stringResource(R.string.output_current),
+                profile = sound.deviceProfiles[current.key],
+                profiles = allProfiles,
+                onAssign = { label, name -> vm.assignProfile(current.key, label, name) },
+            )
+            val others = sound.deviceProfiles.keys.filter { it != current.key }.sorted()
+            if (others.isNotEmpty()) {
+                Text(stringResource(R.string.output_assigned), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                others.forEach { key ->
+                    OutputRow(
+                        device = deviceFromKey(key),
+                        overline = null,
+                        profile = sound.deviceProfiles[key],
+                        profiles = allProfiles,
+                        onAssign = { label, name -> vm.assignProfile(key, label, name) },
+                    )
+                }
+            }
+            SwitchRow(stringResource(R.string.auto_resume), stringResource(R.string.auto_resume_desc), sound.autoResumeOnConnect, vm::setAutoResume)
+        }
+    }
+}
+
+@Composable
+private fun OutputRow(
+    device: OutputDevice,
+    overline: String?,
+    profile: String?,
+    profiles: List<EqProfile>,
+    onAssign: (label: String, profile: String?) -> Unit,
+) {
+    val label = outputLabel(device)
+    var open by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(outputIcon(device.kind), null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            overline?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box {
+            TextButton(onClick = { open = true }) {
+                Text(profile ?: stringResource(R.string.output_profile_none), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+                Icon(Icons.Default.ArrowDropDown, stringResource(R.string.output_assign))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.output_profile_none)) },
+                    onClick = { open = false; onAssign(label, null) },
+                )
+                profiles.forEach { p ->
+                    DropdownMenuItem(
+                        text = { Text(p.name) },
+                        trailingIcon = if (p.name == profile) ({ Icon(Icons.Default.Check, null) }) else null,
+                        onClick = { open = false; onAssign(label, p.name) },
+                    )
+                }
             }
         }
     }

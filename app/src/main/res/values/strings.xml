@@ -452,4 +452,130 @@
     <!-- Búsqueda -->
     <string name="search_recent">Búsquedas recientes</string>
     <string name="action_clear_history">Borrar historial</string>
+
+    <!-- Velocidad, tono y repetición A-B -->
+    <string name="speed">Velocidad</string>
+    <string name="pitch">Tono</string>
+    <string name="speed_and_pitch">Velocidad y tono</string>
+    <string name="pitch_original">Original</string>
+    <string name="pitch_semitones">%1$s semitonos</string>
+    <string name="speed_pitch_hint">Cambiar la velocidad no altera el tono: ajústalo aparte si quieres otro efecto. Se recuerda entre sesiones.</string>
+    <string name="ab_mark_a">Marcar punto A</string>
+    <string name="ab_mark_b">Marcar punto B</string>
+    <string name="ab_new_range">Empezar otro tramo A-B</string>
+    <string name="ab_off">Quitar repetición A-B</string>
+    <string name="ab_waiting_b">A · falta B</string>
+    <string name="ab_active">A-B</string>
+    <string name="msg_ab_point_a">Punto A marcado: marca B donde quieras volver a empezar</string>
+    <string name="msg_ab_active">Repitiendo el tramo A-B</string>
+    <string name="msg_ab_off">Repetición A-B desactivada</string>
+
+    <!-- Sonido avanzado -->
+    <string name="skip_silence">Saltar silencios</string>
+    <string name="skip_silence_desc">Omite los silencios largos (audiolibros, grabaciones en directo, pistas ocultas)</string>
+    <string name="sound_volume">Volumen</string>
+    <string name="replay_gain">Normalizar volumen (ReplayGain)</string>
+    <string name="replay_gain_desc">Usa las etiquetas ReplayGain de cada archivo. Solo baja las pistas más fuertes, así que nunca satura. «Álbum» respeta las diferencias dentro de un disco.</string>
+    <string name="replay_gain_off">No</string>
+    <string name="replay_gain_track">Pista</string>
+    <string name="replay_gain_album">Álbum</string>
+    <string name="output_profiles">Perfil por salida de audio</string>
+    <string name="output_profiles_desc">Asigna un perfil a cada salida: se aplica solo al conectar esos auriculares o ese altavoz.</string>
+    <string name="output_current">Salida actual</string>
+    <string name="output_speaker">Altavoz del teléfono</string>
+    <string name="output_wired">Auriculares con cable</string>
+    <string name="output_bluetooth">Dispositivo Bluetooth</string>
+    <string name="output_usb">Audio USB</string>
+    <string name="output_other">Otra salida</string>
+    <string name="output_profile_none">Sin perfil fijo</string>
+    <string name="output_assigned">Salidas con perfil</string>
+    <string name="output_assign">Perfil para esta salida</string>
+    <string name="msg_output_profile_set">«%1$s» se aplicará con %2$s</string>
+    <string name="msg_output_profile_cleared">%1$s ya no tiene perfil fijo</string>
+    <string name="auto_resume">Reanudar al conectar auriculares</string>
+    <string name="auto_resume_desc">Continúa la música al conectar unos auriculares o un dispositivo Bluetooth mientras Musika está activa</string>
+
+    <!-- Letras en línea (LRCLIB) -->
+    <string name="action_search_lyrics_online">Buscar letra en línea</string>
+    <string name="lyrics_searching">Buscando…</string>
+    <string name="msg_lyrics_downloaded">Letra descargada y guardada junto a la canción</string>
+    <string name="msg_lyrics_downloaded_cache">Letra descargada y guardada en Musika</string>
+    <string name="msg_lyrics_online_not_found">No hay letra para esta canción en LRCLIB</string>
+    <string name="msg_lyrics_online_error">No se pudo conectar con LRCLIB</string>
+    <string name="lyrics_online_title">Buscar letra online</string>
+    <string name="lyrics_online_query">Título y artista</string>
+    <string name="lyrics_online_empty">Sin resultados. Prueba con otro texto.</string>
+    <string name="lyrics_badge_synced">Sincronizada</string>
+    <string name="lyrics_badge_plain">Solo texto</string>
+    <string name="lyrics_online_source">Letras de LRCLIB.net, una base de datos abierta</string>
+    <string name="msg_lyrics_loaded">Letra cargada: revísala y guarda</string>
+
+    <!-- Metadatos en línea (MusicBrainz) -->
+    <string name="action_lookup_metadata">Buscar metadatos / carátula</string>
+    <string name="metadata_title">Resultados de MusicBrainz</string>
+    <string name="metadata_searching">Buscando en MusicBrainz…</string>
+    <string name="metadata_empty">No hay resultados para esta canción</string>
+    <string name="metadata_error">No se pudo conectar con MusicBrainz</string>
+    <string name="metadata_confirm_title">¿Aplicar estos datos?</string>
+    <string name="metadata_include_cover">Descargar también la carátula</string>
+    <string name="metadata_apply">Aplicar</string>
+    <string name="metadata_downloading_cover">Descargando carátula…</string>
+    <string name="metadata_source">Datos de MusicBrainz y Cover Art Archive. Nada se guarda en el archivo hasta que pulses Guardar.</string>
+    <string name="msg_metadata_applied">Datos aplicados: revísalos y guarda</string>
+    <string name="msg_cover_not_found">Esa edición no tiene carátula en Cover Art Archive</string>
+
+    <!-- Widgets -->
+    <string name="widget_compact_name">Musika compacto</string>
+    <string name="widget_compact_desc">Carátula, canción y controles en una fila</string>
+    <string name="widget_expanded_name">Reproductor Musika</string>
+    <string name="widget_expanded_desc">Carátula grande, cola activa, Me gusta y controles</string>
+    <string name="widget_idle_title">Musika</string>
+    <string name="widget_idle_subtitle">Toca reproducir para continuar</string>
+    <string name="widget_open_player">Abrir el reproductor</string>
+
+    <!-- Tu resumen (estadísticas) -->
+    <string name="stats_title">Tu resumen</string>
+    <string name="stats_subtitle">Tus canciones, artistas y géneros más escuchados</string>
+    <string name="stats_week">Esta semana</string>
+    <string name="stats_month">Este mes</string>
+    <string name="stats_year">Este año</string>
+    <string name="stats_all">Siempre</string>
+    <string name="stats_listened">Tiempo escuchado</string>
+    <plurals name="stats_plays">
+        <item quantity="one">%d reproducción</item>
+        <item quantity="other">%d reproducciones</item>
+    </plurals>
+    <plurals name="stats_distinct_tracks">
+        <item quantity="one">%d canción distinta</item>
+        <item quantity="other">%d canciones distintas</item>
+    </plurals>
+    <plurals name="stats_times">
+        <item quantity="one">%d vez</item>
+        <item quantity="other">%d veces</item>
+    </plurals>
+    <string name="stats_top_tracks">Canciones más escuchadas</string>
+    <string name="stats_top_artists">Artistas más escuchados</string>
+    <string name="stats_top_albums">Álbumes más escuchados</string>
+    <string name="stats_genres">Géneros</string>
+    <string name="stats_unknown_genre">Sin género</string>
+    <string name="stats_empty">Aún no hay escuchas en este periodo. Una canción cuenta cuando la escuchas un buen rato.</string>
+    <string name="stats_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_minutes">%1$d min</string>
+
+    <!-- Copia de seguridad -->
+    <string name="settings_backup">Copia de seguridad</string>
+    <string name="backup_export">Exportar copia de seguridad</string>
+    <string name="backup_export_desc">Favoritas, listas, colas, perfiles de ecualización, historial y preferencias en un archivo .json</string>
+    <string name="backup_restore">Restaurar copia de seguridad</string>
+    <string name="backup_restore_desc">Se combina con lo que ya tienes: no se borra nada</string>
+    <string name="backup_restore_confirm_title">¿Restaurar la copia?</string>
+    <string name="backup_restore_confirm_text">Se añadirán las favoritas, listas, colas, perfiles e historial de la copia y se aplicarán sus preferencias. Las listas y colas con el mismo nombre se actualizan; la cola que está sonando no se toca. Las canciones se buscan por su ruta o por título y artista.</string>
+    <string name="action_restore">Restaurar</string>
+    <string name="backup_working">Procesando la copia…</string>
+    <string name="msg_backup_exported">Copia guardada: %1$d listas, %2$d favoritas y %3$d escuchas</string>
+    <string name="msg_backup_failed">No se pudo guardar la copia</string>
+    <string name="msg_backup_invalid">El archivo no es una copia válida de Musika</string>
+    <string name="backup_restored_title">Copia restaurada</string>
+    <string name="backup_restored_text">Favoritas nuevas: %1$d\nListas: %2$d\nColas: %3$d\nPerfiles de ecualización: %4$d\nEscuchas añadidas: %5$d</string>
+    <string name="backup_unresolved">%1$d de %2$d canciones de la copia no están en este teléfono y se han omitido.</string>
 </resources>

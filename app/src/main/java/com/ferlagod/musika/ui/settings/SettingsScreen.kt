@@ -61,6 +61,17 @@ import androidx.compose.material.icons.filled.Timer
 import com.ferlagod.musika.domain.model.ThemeMode
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
+import com.ferlagod.musika.domain.repository.BackupRepository
+import com.ferlagod.musika.domain.backup.RestoreReport
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.SettingsBackupRestore
+import androidx.compose.material3.LinearProgressIndicator
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.ferlagod.musika.ui.common.UiMessages
 import com.ferlagod.musika.ui.common.rememberFolderPicker
 import com.ferlagod.musika.ui.library.BackTopBar
@@ -77,6 +88,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val library: LibraryRepository,
     private val messages: UiMessages,
+    private val backup: BackupRepository,
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -89,6 +101,32 @@ class SettingsViewModel @Inject constructor(
     fun setLastFmKey(key: String?) = viewModelScope.launch { settingsRepository.setLastFmApiKey(key) }
     fun setSwipeToQueue(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSwipeToQueue(enabled) }
     fun setMinDuration(seconds: Int) = viewModelScope.launch { settingsRepository.setMinTrackDuration(seconds) }
+
+    private val _backupBusy = MutableStateFlow(false)
+    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
+    private val _restoreReport = MutableStateFlow<RestoreReport?>(null)
+    /** Resumen de la última restauración, para el diálogo final. */
+    val restoreReport: StateFlow<RestoreReport?> = _restoreReport.asStateFlow()
+
+    fun exportBackup(uri: String) = viewModelScope.launch {
+        _backupBusy.value = true
+        backup.export(uri)
+            .onSuccess { messages.post(R.string.msg_backup_exported, it.playlists, it.favorites, it.history) }
+            .onFailure { messages.post(R.string.msg_backup_failed) }
+        _backupBusy.value = false
+    }
+
+    fun restoreBackup(uri: String) = viewModelScope.launch {
+        _backupBusy.value = true
+        backup.restore(uri)
+            .onSuccess { _restoreReport.value = it }
+            .onFailure { messages.post(R.string.msg_backup_invalid) }
+        _backupBusy.value = false
+    }
+
+    fun dismissRestoreReport() {
+        _restoreReport.value = null
+    }
 
     fun rescan() = viewModelScope.launch {
         library.refresh()
@@ -104,9 +142,19 @@ fun SettingsScreen(
     onOpenDownloads: () -> Unit,
     onOpenDuplicates: () -> Unit,
     onOpenExcludedFolders: () -> Unit,
+    onOpenStats: () -> Unit,
     vm: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val backupBusy by vm.backupBusy.collectAsStateWithLifecycle()
+    val restoreReport by vm.restoreReport.collectAsStateWithLifecycle()
+    var confirmRestoreUri by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { vm.exportBackup(it.toString()) }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { confirmRestoreUri = it.toString() }
+    }
     val context = LocalContext.current
     val pickFolder = rememberFolderPicker { vm.setLyricsFolder(it) }
 
@@ -266,10 +314,37 @@ fun SettingsScreen(
                 modifier = Modifier.clickable(onClick = onOpenExcludedFolders),
             )
             ListItem(
+                headlineContent = { Text(stringResource(R.string.stats_title)) },
+                supportingContent = { Text(stringResource(R.string.stats_subtitle)) },
+                leadingContent = { Icon(Icons.Default.Insights, null) },
+                modifier = Modifier.clickable(onClick = onOpenStats),
+            )
+            ListItem(
                 headlineContent = { Text(stringResource(R.string.duplicates_title)) },
                 supportingContent = { Text(stringResource(R.string.settings_duplicates_desc)) },
                 leadingContent = { Icon(Icons.Default.ContentCopy, null) },
                 modifier = Modifier.clickable(onClick = onOpenDuplicates),
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_backup))
+            if (backupBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.backup_export)) },
+                supportingContent = { Text(stringResource(R.string.backup_export_desc)) },
+                leadingContent = { Icon(Icons.Default.Backup, null) },
+                modifier = Modifier.clickable(enabled = !backupBusy) {
+                    exportLauncher.launch("musika-copia-" + java.time.LocalDate.now() + ".json")
+                },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.backup_restore)) },
+                supportingContent = { Text(stringResource(R.string.backup_restore_desc)) },
+                leadingContent = { Icon(Icons.Default.SettingsBackupRestore, null) },
+                modifier = Modifier.clickable(enabled = !backupBusy) {
+                    // Algunos gestores de archivos marcan los .json como binarios o texto
+                    restoreLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+                },
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -299,6 +374,46 @@ fun SettingsScreen(
             )
         }
     }
+
+    confirmRestoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { confirmRestoreUri = null },
+            icon = { Icon(Icons.Default.SettingsBackupRestore, null) },
+            title = { Text(stringResource(R.string.backup_restore_confirm_title)) },
+            text = { Text(stringResource(R.string.backup_restore_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = { confirmRestoreUri = null; vm.restoreBackup(uri) }) { Text(stringResource(R.string.action_restore)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmRestoreUri = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+    restoreReport?.let { RestoreReportDialog(it, vm::dismissRestoreReport) }
+}
+
+@Composable
+private fun RestoreReportDialog(report: RestoreReport, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.SettingsBackupRestore, null) },
+        title = { Text(stringResource(R.string.backup_restored_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(
+                        R.string.backup_restored_text,
+                        report.favorites, report.playlists, report.queues, report.eqProfiles, report.history,
+                    ),
+                )
+                if (report.unresolvedTracks > 0) {
+                    Text(
+                        stringResource(R.string.backup_unresolved, report.unresolvedTracks, report.totalTracks),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) } },
+    )
 }
 
 @Composable

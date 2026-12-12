@@ -70,6 +70,14 @@ data class TagEditorState(
     val hasChanges: Boolean get() = fields.values.any { it.changed } || artwork != ArtworkEdit.Keep
 }
 
+/** Búsqueda de etiquetas en MusicBrainz. */
+sealed interface MetadataLookupState {
+    data object Idle : MetadataLookupState
+    data object Loading : MetadataLookupState
+    data class Results(val items: List<com.ferlagod.musika.domain.model.MetadataSuggestion>) : MetadataLookupState
+    data object Error : MetadataLookupState
+}
+
 sealed interface TagEditorEvent {
     /** Mostrar el diálogo del sistema para conceder permiso de escritura. */
     data class RequestWrite(val intentSender: IntentSender) : TagEditorEvent
@@ -85,6 +93,7 @@ class TagEditorViewModel @Inject constructor(
     private val playback: PlaybackController,
     private val writeAccess: MediaWriteAccess,
     private val messages: UiMessages,
+    private val metadata: com.ferlagod.musika.domain.repository.MetadataRepository,
     @ApplicationContext private val context: Context,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ViewModel() {
@@ -148,6 +157,59 @@ class TagEditorViewModel @Inject constructor(
     fun onArtworkPicked(uri: Uri) = viewModelScope.launch {
         val result = withContext(io) { runCatching { loadArtwork(uri) }.getOrNull() } ?: return@launch
         _state.update { it.copy(artwork = result.first, artworkPreview = result.second) }
+    }
+
+    private val _lookup = MutableStateFlow<MetadataLookupState>(MetadataLookupState.Idle)
+    val lookup: StateFlow<MetadataLookupState> = _lookup.asStateFlow()
+    private val _downloadingCover = MutableStateFlow(false)
+    val downloadingCover: StateFlow<Boolean> = _downloadingCover.asStateFlow()
+
+    /** Busca con lo que haya escrito ahora en título, artista y álbum. */
+    fun lookupMetadata() {
+        val s = _state.value
+        val title = s.fields[TagField.TITLE]?.value?.trim().orEmpty().ifEmpty { s.tracks.firstOrNull()?.title.orEmpty() }
+        if (title.isBlank()) return
+        val artist = s.fields[TagField.ARTIST]?.value?.trim()
+        val album = s.fields[TagField.ALBUM]?.value?.trim()
+        _lookup.value = MetadataLookupState.Loading
+        viewModelScope.launch {
+            _lookup.value = metadata.search(title, artist, album).fold(
+                onSuccess = { MetadataLookupState.Results(it) },
+                onFailure = { MetadataLookupState.Error },
+            )
+        }
+    }
+
+    fun closeLookup() {
+        _lookup.value = MetadataLookupState.Idle
+    }
+
+    /**
+     * Rellena el formulario con la propuesta elegida (tras confirmarla el usuario) y, si se pide,
+     * descarga su carátula. No se escribe nada en el archivo hasta pulsar Guardar.
+     */
+    fun applySuggestion(suggestion: com.ferlagod.musika.domain.model.MetadataSuggestion, includeCover: Boolean) {
+        _lookup.value = MetadataLookupState.Idle
+        _state.update { s ->
+            val updates = suggestion.fields.filterKeys { it in s.visibleFields }
+            s.copy(fields = s.fields + updates.mapValues { (field, value) -> s.fields.getValue(field).copy(value = value) })
+        }
+        if (!includeCover) {
+            messages.post(R.string.msg_metadata_applied)
+            return
+        }
+        _downloadingCover.value = true
+        viewModelScope.launch {
+            val bytes = metadata.cover(suggestion).getOrNull()
+            val art = bytes?.let { b -> withContext(io) { runCatching { processArtwork { b.inputStream() } }.getOrNull() } }
+            _downloadingCover.value = false
+            if (art != null) {
+                _state.update { it.copy(artwork = art.first, artworkPreview = art.second) }
+                messages.post(R.string.msg_metadata_applied)
+            } else {
+                messages.post(R.string.msg_cover_not_found)
+            }
+        }
     }
 
     fun removeArtwork() = _state.update { it.copy(artwork = ArtworkEdit.Remove, artworkPreview = null) }
@@ -239,13 +301,16 @@ class TagEditorViewModel @Inject constructor(
     }
 
     /** Lee, reduce a 1000 px como máximo y recomprime en JPEG la imagen elegida. */
-    private fun loadArtwork(uri: Uri): Pair<ArtworkEdit, ImageBitmap> {
-        val resolver = context.contentResolver
+    private fun loadArtwork(uri: Uri): Pair<ArtworkEdit, ImageBitmap> =
+        processArtwork { context.contentResolver.openInputStream(uri) }
+
+    /** [open] se llama dos veces: una para medir la imagen y otra para decodificarla reducida. */
+    private fun processArtwork(open: () -> java.io.InputStream?): Pair<ArtworkEdit, ImageBitmap> {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_ARTWORK_PX) sample *= 2
-        val decoded = resolver.openInputStream(uri)?.use {
+        val decoded = open()?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: error("Imagen ilegible")
         val scale = MAX_ARTWORK_PX.toFloat() / max(decoded.width, decoded.height)

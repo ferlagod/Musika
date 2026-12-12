@@ -68,6 +68,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.pluralStringResource
 import com.ferlagod.musika.ui.library.LibraryPage
 import java.util.Calendar
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 
 /** Navegación desde Inicio. */
 data class HomeNav(
@@ -79,6 +81,7 @@ data class HomeNav(
     val toSettings: () -> Unit,
     val toSearch: () -> Unit,
     val toArtist: (String) -> Unit,
+    val toStats: () -> Unit,
 )
 
 /**
@@ -133,6 +136,7 @@ fun HomeScreen(nav: HomeNav, vm: HomeViewModel = hiltViewModel()) {
                 ),
             )
         }
+        item { StatsBanner(nav.toStats) }
 
         if (s.queues.isNotEmpty()) {
             item { HomeSection(stringResource(R.string.home_your_queues), action = stringResource(R.string.home_see_all), onAction = nav.toQueues) }
@@ -348,5 +352,29 @@ private fun EmptyHome(hasMusic: Boolean, onShuffle: () -> Unit) {
                 Text(stringResource(R.string.home_shuffle_all))
             }
         }
+    }
+}
+
+/** Acceso a «Tu resumen»: tarjeta ancha con degradado bajo los accesos directos. */
+@Composable
+private fun StatsBanner(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.horizontalGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(Icons.Default.Insights, null, tint = scheme.onPrimaryContainer)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.onPrimaryContainer)
+            Text(stringResource(R.string.stats_subtitle), style = MaterialTheme.typography.bodySmall, color = scheme.onPrimaryContainer.copy(alpha = 0.8f))
+        }
+        androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = scheme.onPrimaryContainer)
     }
 }

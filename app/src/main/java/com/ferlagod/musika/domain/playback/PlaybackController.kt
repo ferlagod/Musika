@@ -26,6 +26,15 @@ interface PlaybackController {
     fun setRepeatMode(mode: RepeatMode)
     fun setShuffleEnabled(enabled: Boolean)
 
+    /** Velocidad (0,5x–2x) y tono (1 = original). El servicio los recuerda entre sesiones. */
+    fun setSpeedAndPitch(speed: Float, pitch: Float)
+
+    /** Repetición A-B de la pista actual; se borra sola al cambiar de pista. */
+    val abRepeat: StateFlow<AbRepeat>
+    /** Marca A (primera vez) o B (segunda) en la posición actual; con el tramo completo, empieza otro. */
+    fun markAbPoint()
+    fun clearAbRepeat()
+
     /**
      * Reproduce [trackIds] empezando en [startIndex]. Con [inNewQueue] crea una cola nueva y la
      * activa (la cola anterior conserva su pista y posición); si no, sustituye la cola activa.
@@ -80,6 +89,8 @@ data class PlaybackState(
     val nextTrackId: Long? = null,
     /** Formato real que decodifica el reproductor (null hasta que se conoce). */
     val audioFormat: AudioFormatInfo? = null,
+    val speed: Float = 1f,
+    val pitch: Float = 1f,
 )
 
 /** Datos técnicos del audio que suena, tal como los lee el reproductor. */

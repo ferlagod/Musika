@@ -10,6 +10,13 @@ import com.ferlagod.musika.domain.model.TransitionSettings
 import com.ferlagod.musika.domain.repository.EqProfileRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
 import com.ferlagod.musika.playback.AudioEffectsController
+import com.ferlagod.musika.playback.OutputDeviceMonitor
+import com.ferlagod.musika.domain.model.OutputDevice
+import com.ferlagod.musika.domain.model.ReplayGainMode
+import com.ferlagod.musika.domain.model.SoundSettings
+import com.ferlagod.musika.domain.playback.PlaybackController
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.ferlagod.musika.ui.common.UiMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -30,6 +37,8 @@ class EqualizerViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val profiles: EqProfileRepository,
     private val messages: UiMessages,
+    private val playback: PlaybackController,
+    devices: OutputDeviceMonitor,
 ) : ViewModel() {
 
     val capabilities: EqCapabilities? = effects.capabilities
@@ -43,6 +52,15 @@ class EqualizerViewModel @Inject constructor(
 
     val transitions: StateFlow<TransitionSettings> = settings.transitions
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransitionSettings())
+
+    val sound: StateFlow<SoundSettings> = settings.sound
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SoundSettings())
+
+    /** Velocidad y tono tal como los tiene el reproductor ahora mismo. */
+    val speedPitch: StateFlow<Pair<Float, Float>> = playback.state.map { it.speed to it.pitch }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1f to 1f)
+
+    val currentOutput: StateFlow<OutputDevice> = devices.current
 
     private val writes = MutableSharedFlow<EqualizerSettings>(
         extraBufferCapacity = 1,
@@ -112,5 +130,29 @@ class EqualizerViewModel @Inject constructor(
 
     fun setGaplessAlbums(enabled: Boolean) = viewModelScope.launch {
         settings.updateTransitions { it.copy(gaplessAlbums = enabled) }
+    }
+
+    fun setSpeedAndPitch(speed: Float, pitch: Float) = playback.setSpeedAndPitch(speed, pitch)
+
+    fun setSkipSilence(enabled: Boolean) = viewModelScope.launch { settings.updateSound { it.copy(skipSilence = enabled) } }
+
+    fun setReplayGain(mode: ReplayGainMode) = viewModelScope.launch { settings.updateSound { it.copy(replayGain = mode) } }
+
+    fun setAutoResume(enabled: Boolean) = viewModelScope.launch { settings.updateSound { it.copy(autoResumeOnConnect = enabled) } }
+
+    /** Asigna [profileName] a la salida [deviceKey] (null = quitar). [deviceLabel] solo para el aviso. */
+    fun assignProfile(deviceKey: String, deviceLabel: String, profileName: String?) = viewModelScope.launch {
+        settings.updateSound { s ->
+            s.copy(deviceProfiles = if (profileName == null) s.deviceProfiles - deviceKey else s.deviceProfiles + (deviceKey to profileName))
+        }
+        if (profileName == null) {
+            messages.post(R.string.msg_output_profile_cleared, deviceLabel)
+        } else {
+            messages.post(R.string.msg_output_profile_set, profileName, deviceLabel)
+            // Si es la salida actual, se aplica ya (el servicio lo haría igualmente)
+            if (deviceKey == currentOutput.value.key) {
+                (capabilities?.presets.orEmpty() + userProfiles.value).firstOrNull { it.name == profileName }?.let(::applyProfile)
+            }
+        }
     }
 }

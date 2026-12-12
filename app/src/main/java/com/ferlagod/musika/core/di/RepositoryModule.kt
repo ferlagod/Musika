@@ -43,5 +43,7 @@ abstract class RepositoryModule {
     @Binds abstract fun bindDownloadRepository(impl: DownloadRepositoryImpl): DownloadRepository
     @Binds abstract fun bindFavoritesRepository(impl: FavoritesRepositoryImpl): FavoritesRepository
     @Binds abstract fun bindPlaylistRepository(impl: PlaylistRepositoryImpl): PlaylistRepository
+    @Binds abstract fun bindBackupRepository(impl: com.ferlagod.musika.data.repository.BackupRepositoryImpl): com.ferlagod.musika.domain.repository.BackupRepository
+    @Binds abstract fun bindMetadataRepository(impl: com.ferlagod.musika.data.repository.MetadataLookupRepository): com.ferlagod.musika.domain.repository.MetadataRepository
     @Binds abstract fun bindPlaybackController(impl: MediaControllerPlaybackController): PlaybackController
 }

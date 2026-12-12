@@ -14,6 +14,16 @@ import com.ferlagod.musika.domain.model.Lyrics
 import com.ferlagod.musika.domain.model.LyricsSaveResult
 import com.ferlagod.musika.domain.repository.LyricsRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
+import com.ferlagod.musika.domain.repository.OnlineLyricsResult
+import com.ferlagod.musika.domain.lyrics.LyricsCandidate
+import com.ferlagod.musika.domain.lyrics.LyricsMatcher
+import com.ferlagod.musika.domain.lyrics.LyricsQuery
+import com.ferlagod.musika.data.local.db.dao.LyricsCacheDao
+import com.ferlagod.musika.data.local.db.entity.LyricsCacheEntity
+import com.ferlagod.musika.data.remote.LrclibApi
+import com.ferlagod.musika.data.remote.toCandidate
+import retrofit2.HttpException
+import kotlinx.coroutines.CancellationException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -38,13 +48,16 @@ import javax.inject.Singleton
  * que el usuario concede en Ajustes (SAF). El documento se construye directamente a partir de la
  * ruta relativa de la pista, sin listar carpetas. También se prueba la ruta directa (funciona en
  * Android 8-10 y en muchos dispositivos actuales). Si no hay `.lrc`, se usa la letra incrustada en
- * las etiquetas del archivo.
+ * las etiquetas del archivo y, por último, la descargada de LRCLIB que se guardó en la caché local
+ * (cuando no había permiso para escribir el `.lrc` junto al audio).
  */
 @Singleton
 class LyricsRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
     @IoDispatcher private val io: CoroutineDispatcher,
+    private val lrclib: LrclibApi,
+    private val cacheDao: LyricsCacheDao,
 ) : LyricsRepository {
 
     private object NoLyrics
@@ -58,14 +71,80 @@ class LyricsRepositoryImpl @Inject constructor(
         // La carpeta concedida forma parte de la clave: al cambiarla se vuelve a buscar
         val key = "${track.id}:${track.dateModifiedEpochSec}:$treeUri:${version.value}"
         cache.get(key)?.let { return it as? Lyrics }
-        val lyrics = withContext(io) { readRaw(track, treeUri)?.let(LrcParser::parse) }
+        val lyrics = withContext(io) { (readRaw(track, treeUri) ?: cached(track))?.let(LrcParser::parse) }
         cache.put(key, lyrics ?: NoLyrics)
         return lyrics
     }
 
     override suspend fun rawLyrics(track: LocalTrack): String? = withContext(io) {
-        readRaw(track, settings.settings.first().lyricsTreeUri)
+        readRaw(track, settings.settings.first().lyricsTreeUri) ?: cached(track)
     }
+
+    private suspend fun cached(track: LocalTrack): String? = cacheDao.get(cacheKey(track))
+
+    private fun cacheKey(track: LocalTrack) = track.relativePath + track.displayName
+
+    override suspend fun searchOnline(track: LocalTrack, query: String?): Result<List<LyricsCandidate>> = withContext(io) {
+        val signature = track.toQuery()
+        catching {
+            val found = if (query.isNullOrBlank()) {
+                listOfNotNull(exact(signature)) + lrclib.search(track = signature.title, artist = signature.artist).map { it.toCandidate() }
+            } else {
+                lrclib.search(query = query.trim()).map { it.toCandidate() }
+            }
+            val unique = found.filter { it.hasLyrics }.distinctBy { it.id }
+            // Primero las compatibles con la pista (por parecido); después el resto, tal cual llegan
+            val ranked = LyricsMatcher.rank(signature, unique)
+            ranked + unique.filter { it !in ranked }
+        }
+    }
+
+    override suspend fun downloadBest(track: LocalTrack): Result<OnlineLyricsResult> = withContext(io) {
+        val signature = track.toQuery()
+        catching {
+            val exact = exact(signature)?.takeIf { LyricsMatcher.score(signature, it) != null }
+            val best = exact ?: LyricsMatcher.best(
+                signature,
+                lrclib.search(track = signature.title, artist = signature.artist).map { it.toCandidate() },
+            )
+            val content = best?.content ?: return@catching OnlineLyricsResult.NOT_FOUND
+            saveDownloaded(track, content)
+        }
+    }
+
+    override suspend fun saveDownloaded(track: LocalTrack, content: String): OnlineLyricsResult = withContext(io) {
+        if (saveLyrics(track, content) == LyricsSaveResult.SAVED) {
+            cacheDao.delete(cacheKey(track))
+            return@withContext OnlineLyricsResult.SAVED_FILE
+        }
+        // Sin acceso a la carpeta: se guarda en la app para que se vea igualmente
+        cacheDao.upsert(LyricsCacheEntity(cacheKey(track), content.trim() + "\n", SOURCE_LRCLIB, System.currentTimeMillis()))
+        cache.evictAll()
+        version.update { it + 1 }
+        OnlineLyricsResult.SAVED_CACHE
+    }
+
+    /** Firma exacta en LRCLIB; null si no existe (404). */
+    private suspend fun exact(q: LyricsQuery): LyricsCandidate? = try {
+        lrclib.get(q.title, q.artist, q.album, (q.durationMs / 1000).takeIf { it > 0 }).toCandidate()
+    } catch (e: HttpException) {
+        if (e.code() == 404) null else throw e
+    }
+
+    private inline fun <T> catching(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    private fun LocalTrack.toQuery() = LyricsQuery(
+        title = title,
+        artist = artistNames.first(),
+        album = album.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) },
+        durationMs = durationMs,
+    )
 
     private fun readRaw(track: LocalTrack, treeUri: String?): String? =
         treeUri?.toUri()?.let { readFromTree(it, track) } ?: readDirect(track) ?: readEmbedded(track)
@@ -76,6 +155,8 @@ class LyricsRepositoryImpl @Inject constructor(
             ?: settings.settings.first().lyricsTreeUri?.toUri()?.let { writeToTree(it, track, text) }
             ?: LyricsSaveResult.NEED_FOLDER_ACCESS
         if (result == LyricsSaveResult.SAVED) {
+            // El archivo manda: una copia descargada en la caché ya sobra (y no debe reaparecer si se borra)
+            cacheDao.delete(cacheKey(track))
             cache.evictAll()
             version.update { it + 1 }
         }
@@ -172,5 +253,6 @@ class LyricsRepositoryImpl @Inject constructor(
 
     private companion object {
         val LRC_EXTENSIONS = listOf(".lrc", ".LRC")
+        const val SOURCE_LRCLIB = "lrclib"
     }
 }

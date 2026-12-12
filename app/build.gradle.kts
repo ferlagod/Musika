@@ -113,6 +113,10 @@ dependencies {
     implementation(libs.media3.common.ktx)
     implementation(libs.media3.ui.compose)
 
+    // Widgets de pantalla de inicio
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
+
     // Kotlinx
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.guava)

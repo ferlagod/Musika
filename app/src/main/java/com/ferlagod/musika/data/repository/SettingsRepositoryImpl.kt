@@ -18,6 +18,9 @@ import com.ferlagod.musika.domain.model.AppSettings
 import com.ferlagod.musika.domain.model.EqualizerSettings
 import com.ferlagod.musika.domain.model.ThemeMode
 import com.ferlagod.musika.domain.model.TransitionSettings
+import com.ferlagod.musika.domain.model.ReplayGainMode
+import com.ferlagod.musika.domain.model.SoundSettings
+import androidx.datastore.preferences.core.floatPreferencesKey
 import com.ferlagod.musika.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -147,6 +150,32 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
+    override val sound: Flow<SoundSettings> = dataStore.data.map { it.toSound() }.distinctUntilChanged()
+
+    override suspend fun updateSound(transform: (SoundSettings) -> SoundSettings) {
+        dataStore.edit { p ->
+            val s = transform(p.toSound())
+            p[SPEED] = s.speed.coerceIn(SoundSettings.MIN_SPEED, SoundSettings.MAX_SPEED)
+            p[PITCH] = s.pitch.coerceIn(SoundSettings.MIN_PITCH, SoundSettings.MAX_PITCH)
+            p[SKIP_SILENCE] = s.skipSilence
+            p[REPLAY_GAIN] = s.replayGain.name
+            p[AUTO_RESUME] = s.autoResumeOnConnect
+            p[DEVICE_PROFILES] = s.deviceProfiles.map { (device, profile) -> device + DEVICE_SEPARATOR + profile }.toSet()
+        }
+    }
+
+    private fun Preferences.toSound() = SoundSettings(
+        speed = (this[SPEED] ?: 1f).coerceIn(SoundSettings.MIN_SPEED, SoundSettings.MAX_SPEED),
+        pitch = (this[PITCH] ?: 1f).coerceIn(SoundSettings.MIN_PITCH, SoundSettings.MAX_PITCH),
+        skipSilence = this[SKIP_SILENCE] ?: false,
+        replayGain = enumOr(this[REPLAY_GAIN], ReplayGainMode.OFF),
+        autoResumeOnConnect = this[AUTO_RESUME] ?: false,
+        deviceProfiles = this[DEVICE_PROFILES].orEmpty().mapNotNull { entry ->
+            val i = entry.indexOf(DEVICE_SEPARATOR)
+            if (i <= 0) null else entry.substring(0, i) to entry.substring(i + 1)
+        }.toMap(),
+    )
+
     private fun Preferences.toEqualizer() = EqualizerSettings(
         enabled = this[EQ_ENABLED] ?: false,
         bandLevels = this[EQ_LEVELS].orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() },
@@ -181,5 +210,13 @@ class SettingsRepositoryImpl @Inject constructor(
         val SORT_ARTISTS = stringPreferencesKey("sort_artists")
         val SORT_FOLDERS = stringPreferencesKey("sort_folders")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        val SPEED = floatPreferencesKey("playback_speed")
+        val PITCH = floatPreferencesKey("playback_pitch")
+        val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
+        val REPLAY_GAIN = stringPreferencesKey("replay_gain_mode")
+        val AUTO_RESUME = booleanPreferencesKey("auto_resume_on_connect")
+        val DEVICE_PROFILES = stringSetPreferencesKey("device_eq_profiles")
+        /** Separa dispositivo y perfil: no aparece en nombres escritos a mano. */
+        const val DEVICE_SEPARATOR = '\u001F'
     }
 }

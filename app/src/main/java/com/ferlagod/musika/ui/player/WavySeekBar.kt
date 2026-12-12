@@ -64,6 +64,7 @@ private const val WaveSpeed = 1.6f // ciclos por segundo
  * La posición y la fase se leen solo al dibujar: el avance no recompone nada.
  *
  * @param center contenido entre los dos tiempos (la píldora de calidad).
+ * Con repetición A-B, el tramo se resalta detrás de la barra con una marca en cada extremo.
  */
 @Composable
 fun WavySeekBar(
@@ -72,6 +73,10 @@ fun WavySeekBar(
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** Tramo A-B como fracciones de la duración ([abEnd] null = solo marcado A). */
+    abStart: Float? = null,
+    abEnd: Float? = null,
+    markerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
     center: @Composable () -> Unit = {},
 ) {
     val duration = durationMs.coerceAtLeast(1)
@@ -156,6 +161,21 @@ fun WavySeekBar(
             val stroke = StrokeWidth.toPx()
             val x = fraction() * size.width
             val gap = 6.dp.toPx()
+            // Tramo A-B: banda translúcida con marcas en los extremos
+            abStart?.let { a ->
+                val ax = a * size.width
+                val bx = (abEnd ?: fraction()).coerceAtLeast(a) * size.width
+                val band = 14.dp.toPx()
+                drawRoundRect(
+                    markerColor.copy(alpha = 0.22f), Offset(ax, cy - band / 2), Size((bx - ax).coerceAtLeast(2f), band),
+                    CornerRadius(band / 2),
+                )
+                val tick = 3.dp.toPx()
+                drawRoundRect(markerColor, Offset(ax - tick / 2, cy - band / 2 - 3.dp.toPx()), Size(tick, band + 6.dp.toPx()), CornerRadius(tick / 2))
+                if (abEnd != null) {
+                    drawRoundRect(markerColor, Offset(bx - tick / 2, cy - band / 2 - 3.dp.toPx()), Size(tick, band + 6.dp.toPx()), CornerRadius(tick / 2))
+                }
+            }
             // Parte pendiente: recta y tenue
             if (x + gap < size.width) {
                 drawLine(color.copy(alpha = 0.25f), Offset(x + gap, cy), Offset(size.width, cy), stroke, StrokeCap.Round)

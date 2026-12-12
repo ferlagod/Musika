@@ -152,6 +152,53 @@ class PlayerViewModel @Inject constructor(
 
     fun setLyricsFolder(uri: String) = viewModelScope.launch { settings.setLyricsTreeUri(uri) }
 
+    // ---------------------------------------------------------------- Velocidad, tono y A-B
+
+    fun setSpeedAndPitch(speed: Float, pitch: Float) = playback.setSpeedAndPitch(speed, pitch)
+
+    val abRepeat: StateFlow<com.ferlagod.musika.domain.playback.AbRepeat> = playback.abRepeat
+
+    fun markAbPoint() {
+        val before = abRepeat.value
+        playback.markAbPoint()
+        messages.post(
+            when {
+                before.startMs == null || before.isActive -> com.ferlagod.musika.R.string.msg_ab_point_a
+                else -> com.ferlagod.musika.R.string.msg_ab_active
+            },
+        )
+    }
+
+    fun clearAbRepeat() {
+        playback.clearAbRepeat()
+        messages.post(com.ferlagod.musika.R.string.msg_ab_off)
+    }
+
+    // ---------------------------------------------------------------- Letras en línea
+
+    private val _lyricsSearching = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Descargando la letra de LRCLIB. */
+    val lyricsSearching: StateFlow<Boolean> = _lyricsSearching
+
+    fun downloadLyrics() {
+        val track = currentTrack.value ?: return
+        if (_lyricsSearching.value) return
+        _lyricsSearching.value = true
+        viewModelScope.launch {
+            val result = lyricsRepository.downloadBest(track)
+            _lyricsSearching.value = false
+            result.onSuccess {
+                messages.post(
+                    when (it) {
+                        com.ferlagod.musika.domain.repository.OnlineLyricsResult.SAVED_FILE -> com.ferlagod.musika.R.string.msg_lyrics_downloaded
+                        com.ferlagod.musika.domain.repository.OnlineLyricsResult.SAVED_CACHE -> com.ferlagod.musika.R.string.msg_lyrics_downloaded_cache
+                        com.ferlagod.musika.domain.repository.OnlineLyricsResult.NOT_FOUND -> com.ferlagod.musika.R.string.msg_lyrics_online_not_found
+                    },
+                )
+            }.onFailure { messages.post(com.ferlagod.musika.R.string.msg_lyrics_online_error) }
+        }
+    }
+
     val sleepTimerState: StateFlow<SleepTimerState> = sleepTimer.state
     fun startSleepTimer(minutes: Int) {
         sleepTimer.start(minutes)

@@ -49,6 +49,8 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var effects: AudioEffectsController
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var favorites: FavoritesRepository
+    @Inject lateinit var sound: SoundController
+    @Inject lateinit var widgets: com.ferlagod.musika.widget.WidgetUpdater
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: MediaLibrarySession? = null
@@ -74,8 +76,11 @@ class PlaybackService : MediaLibraryService() {
         effects.attach(audioSessionId, scope)
         crossfade = CrossfadeController(this, player, attributes, audioSessionId, settings.transitions, scope)
             .also { it.start() }
+        // Velocidad, tono, saltar silencios, ReplayGain y perfiles por salida de audio
+        sound.attach(player, crossfade!!, scope)
 
         queueManager.attach(player, scope)
+        widgets.attach(player, scope)
 
         // Notificación: icono propio en la barra de estado (y en la píldora/Now Bar de One UI) y un
         // canal con nombre legible en los ajustes del sistema
@@ -167,6 +172,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        widgets.release()
+        sound.release()
         crossfade?.release()
         crossfade = null
         effects.release()

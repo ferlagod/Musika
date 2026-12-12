@@ -21,6 +21,8 @@ import com.ferlagod.musika.data.local.db.entity.PlaylistItemEntity
 import com.ferlagod.musika.data.local.db.entity.PlayEventEntity
 import com.ferlagod.musika.data.local.db.entity.QueueEntity
 import com.ferlagod.musika.data.local.db.entity.QueueItemEntity
+import com.ferlagod.musika.data.local.db.entity.LyricsCacheEntity
+import com.ferlagod.musika.data.local.db.dao.LyricsCacheDao
 
 /**
  * Base de datos de la app. La biblioteca de pistas NO se duplica aquí: MediaStore es la fuente
@@ -38,8 +40,10 @@ import com.ferlagod.musika.data.local.db.entity.QueueItemEntity
         LikedTrackEntity::class,
         PlaylistEntity::class,
         PlaylistItemEntity::class,
+        LyricsCacheEntity::class,
     ],
-    version = 5,
+    // 5 → 6 con migración explícita (Migrations.MIGRATION_5_6)
+    version = 6,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
@@ -52,6 +56,7 @@ abstract class MusikaDatabase : RoomDatabase() {
     abstract fun artistImageDao(): ArtistImageDao
     abstract fun likedTrackDao(): LikedTrackDao
     abstract fun playlistDao(): PlaylistDao
+    abstract fun lyricsCacheDao(): LyricsCacheDao
 
     companion object {
         const val NAME = "musika.db"

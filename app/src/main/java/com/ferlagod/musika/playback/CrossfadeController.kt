@@ -7,6 +7,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -51,6 +52,22 @@ class CrossfadeController(
     private var settingsJob: Job? = null
     /** Índice al que salta el propio fundido: esa transición no debe cancelarlo. */
     private var ownTransitionIndex = C.INDEX_UNSET
+
+    /**
+     * Volumen de la pista actual (ReplayGain, 0..1). Todo el volumen del reproductor pasa por aquí
+     * para que el fundido y la normalización no se pisen.
+     */
+    var trackGain: Float = 1f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            if (fadeJob == null) player.volume = field
+        }
+    /** Volumen de la pista que se despide durante el fundido (la que sonaba antes). */
+    private var tailGain = 1f
+
+    /** Velocidad/tono y saltar silencios: la cola del fundido debe sonar igual que el principal. */
+    var playbackParameters: PlaybackParameters = PlaybackParameters.DEFAULT
+    var skipSilence: Boolean = false
 
     fun start() {
         player.addListener(listener)
@@ -118,7 +135,9 @@ class CrossfadeController(
             .apply {
                 setAudioSessionId(audioSessionId)
                 setMediaItem(item, startAtMs)
-                volume = 1f
+                volume = trackGain
+                playbackParameters = this@CrossfadeController.playbackParameters
+                skipSilenceEnabled = skipSilence
                 prepare()
             }
     }
@@ -126,6 +145,7 @@ class CrossfadeController(
     private fun startFade(t: ExoPlayer, durationMs: Long) {
         tail = null
         fadingTail = t
+        tailGain = trackGain
         t.play()
         player.volume = 0f
         ownTransitionIndex = player.nextMediaItemIndex
@@ -135,8 +155,9 @@ class CrossfadeController(
             while (isActive) {
                 val f = ((SystemClock.elapsedRealtime() - start).toFloat() / durationMs).coerceIn(0f, 1f)
                 // Curva de igual potencia: el volumen total no baja a mitad del fundido
-                player.volume = sin(f * PI / 2).toFloat()
-                t.volume = cos(f * PI / 2).toFloat()
+                // trackGain cambia al conocerse el ReplayGain de la pista entrante: se lee en cada paso
+                player.volume = sin(f * PI / 2).toFloat() * trackGain
+                t.volume = cos(f * PI / 2).toFloat() * tailGain
                 if (f >= 1f) break
                 delay(FADE_STEP_MS)
             }
@@ -148,7 +169,7 @@ class CrossfadeController(
         fadingTail?.release()
         fadingTail = null
         fadeJob = null
-        player.volume = 1f
+        player.volume = trackGain
     }
 
     private fun releaseTail() {

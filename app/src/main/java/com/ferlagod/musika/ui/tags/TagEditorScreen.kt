@@ -72,11 +72,24 @@ import com.ferlagod.musika.domain.model.ArtworkEdit
 import com.ferlagod.musika.domain.model.TagField
 import com.ferlagod.musika.ui.common.Artwork
 import com.ferlagod.musika.ui.library.BackTopBar
+import com.ferlagod.musika.domain.model.MetadataSuggestion
+import com.ferlagod.musika.ui.common.formatDuration
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun TagEditorScreen(onBack: () -> Unit, vm: TagEditorViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val genres by vm.knownGenres.collectAsStateWithLifecycle()
+    val lookup by vm.lookup.collectAsStateWithLifecycle()
+    val downloadingCover by vm.downloadingCover.collectAsStateWithLifecycle()
+    var confirming by remember { mutableStateOf<MetadataSuggestion?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
 
     val writeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
@@ -132,6 +145,25 @@ fun TagEditorScreen(onBack: () -> Unit, vm: TagEditorViewModel = hiltViewModel()
                 onPick = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 onRemove = vm::removeArtwork,
             )
+            if (!state.multi) {
+                OutlinedButton(onClick = vm::lookupMetadata, enabled = lookup != MetadataLookupState.Loading && !downloadingCover, modifier = Modifier.fillMaxWidth()) {
+                    if (downloadingCover || lookup == MetadataLookupState.Loading) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.TravelExplore, null, Modifier.size(18.dp))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(
+                            when {
+                                downloadingCover -> R.string.metadata_downloading_cover
+                                lookup == MetadataLookupState.Loading -> R.string.metadata_searching
+                                else -> R.string.action_lookup_metadata
+                            },
+                        ),
+                    )
+                }
+            }
             if (state.readError) {
                 Text(stringResource(R.string.tags_read_error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
@@ -155,6 +187,44 @@ fun TagEditorScreen(onBack: () -> Unit, vm: TagEditorViewModel = hiltViewModel()
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    (lookup as? MetadataLookupState.Results)?.let { results ->
+        MetadataResultsSheet(results.items, onPick = { confirming = it }, onDismiss = vm::closeLookup)
+    }
+    if (lookup == MetadataLookupState.Error) {
+        AlertDialog(
+            onDismissRequest = vm::closeLookup,
+            text = { Text(stringResource(R.string.metadata_error)) },
+            confirmButton = { TextButton(onClick = vm::closeLookup) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
+    confirming?.let { s ->
+        var includeCover by remember(s) { mutableStateOf(s.releaseId != null || s.releaseGroupId != null) }
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text(stringResource(R.string.metadata_confirm_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    s.fields.filterKeys { it in state.visibleFields }.forEach { (field, value) ->
+                        Row {
+                            Text(stringResource(field.label) + ": ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    if (s.releaseId != null || s.releaseGroupId != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                            Checkbox(checked = includeCover, onCheckedChange = { includeCover = it })
+                            Text(stringResource(R.string.metadata_include_cover), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.applySuggestion(s, includeCover); confirming = null }) { Text(stringResource(R.string.metadata_apply)) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 
     if (confirmDiscard) {
@@ -260,3 +330,56 @@ private val TagField.label: Int
         TagField.COMPOSER -> R.string.tag_composer
         TagField.COMMENT -> R.string.tag_comment
     }
+
+/** Propuestas de MusicBrainz: una fila por edición (álbum, año, pista). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun MetadataResultsSheet(items: List<MetadataSuggestion>, onPick: (MetadataSuggestion) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
+            Text(
+                stringResource(R.string.metadata_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            if (items.isEmpty()) {
+                Text(
+                    stringResource(R.string.metadata_empty), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(20.dp),
+                )
+            } else {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+                    items(items) { s ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable { onPick(s) }.padding(horizontal = 20.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                s.title + " · " + s.artist, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            val details = listOfNotNull(
+                                s.album,
+                                s.year,
+                                s.trackNumber?.let { stringResource(R.string.tag_track) + " " + it },
+                                s.durationMs?.let(::formatDuration),
+                            ).joinToString(" · ")
+                            if (details.isNotEmpty()) {
+                                Text(
+                                    details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                stringResource(R.string.metadata_source), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
+    }
+}

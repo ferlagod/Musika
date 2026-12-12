@@ -25,6 +25,9 @@ import com.ferlagod.musika.domain.model.ThemeMode
 import com.ferlagod.musika.domain.model.TrackMetadata
 import com.ferlagod.musika.domain.model.TrackTags
 import com.ferlagod.musika.domain.model.TransitionSettings
+import com.ferlagod.musika.domain.model.SoundSettings
+import com.ferlagod.musika.domain.lyrics.LyricsCandidate
+import com.ferlagod.musika.domain.stats.PlayEvent
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -129,6 +132,25 @@ interface LyricsRepository {
     suspend fun rawLyrics(track: LocalTrack): String?
     /** Guarda `<nombre>.lrc` junto al audio. */
     suspend fun saveLyrics(track: LocalTrack, content: String): LyricsSaveResult
+
+    /** Busca la letra en LRCLIB: primero por firma exacta y, si no, con una búsqueda más amplia. */
+    suspend fun searchOnline(track: LocalTrack, query: String? = null): Result<List<LyricsCandidate>>
+    /**
+     * Descarga y guarda la mejor letra para [track]: como `.lrc` junto al audio si se puede (carpeta
+     * concedida o ruta directa) y, si no, en la caché local de la app.
+     */
+    suspend fun downloadBest(track: LocalTrack): Result<OnlineLyricsResult>
+    /** Guarda una letra descargada con la misma estrategia que [downloadBest]. */
+    suspend fun saveDownloaded(track: LocalTrack, content: String): OnlineLyricsResult
+}
+
+/** Resultado de descargar una letra. */
+enum class OnlineLyricsResult {
+    /** Guardada como `.lrc` junto al audio. */
+    SAVED_FILE,
+    /** Guardada en la caché de la app (sin acceso de escritura a la carpeta). */
+    SAVED_CACHE,
+    NOT_FOUND,
 }
 
 /** Lectura y escritura de etiquetas (ID3, Vorbis, MP4...) con JAudioTagger. */
@@ -164,6 +186,10 @@ interface SettingsRepository {
     val transitions: Flow<TransitionSettings>
     suspend fun updateTransitions(transform: (TransitionSettings) -> TransitionSettings)
 
+    /** Velocidad, tono, saltar silencios, ReplayGain, perfiles por salida y reanudación automática. */
+    val sound: Flow<SoundSettings>
+    suspend fun updateSound(transform: (SoundSettings) -> SoundSettings)
+
     suspend fun setLastFmApiKey(key: String?)
     suspend fun setDownloadNoticeAccepted()
 
@@ -181,9 +207,15 @@ interface SettingsRepository {
     suspend fun clearRecentSearches()
 }
 
-/** Historial de escuchas: alimenta «más escuchados» del analizador. */
+/** Historial de escuchas: alimenta «más escuchados» del analizador y «Tu resumen». */
 interface PlayHistoryRepository {
     suspend fun recordPlay(trackId: Long, listenedMs: Long)
+    /** Escuchas desde [sinceEpochMs], actualizadas con cada nueva reproducción. */
+    fun observeEventsSince(sinceEpochMs: Long): Flow<List<PlayEvent>>
+    /** Todo el historial (copia de seguridad). */
+    suspend fun allEvents(): List<PlayEvent>
+    /** Inserta las escuchas que no estén ya (misma pista y mismo instante); devuelve cuántas añadió. */
+    suspend fun insertMissing(events: List<PlayEvent>): Int
     /** Reproducciones por ID de pista desde [sinceEpochMs]. */
     suspend fun playCountsSince(sinceEpochMs: Long): Map<Long, Int>
     /** IDs de las últimas [limit] pistas distintas escuchadas (para «Recientes» e Inicio/Android Auto). */
@@ -219,4 +251,21 @@ interface DownloadRepository {
     suspend fun retry(taskId: String)
     suspend fun remove(taskId: String)
     suspend fun clearFinished()
+}
+
+/** Copia de seguridad completa en un `.json` elegido por el usuario (selector del sistema). */
+interface BackupRepository {
+    suspend fun export(destinationUri: String): Result<com.ferlagod.musika.domain.backup.BackupSummary>
+    /**
+     * Restaura fusionando con lo que ya hay: nada se borra. Las listas y colas con el mismo nombre
+     * se actualizan, las favoritas se suman y el historial añade solo las escuchas que faltan.
+     */
+    suspend fun restore(sourceUri: String): Result<com.ferlagod.musika.domain.backup.RestoreReport>
+}
+
+/** Etiquetas y carátulas en línea (MusicBrainz + Cover Art Archive) para el editor de etiquetas. */
+interface MetadataRepository {
+    suspend fun search(title: String, artist: String?, album: String?): Result<List<com.ferlagod.musika.domain.model.MetadataSuggestion>>
+    /** Carátula frontal en JPEG/PNG; null si la edición no tiene. */
+    suspend fun cover(suggestion: com.ferlagod.musika.domain.model.MetadataSuggestion): Result<ByteArray?>
 }

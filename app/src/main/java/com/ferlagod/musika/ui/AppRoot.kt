@@ -21,6 +21,7 @@ import com.ferlagod.musika.ui.downloads.DownloadsScreen
 import com.ferlagod.musika.ui.navigation.DiscoverArtistRoute
 import com.ferlagod.musika.ui.navigation.DiscoverPlaylistRoute
 import com.ferlagod.musika.ui.navigation.DiscoverRoute
+import com.ferlagod.musika.ui.navigation.StatsRoute
 import com.ferlagod.musika.ui.navigation.DuplicatesRoute
 import com.ferlagod.musika.ui.duplicates.DuplicatesScreen
 import com.ferlagod.musika.ui.navigation.DownloadsRoute
@@ -259,6 +260,7 @@ private fun MainScaffold(appVm: AppViewModel) {
         toSettings = { nav.navigate(SettingsRoute) },
         toSearch = { nav.navigate(SearchRoute) },
         toArtist = { nav.navigate(ArtistRoute(it)) },
+        toStats = { nav.navigate(StatsRoute) },
     )
 
     // Paleta de la carátula: tiñe el mini-reproductor y da el fondo de la pantalla completa
@@ -381,6 +383,7 @@ private fun MainScaffold(appVm: AppViewModel) {
                         onOpenDownloads = { nav.navigate(DownloadsRoute) },
                         onOpenDuplicates = { nav.navigate(DuplicatesRoute) },
                         onOpenExcludedFolders = { nav.navigate(ExcludedFoldersRoute) },
+                        onOpenStats = { nav.navigate(StatsRoute) },
                     )
                 }
                 composable<DuplicatesRoute> { DuplicatesScreen(onBack = { nav.popBackStack() }) }
@@ -398,6 +401,14 @@ private fun MainScaffold(appVm: AppViewModel) {
                 composable<TagEditorRoute> { TagEditorScreen(onBack = { nav.popBackStack() }) }
                 composable<LyricsEditorRoute> { LyricsEditorScreen(onBack = { nav.popBackStack() }) }
                 composable<ExcludedFoldersRoute> { ExcludedFoldersScreen(onBack = { nav.popBackStack() }) }
+                composable<StatsRoute> {
+                    com.ferlagod.musika.ui.stats.StatsScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenAlbum = { nav.navigate(AlbumRoute(it)) },
+                        onOpenArtist = { nav.navigate(ArtistRoute(it)) },
+                        onOpenGenre = { nav.navigate(GenreRoute(it)) },
+                    )
+                }
             }
         }
     }}}

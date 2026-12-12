@@ -18,6 +18,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MusikaDatabase =
         Room.databaseBuilder(context, MusikaDatabase::class.java, MusikaDatabase.NAME)
+            .addMigrations(*com.ferlagod.musika.data.local.db.Migrations.ALL)
             .build()
 
     @Provides fun provideQueueDao(db: MusikaDatabase) = db.queueDao()
@@ -28,4 +29,5 @@ object DatabaseModule {
     @Provides fun provideArtistImageDao(db: MusikaDatabase) = db.artistImageDao()
     @Provides fun provideLikedTrackDao(db: MusikaDatabase) = db.likedTrackDao()
     @Provides fun providePlaylistDao(db: MusikaDatabase) = db.playlistDao()
+    @Provides fun provideLyricsCacheDao(db: MusikaDatabase) = db.lyricsCacheDao()
 }

@@ -18,6 +18,7 @@ import com.ferlagod.musika.data.local.db.entity.PlayEventEntity
 import com.ferlagod.musika.data.local.db.entity.QueueEntity
 import com.ferlagod.musika.data.local.db.entity.QueueItemEntity
 import com.ferlagod.musika.data.local.db.entity.QueueWithItems
+import com.ferlagod.musika.data.local.db.entity.LyricsCacheEntity
 import com.ferlagod.musika.domain.model.DownloadStatus
 import com.ferlagod.musika.domain.model.RepeatMode
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +32,10 @@ interface QueueDao {
     @Transaction
     @Query("SELECT * FROM queues WHERE id = :id")
     suspend fun getQueueWithItems(id: Long): QueueWithItems?
+
+    @Transaction
+    @Query("SELECT * FROM queues ORDER BY slot")
+    suspend fun allWithItems(): List<QueueWithItems>
 
     @Query("SELECT id FROM queues WHERE is_active = 1 LIMIT 1")
     fun observeActiveQueueId(): Flow<Long?>
@@ -87,12 +92,35 @@ interface PlayEventDao {
     @Query("SELECT track_id AS trackId, COUNT(*) AS plays FROM play_events WHERE played_at >= :since GROUP BY track_id")
     suspend fun playCountsSince(since: Long): List<TrackPlayCount>
 
+    @Query("SELECT track_id AS trackId, played_at AS playedAt, listened_ms AS listenedMs FROM play_events WHERE played_at >= :since")
+    fun observeSince(since: Long): Flow<List<PlayEventRow>>
+
+    @Query("SELECT track_id AS trackId, played_at AS playedAt, listened_ms AS listenedMs FROM play_events ORDER BY played_at")
+    suspend fun all(): List<PlayEventRow>
+
+    @Insert
+    suspend fun insertAll(events: List<PlayEventEntity>)
+
     /** Pistas distintas, de la escuchada más recientemente a la más antigua. */
     @Query("SELECT track_id FROM play_events GROUP BY track_id ORDER BY MAX(played_at) DESC LIMIT :limit")
     fun observeRecentTrackIds(limit: Int): kotlinx.coroutines.flow.Flow<List<Long>>
 }
 
 data class TrackPlayCount(val trackId: Long, val plays: Int)
+
+data class PlayEventRow(val trackId: Long, val playedAt: Long, val listenedMs: Long)
+
+@Dao
+interface LyricsCacheDao {
+    @Query("SELECT content FROM lyrics_cache WHERE track_key = :key")
+    suspend fun get(key: String): String?
+
+    @Upsert
+    suspend fun upsert(entry: LyricsCacheEntity)
+
+    @Query("DELETE FROM lyrics_cache WHERE track_key = :key")
+    suspend fun delete(key: String)
+}
 
 @Dao
 interface DiscoveredItemDao {
@@ -163,6 +191,9 @@ interface EqProfileDao {
     @Upsert
     suspend fun upsert(profile: EqProfileEntity): Long
 
+    @Query("SELECT * FROM eq_profiles ORDER BY name COLLATE NOCASE")
+    suspend fun all(): List<EqProfileEntity>
+
     @Query("SELECT id FROM eq_profiles WHERE name = :name LIMIT 1")
     suspend fun idByName(name: String): Long?
 
@@ -185,6 +216,9 @@ interface LikedTrackDao {
     @Query("SELECT track_id FROM liked_tracks ORDER BY liked_at DESC")
     fun observeIds(): Flow<List<Long>>
 
+    @Query("SELECT * FROM liked_tracks ORDER BY liked_at DESC")
+    suspend fun all(): List<LikedTrackEntity>
+
     @Query("SELECT EXISTS(SELECT 1 FROM liked_tracks WHERE track_id = :trackId)")
     suspend fun isLiked(trackId: Long): Boolean
 
@@ -200,6 +234,9 @@ interface PlaylistDao {
     @Transaction
     @Query("SELECT * FROM playlists ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<PlaylistWithItems>>
+
+    @Query("SELECT * FROM playlists ORDER BY name COLLATE NOCASE")
+    suspend fun allPlaylists(): List<PlaylistEntity>
 
     @Query("SELECT id FROM playlists WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun idByName(name: String): Long?

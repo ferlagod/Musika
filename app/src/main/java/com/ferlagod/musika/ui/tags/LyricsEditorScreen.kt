@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -61,6 +62,7 @@ fun LyricsEditorScreen(onBack: () -> Unit, vm: LyricsEditorViewModel = hiltViewM
     val isCurrent by vm.isCurrent.collectAsStateWithLifecycle()
     val isPlaying by vm.isPlaying.collectAsStateWithLifecycle()
     val position by vm.positionUpdates().collectAsStateWithLifecycle(0L)
+    val online by vm.online.collectAsStateWithLifecycle()
     var confirmDiscard by remember { mutableStateOf(false) }
     var askFolder by remember { mutableStateOf(false) }
     val pickFolder = rememberFolderPicker(vm::onFolderPicked)
@@ -79,6 +81,9 @@ fun LyricsEditorScreen(onBack: () -> Unit, vm: LyricsEditorViewModel = hiltViewM
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
         BackTopBar(title = state.track?.title ?: stringResource(R.string.lyrics_editor_title), onBack = tryBack) {
+            IconButton(onClick = { vm.searchOnline() }, enabled = !state.loading && state.track != null) {
+                Icon(Icons.Default.CloudDownload, stringResource(R.string.lyrics_online_title))
+            }
             IconButton(onClick = vm::save, enabled = !state.loading && !state.saving) {
                 Icon(Icons.Default.Check, stringResource(R.string.action_save))
             }
@@ -136,6 +141,16 @@ fun LyricsEditorScreen(onBack: () -> Unit, vm: LyricsEditorViewModel = hiltViewM
                 }
             }
         }
+    }
+
+    if (online != OnlineLyricsState.Idle) {
+        OnlineLyricsSheet(
+            state = online,
+            initialQuery = vm.defaultQuery,
+            onSearch = vm::searchOnline,
+            onPick = vm::useCandidate,
+            onDismiss = vm::closeOnline,
+        )
     }
 
     if (confirmDiscard) {
