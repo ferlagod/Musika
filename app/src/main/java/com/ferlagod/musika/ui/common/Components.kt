@@ -35,8 +35,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -122,23 +121,40 @@ fun TrackRow(
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val playing = LocalPlaybackActive.current
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingNumber != null) {
-            Text(
-                text = leadingNumber.toString(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isCurrent) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(32.dp),
-            )
+            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                if (isCurrent) {
+                    PlayingBars(playing, color, Modifier.size(16.dp))
+                } else {
+                    Text(
+                        text = leadingNumber.toString(),
+                        style = MaterialTheme.typography.bodyMedium.tabular,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         } else {
-            Artwork(track.contentUri, Modifier.size(52.dp))
+            Box(contentAlignment = Alignment.Center) {
+                Artwork(track.contentUri, Modifier.size(52.dp))
+                if (isCurrent) {
+                    Box(
+                        Modifier.size(52.dp).clip(MaterialTheme.shapes.extraSmall).background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center,
+                    ) { PlayingBars(playing, Color.White, Modifier.size(20.dp)) }
+                }
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -166,36 +182,41 @@ fun TrackRow(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         trailing?.invoke()
-        if (menu != null) TrackMenuButton(track, menu)
+        if (menu != null) TrackMenuButton(track, menu) else Spacer(Modifier.width(4.dp))
+    }
+}
+
+/** Botón «más» de una pista: abre sus acciones en una hoja inferior. */
+@Composable
+fun TrackMenuButton(track: LocalTrack, menu: TrackMenu) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
+    if (open) {
+        TrackActionSheet(track, menu, onDismiss = { open = false })
     }
 }
 
 @Composable
-fun TrackMenuButton(track: LocalTrack, menu: TrackMenu) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            fun item(label: Int, icon: ImageVector, action: (LocalTrack) -> Unit): @Composable () -> Unit = {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { Icon(icon, null) },
-                    onClick = { open = false; action(track) },
-                )
-            }
-            menu.onToggleLike?.let {
-                if (menu.isLiked(track)) item(R.string.action_unlike, Icons.Default.Favorite, it)()
-                else item(R.string.action_like, Icons.Default.FavoriteBorder, it)()
-            }
-            item(R.string.action_play_next, Icons.AutoMirrored.Filled.PlaylistPlay, menu.onPlayNext)()
-            item(R.string.action_add_to_queue, Icons.AutoMirrored.Filled.PlaylistAdd, menu.onAddToQueue)()
-            menu.onPlayInNewQueue?.let { item(R.string.action_play_in_new_queue, Icons.Default.AddToQueue, it)() }
-            menu.onGoToAlbum?.let { item(R.string.action_go_to_album, Icons.Default.Album, it)() }
-            menu.onGoToArtist?.let { item(R.string.action_go_to_artist, Icons.Default.Person, it)() }
-            menu.onRemove?.let { item(menu.removeLabel, Icons.AutoMirrored.Filled.QueueMusic, it)() }
-            menu.onEditTags?.let { item(R.string.action_edit_tags, Icons.Default.Edit, it)() }
-            menu.onEditLyrics?.let { item(R.string.action_edit_lyrics, Icons.Default.Lyrics, it)() }
+fun TrackActionSheet(track: LocalTrack, menu: TrackMenu, onDismiss: () -> Unit) {
+    ActionSheet(
+        onDismiss = onDismiss,
+        header = { ActionSheetHeader(track.contentUri, track.title, "${track.artist} • ${track.album}") },
+    ) {
+        @Composable
+        fun action(label: Int, icon: ImageVector, action: (LocalTrack) -> Unit) =
+            SheetAction(icon, stringResource(label), onClick = { onDismiss(); action(track) })
+        menu.onToggleLike?.let {
+            if (menu.isLiked(track)) action(R.string.action_unlike, Icons.Default.Favorite, it)
+            else action(R.string.action_like, Icons.Default.FavoriteBorder, it)
         }
+        action(R.string.action_play_next, Icons.AutoMirrored.Filled.PlaylistPlay, menu.onPlayNext)
+        action(R.string.action_add_to_queue, Icons.AutoMirrored.Filled.PlaylistAdd, menu.onAddToQueue)
+        menu.onPlayInNewQueue?.let { action(R.string.action_play_in_new_queue, Icons.Default.AddToQueue, it) }
+        menu.onGoToAlbum?.let { action(R.string.action_go_to_album, Icons.Default.Album, it) }
+        menu.onGoToArtist?.let { action(R.string.action_go_to_artist, Icons.Default.Person, it) }
+        menu.onRemove?.let { action(menu.removeLabel, Icons.AutoMirrored.Filled.QueueMusic, it) }
+        menu.onEditTags?.let { action(R.string.action_edit_tags, Icons.Default.Edit, it) }
+        menu.onEditLyrics?.let { action(R.string.action_edit_lyrics, Icons.Default.Lyrics, it) }
     }
 }
 

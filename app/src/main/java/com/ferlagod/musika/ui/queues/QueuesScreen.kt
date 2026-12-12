@@ -63,6 +63,17 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.PlaybackQueue
 import com.ferlagod.musika.ui.common.Artwork
+import com.ferlagod.musika.ui.common.ActionSheet
+import com.ferlagod.musika.ui.common.ActionSheetHeader
+import com.ferlagod.musika.ui.common.LocalPlaybackActive
+import com.ferlagod.musika.ui.common.PlayingBars
+import com.ferlagod.musika.ui.common.SheetAction
+import com.ferlagod.musika.ui.common.ShimmerTrackList
+import com.ferlagod.musika.ui.theme.tabular
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import com.ferlagod.musika.ui.common.EmptyState
 import com.ferlagod.musika.ui.common.TrackMenu
 import com.ferlagod.musika.ui.common.TrackRow
@@ -82,7 +93,7 @@ fun QueuesScreen(onOpenQueue: (Long) -> Unit, vm: QueuesViewModel = hiltViewMode
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.tab_queues)) })
-        val list = cards ?: return@Column Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        val list = cards ?: return@Column ShimmerTrackList(rows = 4)
         if (list.isEmpty()) return@Column EmptyState(stringResource(R.string.queues_empty), icon = Icons.AutoMirrored.Filled.QueueMusic)
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -140,15 +151,19 @@ private fun QueueCard(
     val q = card.resolved.queue
     val tracks = card.resolved.tracks
     var menu by remember { mutableStateOf(false) }
+    // La activa se distingue con borde y etiqueta, sin teñir toda la tarjeta
     Card(
         onClick = onClick,
-        colors = if (card.isActive) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        else CardDefaults.cardColors(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (card.isActive) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        border = if (card.isActive) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                Artwork(card.currentTrack?.contentUri, Modifier.size(64.dp))
+                Artwork(card.currentTrack?.contentUri, Modifier.size(64.dp), MaterialTheme.shapes.small)
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,
@@ -162,11 +177,26 @@ private fun QueueCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        q.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
                     if (card.isActive) {
-                        Icon(Icons.Default.GraphicEq, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Row(
+                            Modifier
+                                .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PlayingBars(LocalPlaybackActive.current, MaterialTheme.colorScheme.onPrimary, Modifier.size(10.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                stringResource(R.string.queue_badge_playing), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
-                    Text(q.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 card.currentTrack?.let {
                     Text("${it.title} — ${it.artist}", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -175,31 +205,44 @@ private fun QueueCard(
                     pluralStringResource(R.plurals.songs_count, tracks.size, tracks.size) +
                         (if (tracks.isNotEmpty()) " · ${card.currentIndex + 1}/${tracks.size} · ${formatDuration(card.positionMs)}" else "") +
                         (if (card.resolved.missingCount > 0) " · " + stringResource(R.string.queue_missing, card.resolved.missingCount) else ""),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.tabular,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_view_songs)) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, null) },
-                        onClick = { menu = false; onOpen() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_rename)) },
-                        leadingIcon = { Icon(Icons.Default.Edit, null) },
-                        onClick = { menu = false; onRename() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_delete)) },
-                        leadingIcon = { Icon(Icons.Default.Delete, null) },
-                        onClick = { menu = false; onDelete() },
+                // Progreso dentro de la canción actual
+                val duration = card.currentTrack?.durationMs ?: 0L
+                if (card.isActive && duration > 0) {
+                    val progress = (card.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+                    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    val fill = MaterialTheme.colorScheme.primary
+                    Box(
+                        Modifier.padding(top = 8.dp).fillMaxWidth().height(3.dp).drawBehind {
+                            val r = CornerRadius(size.height / 2)
+                            drawRoundRect(track, cornerRadius = r)
+                            drawRoundRect(fill, size = size.copy(width = size.width * progress), cornerRadius = r)
+                        },
                     )
                 }
             }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
+        }
+    }
+    if (menu) {
+        ActionSheet(
+            onDismiss = { menu = false },
+            header = {
+                ActionSheetHeader(
+                    card.currentTrack?.contentUri, q.name,
+                    pluralStringResource(R.plurals.songs_count, tracks.size, tracks.size),
+                )
+            },
+        ) {
+            if (!card.isActive) {
+                SheetAction(Icons.Default.PlayArrow, stringResource(R.string.action_resume_queue), onClick = { menu = false; onClick() })
+            }
+            SheetAction(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.action_view_songs), onClick = { menu = false; onOpen() })
+            SheetAction(Icons.Default.Edit, stringResource(R.string.action_rename), onClick = { menu = false; onRename() })
+            SheetAction(Icons.Default.Delete, stringResource(R.string.action_delete), onClick = { menu = false; onDelete() })
         }
     }
 }
@@ -235,57 +278,79 @@ fun QueueDetailScreen(nav: LibraryNav, onBack: () -> Unit, vm: QueueDetailViewMo
             }
         }
 
-        // Copia local para que el arrastre sea fluido; se rehace cuando cambia la cola guardada
-        var entries by remember(s.tracks) {
-            mutableStateOf(s.tracks.mapIndexed { i, t -> QueueEntry("$i-${t.id}", t) })
-        }
-        var dragFrom by remember { mutableStateOf(-1) }
-        val haptic = LocalHapticFeedback.current
-        val listState = rememberLazyListState()
-        val reorder = rememberReorderableLazyListState(listState) { from, to ->
-            entries = entries.toMutableList().apply { add(to.index, removeAt(from.index)) }
-        }
-        LaunchedEffect(s.isActive) {
-            if (s.currentIndex in entries.indices) listState.scrollToItem((s.currentIndex - 2).coerceAtLeast(0))
-        }
         val liked by vm.likedIds.collectAsStateWithLifecycle()
-        val menu = TrackMenu(
-            onToggleLike = { vm.toggleLike(it) },
-            isLiked = { it.id in liked },
-            onPlayNext = { vm.playNext(listOf(it)) },
-            onAddToQueue = { vm.addToQueue(listOf(it)) },
-            onGoToAlbum = { nav.toAlbum(it.albumKey) },
-            onGoToArtist = { nav.toArtist(it.artistNames.first()) },
-            onEditTags = { nav.toEditTags(listOf(it.id)) },
-            onEditLyrics = { nav.toEditLyrics(it.id) },
+        QueueTrackList(
+            s, vm,
+            menu = TrackMenu(
+                onToggleLike = { vm.toggleLike(it) },
+                isLiked = { it.id in liked },
+                onPlayNext = { vm.playNext(listOf(it)) },
+                onAddToQueue = { vm.addToQueue(listOf(it)) },
+                onGoToAlbum = { nav.toAlbum(it.albumKey) },
+                onGoToArtist = { nav.toArtist(it.artistNames.first()) },
+                onEditTags = { nav.toEditTags(listOf(it.id)) },
+                onEditLyrics = { nav.toEditLyrics(it.id) },
+            ),
+            modifier = Modifier.fillMaxSize(),
         )
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            itemsIndexed(entries, key = { _, e -> e.key }) { index, entry ->
-                ReorderableItem(reorder, key = entry.key) { dragging ->
-                    Surface(tonalElevation = if (dragging) 6.dp else 0.dp, shadowElevation = if (dragging) 6.dp else 0.dp) {
-                        TrackRow(
-                            entry.track,
-                            onClick = { vm.playAt(index) },
-                            menu = menu.copy(onRemove = { vm.remove(index) }),
-                            isCurrent = index == s.currentIndex,
-                            trailing = {
-                                IconButton(
-                                    onClick = {},
-                                    modifier = Modifier.draggableHandle(
-                                        onDragStarted = {
-                                            dragFrom = index
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        },
-                                        onDragStopped = {
-                                            val to = entries.indexOf(entry)
-                                            if (dragFrom >= 0 && to >= 0) vm.move(dragFrom, to)
-                                            dragFrom = -1
-                                        },
-                                    ),
-                                ) { Icon(Icons.Default.DragHandle, stringResource(R.string.action_reorder)) }
-                            },
-                        )
-                    }
+    }
+}
+
+/**
+ * Pistas de una cola, reordenables arrastrando el asa y con la actual destacada. Se usa en el detalle
+ * de una cola y en la hoja «Cola» del reproductor.
+ */
+@Composable
+fun QueueTrackList(
+    s: QueueDetailState,
+    vm: QueueTracksViewModel,
+    menu: TrackMenu,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(bottom = 16.dp),
+) {
+    // Copia local para que el arrastre sea fluido; se rehace cuando cambia la cola guardada
+    var entries by remember(s.tracks) {
+        mutableStateOf(s.tracks.mapIndexed { i, t -> QueueEntry("$i-${t.id}", t) })
+    }
+    var dragFrom by remember { mutableStateOf(-1) }
+    val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        entries = entries.toMutableList().apply { add(to.index, removeAt(from.index)) }
+    }
+    LaunchedEffect(s.queue.id, s.isActive) {
+        if (s.currentIndex in entries.indices) listState.scrollToItem((s.currentIndex - 2).coerceAtLeast(0))
+    }
+    LazyColumn(state = listState, modifier = modifier, contentPadding = contentPadding) {
+        itemsIndexed(entries, key = { _, e -> e.key }) { index, entry ->
+            ReorderableItem(reorder, key = entry.key) { dragging ->
+                Surface(
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    tonalElevation = if (dragging) 6.dp else 0.dp,
+                    shadowElevation = if (dragging) 6.dp else 0.dp,
+                ) {
+                    TrackRow(
+                        entry.track,
+                        onClick = { vm.playAt(index) },
+                        menu = menu.copy(onRemove = { vm.remove(index) }),
+                        isCurrent = index == s.currentIndex,
+                        trailing = {
+                            IconButton(
+                                onClick = {},
+                                modifier = Modifier.draggableHandle(
+                                    onDragStarted = {
+                                        dragFrom = index
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDragStopped = {
+                                        val to = entries.indexOf(entry)
+                                        if (dragFrom >= 0 && to >= 0) vm.move(dragFrom, to)
+                                        dragFrom = -1
+                                    },
+                                ),
+                            ) { Icon(Icons.Default.DragHandle, stringResource(R.string.action_reorder)) }
+                        },
+                    )
                 }
             }
         }

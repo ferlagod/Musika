@@ -4,7 +4,18 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,9 +61,40 @@ fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit, modifier: Modifier = Mod
     val positionState = vm.positionUpdates().collectAsStateWithLifecycle(state.positionMs)
     val duration = state.durationMs
 
-    Box(modifier.fillMaxSize().clickable(onClick = onOpen)) {
+    // Deslizar a los lados cambia de canción; el contenido sigue al dedo y vuelve con un muelle
+    val offsetX = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+    Box(
+        modifier
+            .fillMaxSize()
+            .clickable(onClick = onOpen)
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val dx = offsetX.value
+                        scope.launch {
+                            if (abs(dx) > thresholdPx) {
+                                if (dx < 0) vm.next() else state.previousIndex?.let(vm::skipToIndex) ?: vm.previous()
+                            }
+                            offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                        }
+                    },
+                    onDragCancel = { scope.launch { offsetX.animateTo(0f) } },
+                ) { change, drag ->
+                    change.consume()
+                    scope.launch { offsetX.snapTo((offsetX.value + drag).coerceIn(-thresholdPx * 1.6f, thresholdPx * 1.6f)) }
+                }
+            },
+    ) {
         Row(
-            Modifier.fillMaxSize().padding(start = MiniArtStart, end = 4.dp),
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = offsetX.value
+                    alpha = 1f - (abs(offsetX.value) / (thresholdPx * 3f)).coerceIn(0f, 0.5f)
+                }
+                .padding(start = MiniArtStart, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Durante el despliegue la carátula la dibuja el panel (transición compartida)
@@ -66,8 +108,9 @@ fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit, modifier: Modifier = Mod
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    track?.title ?: state.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    track?.title ?: state.title.orEmpty(), maxLines = 1,
                     style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.basicMarquee(initialDelayMillis = 2_000),
                 )
                 Text(
                     track?.artist ?: state.artist.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis,

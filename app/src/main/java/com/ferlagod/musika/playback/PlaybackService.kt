@@ -69,7 +69,7 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         // Sesión de audio fija: la comparten el ecualizador y el reproductor del fundido
-        val audioSessionId = Util.generateAudioSessionIdV21(this)
+        val audioSessionId = getSystemService(android.media.AudioManager::class.java).generateAudioSessionId()
         player.audioSessionId = audioSessionId
         effects.attach(audioSessionId, scope)
         crossfade = CrossfadeController(this, player, attributes, audioSessionId, settings.transitions, scope)

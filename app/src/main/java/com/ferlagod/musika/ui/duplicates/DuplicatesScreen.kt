@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ferlagod.musika.R
+import com.ferlagod.musika.ui.common.ShimmerTrackList
 import com.ferlagod.musika.data.library.DuplicateFinder
 import com.ferlagod.musika.data.library.DuplicateGroup
 import com.ferlagod.musika.domain.model.LocalTrack
@@ -99,13 +100,9 @@ fun DuplicatesScreen(onBack: () -> Unit, vm: DuplicatesViewModel = hiltViewModel
             }
         }
         when {
-            list == null -> Column(
-                Modifier.fillMaxSize().padding(top = 64.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(16.dp))
+            list == null -> Column(Modifier.fillMaxSize().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.duplicates_scanning), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ShimmerTrackList(rows = 7)
             }
             list.isEmpty() -> EmptyState(stringResource(R.string.duplicates_none), icon = Icons.Default.ContentCopy)
             else -> {

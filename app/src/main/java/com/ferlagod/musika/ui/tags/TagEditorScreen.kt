@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ferlagod.musika.R
+import com.ferlagod.musika.ui.common.ShimmerLines
 import com.ferlagod.musika.domain.model.ArtworkEdit
 import com.ferlagod.musika.domain.model.TagField
 import com.ferlagod.musika.ui.common.Artwork
@@ -119,7 +120,7 @@ fun TagEditorScreen(onBack: () -> Unit, vm: TagEditorViewModel = hiltViewModel()
             )
         }
         if (state.loading) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            ShimmerLines(Modifier.fillMaxSize(), lines = 8, lineHeight = 48.dp)
             return@Column
         }
         Column(

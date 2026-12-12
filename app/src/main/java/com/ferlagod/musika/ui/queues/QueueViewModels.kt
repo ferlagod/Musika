@@ -16,7 +16,12 @@ import com.ferlagod.musika.ui.common.TrackListViewModel
 import com.ferlagod.musika.ui.common.UiMessages
 import com.ferlagod.musika.ui.navigation.QueueDetailRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -87,31 +92,37 @@ data class QueueDetailState(
     val totalDurationMs: Long,
 )
 
-@HiltViewModel
-class QueueDetailViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+/**
+ * Lista editable de una cola (reproducir, mover, quitar). La comparten la pantalla de detalle de
+ * una cola concreta y la hoja de «Cola» del reproductor, que sigue siempre a la cola activa.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+abstract class QueueTracksViewModel(
+    queueIdFlow: Flow<Long?>,
     observeResolvedQueues: ObserveResolvedQueuesUseCase,
     private val queues: QueueRepository,
     private val playback: PlaybackController,
     actions: TrackActions,
 ) : TrackListViewModel(actions) {
-    private val queueId = savedStateHandle.toRoute<QueueDetailRoute>().queueId
 
-    val state: StateFlow<QueueDetailState?> = combine(
-        observeResolvedQueues().map { list -> list.firstOrNull { it.queue.id == queueId } },
-        queues.observeActiveQueueId(),
-        playback.state,
-    ) { rq, activeId, player ->
-        rq ?: return@combine null
-        val active = activeId == queueId
-        QueueDetailState(
-            queue = rq.queue,
-            tracks = rq.tracks,
-            isActive = active,
-            currentIndex = if (active && player.queueSize > 0) player.currentIndex else currentResolvedIndex(rq),
-            totalDurationMs = rq.tracks.sumOf { it.durationMs },
-        )
-    }.stateIn(viewModelScope, sharing, null)
+    val state: StateFlow<QueueDetailState?> = queueIdFlow.flatMapLatest { queueId ->
+        if (queueId == null) return@flatMapLatest flowOf(null)
+        combine(
+            observeResolvedQueues().map { list -> list.firstOrNull { it.queue.id == queueId } },
+            queues.observeActiveQueueId(),
+            playback.state,
+        ) { rq, activeId, player ->
+            rq ?: return@combine null
+            val active = activeId == queueId
+            QueueDetailState(
+                queue = rq.queue,
+                tracks = rq.tracks,
+                isActive = active,
+                currentIndex = if (active && player.queueSize > 0) player.currentIndex else currentResolvedIndex(rq),
+                totalDurationMs = rq.tracks.sumOf { it.durationMs },
+            )
+        }
+    }.distinctUntilChanged().stateIn(viewModelScope, sharing, null)
 
     fun playAt(index: Int) = viewModelScope.launch {
         val s = state.value ?: return@launch
@@ -119,8 +130,8 @@ class QueueDetailViewModel @Inject constructor(
             playback.skipToIndex(index)
             playback.play()
         } else {
-            queues.replaceTracks(queueId, s.tracks.map { it.id }, index, 0)
-            playback.activateQueue(queueId, play = true)
+            queues.replaceTracks(s.queue.id, s.tracks.map { it.id }, index, 0)
+            playback.activateQueue(s.queue.id, play = true)
         }
     }
 
@@ -137,7 +148,7 @@ class QueueDetailViewModel @Inject constructor(
                 from > s.currentIndex && to <= s.currentIndex -> s.currentIndex + 1
                 else -> s.currentIndex
             }
-            queues.replaceTracks(queueId, ids, newIndex, s.queue.positionMs)
+            queues.replaceTracks(s.queue.id, ids, newIndex, s.queue.positionMs)
         }
     }
 
@@ -149,9 +160,31 @@ class QueueDetailViewModel @Inject constructor(
             val ids = s.tracks.map { it.id }.toMutableList().apply { removeAt(index) }
             val newIndex = if (index < s.currentIndex) s.currentIndex - 1 else s.currentIndex
             val keepPosition = index != s.currentIndex
-            queues.replaceTracks(queueId, ids, newIndex, if (keepPosition) s.queue.positionMs else 0)
+            queues.replaceTracks(s.queue.id, ids, newIndex, if (keepPosition) s.queue.positionMs else 0)
         }
     }
 
-    fun activate() = viewModelScope.launch { playback.activateQueue(queueId, play = true) }
+    fun activate() = viewModelScope.launch {
+        state.value?.let { playback.activateQueue(it.queue.id, play = true) }
+    }
 }
+
+@HiltViewModel
+class QueueDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    observeResolvedQueues: ObserveResolvedQueuesUseCase,
+    queues: QueueRepository,
+    playback: PlaybackController,
+    actions: TrackActions,
+) : QueueTracksViewModel(
+    flowOf(savedStateHandle.toRoute<QueueDetailRoute>().queueId), observeResolvedQueues, queues, playback, actions,
+)
+
+/** La cola que está sonando, para la hoja «Cola» del reproductor. */
+@HiltViewModel
+class ActiveQueueViewModel @Inject constructor(
+    observeResolvedQueues: ObserveResolvedQueuesUseCase,
+    queues: QueueRepository,
+    playback: PlaybackController,
+    actions: TrackActions,
+) : QueueTracksViewModel(queues.observeActiveQueueId(), observeResolvedQueues, queues, playback, actions)

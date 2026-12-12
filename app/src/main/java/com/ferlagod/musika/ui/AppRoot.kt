@@ -35,6 +35,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -113,6 +114,7 @@ import com.ferlagod.musika.ui.queues.QueueDetailScreen
 import com.ferlagod.musika.ui.queues.QueuesScreen
 import com.ferlagod.musika.ui.settings.SettingsScreen
 import com.ferlagod.musika.ui.theme.ArtworkAccentTheme
+import com.ferlagod.musika.ui.common.LocalPlaybackActive
 import com.ferlagod.musika.ui.theme.MusikaTheme
 import com.ferlagod.musika.ui.theme.SystemBarsAppearance
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -252,6 +254,7 @@ private fun MainScaffold(appVm: AppViewModel) {
         toQueues = { navigateTopLevel(QueuesRoute) },
         toSettings = { nav.navigate(SettingsRoute) },
         toSearch = { nav.navigate(SearchRoute) },
+        toArtist = { nav.navigate(ArtistRoute(it)) },
     )
 
     // Paleta de la carátula: tiñe el mini-reproductor y da el fondo de la pantalla completa
@@ -271,6 +274,8 @@ private fun MainScaffold(appVm: AppViewModel) {
 
 
     ArtworkAccentTheme(accentSeed) {
+    // Las filas de canciones animan su indicador cuando suena algo
+    CompositionLocalProvider(LocalPlaybackActive provides playerState.showPause) {
         PlayerSheetScaffold(
             state = sheet,
             showPlayer = playerState.queueSize > 0,
@@ -285,7 +290,14 @@ private fun MainScaffold(appVm: AppViewModel) {
                         val selected = destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { navigateTopLevel(top.route) },
+                            onClick = {
+                                // Si ya estamos dentro de esta pestaña (p. ej. en el ecualizador abierto desde
+                                // Inicio), se vuelve a su raíz en vez de restaurar la subpantalla guardada.
+                                val root = nav.currentBackStack.value
+                                    .lastOrNull { it.destination.hasRoute(top.routeClass) }
+                                if (root != null) nav.popBackStack(root.destination.id, inclusive = false)
+                                else navigateTopLevel(top.route)
+                            },
                             icon = { Icon(if (selected) top.icon else top.iconOff, null) },
                             label = {
                                 Text(
@@ -310,7 +322,7 @@ private fun MainScaffold(appVm: AppViewModel) {
                     vm = player,
                     palette = palette,
                     onCollapse = sheet::collapse,
-                    onOpenQueue = { id -> fromPlayer { nav.navigate(QueueDetailRoute(id)) } },
+                    onOpenAllQueues = { fromPlayer { navigateTopLevel(QueuesRoute) } },
                     onOpenAlbum = { id -> fromPlayer { nav.navigate(AlbumRoute(id)) } },
                     onOpenArtist = { name -> fromPlayer { nav.navigate(ArtistRoute(name)) } },
                     onOpenEqualizer = { fromPlayer { nav.navigate(EqualizerRoute) } },
@@ -371,5 +383,5 @@ private fun MainScaffold(appVm: AppViewModel) {
                 composable<LyricsEditorRoute> { LyricsEditorScreen(onBack = { nav.popBackStack() }) }
             }
         }
-    }
+    }}
 }

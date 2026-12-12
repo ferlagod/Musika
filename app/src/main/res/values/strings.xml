@@ -357,4 +357,30 @@
     <string name="search_hint">Canciones, álbumes o artistas</string>
     <string name="search_start">Busca en toda tu música. No hace falta poner tildes.</string>
     <string name="search_no_results">Nada para «%1$s» en tu biblioteca</string>
+
+    <!-- Rediseño: reproductor, detalles, Inicio y menús -->
+    <string name="queue_sheet_title">Cola de reproducción</string>
+    <string name="action_all_queues">Todas las colas</string>
+    <string name="queue_badge_playing">Sonando</string>
+    <string name="home_recently_added">Añadidas recientemente</string>
+    <string name="home_most_played">Más escuchadas</string>
+    <string name="home_favorite_artists">Tus artistas favoritos</string>
+    <string name="home_tile_shuffle_count">%1$d canciones</string>
+    <string name="favorites_subtitle">Tus canciones con «Me gusta»</string>
+    <string name="genre_subtitle">Género</string>
+    <string name="playlist_subtitle">Lista</string>
+    <string name="album_subtitle">Álbum</string>
+    <string name="artist_subtitle">Artista</string>
+    <plurals name="artists_count">
+        <item quantity="one">%d artista</item>
+        <item quantity="other">%d artistas</item>
+    </plurals>
+    <plurals name="playlists_count">
+        <item quantity="one">%d lista</item>
+        <item quantity="other">%d listas</item>
+    </plurals>
+    <plurals name="plays_count">
+        <item quantity="one">%d reproducción</item>
+        <item quantity="other">%d reproducciones</item>
+    </plurals>
 </resources>

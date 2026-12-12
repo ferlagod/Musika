@@ -3,7 +3,6 @@ package com.ferlagod.musika.playback
 import android.content.Context
 import android.os.Bundle
 import android.provider.MediaStore
-import androidx.core.os.bundleOf
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
@@ -52,10 +51,10 @@ class LibraryBrowseTree @Inject constructor(
     fun recentRoot(): MediaItem = browsableItem(MediaIds.RECENT_ROOT, context.getString(R.string.auto_recent))
 
     /** Estilo por defecto: listas (más legibles conduciendo); los álbumes piden cuadrícula. */
-    fun rootExtras(): Bundle = bundleOf(
-        MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE to MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
-        MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE to MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM,
-    )
+    fun rootExtras(): Bundle = Bundle().apply {
+        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+    }
 
     suspend fun children(parentId: String, page: Int, pageSize: Int): List<MediaItem> {
         val all: List<MediaItem> = when (parentId) {
@@ -112,7 +111,9 @@ class LibraryBrowseTree @Inject constructor(
         browsableItem(
             MediaIds.ALBUMS, context.getString(R.string.tab_albums),
             mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS,
-            extras = bundleOf(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE to MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
+            extras = Bundle().apply {
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+            },
         ),
         browsableItem(MediaIds.ARTISTS, context.getString(R.string.tab_artists), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
         browsableItem(MediaIds.SONGS, context.getString(R.string.tab_songs), mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
@@ -323,7 +324,8 @@ class LibraryBrowseTree @Inject constructor(
 
     private fun songCount(n: Int): String = context.resources.getQuantityString(R.plurals.auto_song_count, n, n)
 
-    private fun groupTitle(title: String): Bundle = bundleOf(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE to title)
+    private fun groupTitle(title: String): Bundle =
+        Bundle().apply { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, title) }
 
     /** Icono vectorial de pestaña para Android Auto (debe ser un recurso, no un mapa de bits). */
     private fun iconUri(name: String): String = "android.resource://${BuildConfig.APPLICATION_ID}/drawable/$name"

@@ -56,6 +56,23 @@ fun ArtistAvatar(name: String, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Foto del artista a sangre (cabecera de su pantalla). Sin foto, sus iniciales en grande sobre el
+ * color estable de su nombre.
+ */
+@Composable
+fun ArtistImage(name: String, modifier: Modifier = Modifier, initialsSize: Dp = 160.dp) {
+    val context = LocalContext.current
+    val repo = remember { artistImages(context) }
+    val url by produceState(initialValue = repo.cached(name), name) { value = repo.imageFor(name) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Initials(name, initialsSize)
+        if (url != null) {
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
 @Composable
 private fun Initials(name: String, size: Dp) {
     val palette = listOf(

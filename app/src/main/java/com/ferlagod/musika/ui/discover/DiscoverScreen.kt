@@ -80,6 +80,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.ferlagod.musika.R
+import com.ferlagod.musika.ui.common.ShimmerTrackList
 import com.ferlagod.musika.domain.model.DiscoveredItem
 import com.ferlagod.musika.domain.model.DownloadStatus
 import com.ferlagod.musika.domain.model.RemoteTrack
@@ -173,9 +174,7 @@ fun DiscoverScreen(
                     onOpenMix = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
                 )
             }
-            SearchState.Loading -> Box(Modifier.fillMaxSize().padding(top = 48.dp), contentAlignment = Alignment.TopCenter) {
-                CircularProgressIndicator()
-            }
+            SearchState.Loading -> ShimmerTrackList(rows = 8)
             is SearchState.Error -> ErrorState(s.message, onRetry = vm::search)
             is SearchState.Results -> {
                 val tracks = s.results.tracks
@@ -222,16 +221,13 @@ private fun Recommendations(
     val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty()
     var showAllNew by rememberSaveable { mutableStateOf(false) }
     when {
-        empty && refreshing -> Column(
-            Modifier.fillMaxSize().padding(top = 48.dp, start = 32.dp, end = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CircularProgressIndicator()
-            Spacer(Modifier.height(16.dp))
+        empty && refreshing -> Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
             Text(
                 stringResource(R.string.discover_loading), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
             )
+            ShimmerTrackList(rows = 7)
         }
         empty && error != null -> ErrorState(error, onRetry)
         empty -> EmptyState(
@@ -578,9 +574,7 @@ fun DiscoverPlaylistScreen(onBack: () -> Unit, vm: DiscoverPlaylistViewModel = h
                 }
             }
             when (val s = state) {
-                ArtistTracksState.Loading -> item {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                }
+                ArtistTracksState.Loading -> item { ShimmerTrackList(rows = 5) }
                 is ArtistTracksState.Error -> item { ErrorState(s.message, onRetry = vm::load) }
                 is ArtistTracksState.Loaded -> if (s.tracks.isEmpty()) {
                     item { EmptyState(stringResource(R.string.discover_no_results), icon = Icons.Default.Search) }

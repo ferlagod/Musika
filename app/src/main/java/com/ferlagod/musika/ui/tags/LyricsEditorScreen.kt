@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ferlagod.musika.R
+import com.ferlagod.musika.ui.common.ShimmerLines
 import com.ferlagod.musika.ui.common.formatDuration
 import com.ferlagod.musika.ui.common.rememberFolderPicker
 import com.ferlagod.musika.ui.library.BackTopBar
@@ -83,7 +84,7 @@ fun LyricsEditorScreen(onBack: () -> Unit, vm: LyricsEditorViewModel = hiltViewM
             }
         }
         if (state.loading) {
-            Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            ShimmerLines(Modifier.fillMaxSize(), lines = 10)
             return@Column
         }
         Text(

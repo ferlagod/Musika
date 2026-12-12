@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -171,6 +172,8 @@ fun PlayerSheetScaffold(
                     .height(lerp(MiniHeight, fullHeight, p))
                     .shadow(lerp(10.dp, 0.dp, p), shape, clip = true)
                     .background(miniContainerColor)
+                    // Borde interior fino y translúcido: separa el mini-reproductor de lo que hay debajo
+                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f * (1f - p)), shape)
                     .draggable(
                         state = dragState,
                         orientation = Orientation.Vertical,

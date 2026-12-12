@@ -11,6 +11,31 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.Dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.ferlagod.musika.ui.common.ActionSheet
+import com.ferlagod.musika.ui.common.SheetAction
+import com.ferlagod.musika.ui.common.ShimmerLines
+import com.ferlagod.musika.ui.common.ShimmerTrackList
+import com.ferlagod.musika.ui.common.TrackMenu
+import com.ferlagod.musika.ui.common.formatTotal
+import com.ferlagod.musika.ui.common.popScale
+import com.ferlagod.musika.ui.common.rememberPopState
+import com.ferlagod.musika.ui.queues.ActiveQueueViewModel
+import com.ferlagod.musika.ui.queues.QueueTrackList
+import com.ferlagod.musika.ui.theme.readableAccent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -139,7 +164,7 @@ fun NowPlayingScreen(
     vm: PlayerViewModel,
     palette: ArtworkPalette,
     onCollapse: () -> Unit,
-    onOpenQueue: (Long) -> Unit,
+    onOpenAllQueues: () -> Unit,
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -158,145 +183,334 @@ fun NowPlayingScreen(
     val pages by vm.artworkPages.collectAsStateWithLifecycle()
     val quality by vm.qualityLabel.collectAsStateWithLifecycle()
     var showLyrics by rememberSaveable { mutableStateOf(false) }
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    val appScheme = MaterialTheme.colorScheme
+    val dark = appScheme.background.luminance() < 0.5f
+    // Acento de la carátula para los estados activos, aclarado u oscurecido hasta que contraste
+    val accent = readableAccent(palette.accent, dark)
 
     PlayerColors(palette) {
+        CompositionLocalProvider(LocalPlayerAccent provides accent) {
         Box(Modifier.fillMaxSize()) {
-        ImmersiveBackground(track?.contentUri, palette, isPlaying = state.showPause, dark = dark)
-        Column(
-            Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // Asa de arrastre
-            Box(
-                Modifier.padding(top = 8.dp).size(36.dp, 4.dp)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), CircleShape),
-            )
-            TopBar(
-                queueName = queue?.name,
-                onCollapse = onCollapse,
-                onOpenEqualizer = onOpenEqualizer,
-                onEditTags = track?.let { t -> { onEditTags(t.id) } },
-                onEditLyrics = track?.let { t -> { onEditLyrics(t.id) } },
-            )
+            ImmersiveBackground(track?.contentUri, palette, isPlaying = state.showPause, dark = dark)
 
-            // Carátula o letra
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                AnimatedContent(showLyrics, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "lyrics") { lyricsVisible ->
-                    if (lyricsVisible) {
+            val topBar: @Composable () -> Unit = {
+                TopBar(
+                    queueName = queue?.name,
+                    onCollapse = onCollapse,
+                    onOpenEqualizer = onOpenEqualizer,
+                    onEditTags = track?.let { t -> { onEditTags(t.id) } },
+                    onEditLyrics = track?.let { t -> { onEditLyrics(t.id) } },
+                )
+            }
+            val artwork: @Composable () -> Unit = {
+                ArtworkPager(pages = pages, fallbackUri = track?.contentUri, isPlaying = state.showPause, onSkipTo = vm::skipToIndex)
+            }
+            val lyricsPanel: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier) {
+                    // Cabecera compacta: con la letra a la vista la carátula grande no está
+                    CompactHeader(
+                        artworkUri = track?.contentUri,
+                        title = track?.title ?: state.title.orEmpty(),
+                        artist = track?.artist ?: state.artist.orEmpty(),
+                        liked = liked,
+                        likeEnabled = track != null,
+                        onToggleLike = vm::toggleLike,
+                    )
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
                         LyricsPanel(lyrics, position, onSeek = vm::seekTo, onPickFolder = vm::setLyricsFolder, onWrite = { track?.let { onEditLyrics(it.id) } })
-                    } else {
-                        ArtworkPager(
-                            pages = pages,
-                            fallbackUri = track?.contentUri,
-                            isPlaying = state.showPause,
-                            onSkipTo = vm::skipToIndex,
-                        )
+                    }
+                }
+            }
+            val titleRow: @Composable () -> Unit = {
+                TitleRow(
+                    title = track?.title ?: state.title.orEmpty(),
+                    artist = track?.artist ?: state.artist.orEmpty(),
+                    album = track?.album,
+                    liked = liked,
+                    likeEnabled = track != null,
+                    onToggleLike = vm::toggleLike,
+                    onArtist = { track?.let { onOpenArtist(it.artistNames.first()) } },
+                    onAlbum = { track?.let { onOpenAlbum(it.albumKey) } },
+                )
+            }
+            val controls: @Composable () -> Unit = {
+                Column {
+                    WavySeekBar(position, state.durationMs, isPlaying = state.showPause, onSeek = vm::seekTo) {
+                        quality?.let { QualityBadge(it) }
+                    }
+                    TransportControls(
+                        showPause = state.showPause,
+                        shuffle = state.shuffleEnabled,
+                        repeatMode = state.repeatMode,
+                        playIconColor = palette.primary,
+                        onToggleShuffle = vm::toggleShuffle,
+                        onPrevious = vm::previous,
+                        onPlayPause = vm::togglePlayPause,
+                        onNext = vm::next,
+                        onCycleRepeat = vm::cycleRepeat,
+                    )
+                    // Accesos directos (Musicolet): todo a un toque
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        QuickAction(
+                            icon = if (showLyrics) Icons.Default.Lyrics else Icons.Outlined.Lyrics,
+                            label = stringResource(R.string.action_lyrics),
+                            active = showLyrics,
+                        ) { showLyrics = !showLyrics }
+                        SleepTimerAction(sleep = sleep, onStart = vm::startSleepTimer, onEndOfTrack = vm::sleepAtEndOfTrack, onCancel = vm::cancelSleepTimer)
+                        QuickAction(Icons.Default.GraphicEq, stringResource(R.string.action_equalizer), active = false, onClick = onOpenEqualizer)
+                        QuickAction(
+                            Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.quick_queue),
+                            active = showQueue, enabled = queue != null,
+                        ) { showQueue = true }
                     }
                 }
             }
 
-            // Título, artista y álbum (alineados a la izquierda) con Me gusta a la derecha
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        track?.title ?: state.title.orEmpty(),
-                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                        maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee(),
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            track?.artist ?: state.artist.orEmpty(),
-                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                                .clickable(enabled = track != null) { track?.let { onOpenArtist(it.artistNames.first()) } },
-                        )
-                        track?.let { t ->
-                            Text(
-                                " · ${t.album}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false).clickable { onOpenAlbum(t.albumKey) },
-                            )
+            BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+                val wide = maxWidth > maxHeight && maxWidth >= 560.dp
+                if (wide) {
+                    // Horizontal / tableta: carátula a la izquierda; información y controles (o letra) a la derecha
+                    Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 24.dp), contentAlignment = Alignment.Center) { artwork() }
+                        Spacer(Modifier.width(32.dp))
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            topBar()
+                            if (showLyrics) {
+                                lyricsPanel(Modifier.weight(1f).fillMaxWidth())
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                                titleRow()
+                            }
+                            controls()
                         }
                     }
+                } else {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Asa de arrastre
+                        Box(
+                            Modifier.padding(top = 8.dp).size(36.dp, 4.dp)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), CircleShape),
+                        )
+                        topBar()
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                            AnimatedContent(showLyrics, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "lyrics") { lyricsVisible ->
+                                if (lyricsVisible) lyricsPanel(Modifier.fillMaxSize()) else artwork()
+                            }
+                        }
+                        AnimatedVisibility(!showLyrics, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                            titleRow()
+                        }
+                        controls()
+                    }
                 }
-                IconButton(onClick = vm::toggleLike, enabled = track != null) {
-                    Icon(
-                        if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        stringResource(if (liked) R.string.action_unlike else R.string.action_like),
-                        modifier = Modifier.size(28.dp),
+            }
+        }
+        }
+    }
+
+    if (showQueue) {
+        // La hoja usa los colores normales de la app, no los del reproductor
+        MaterialTheme(colorScheme = appScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            QueueSheet(
+                onDismiss = { showQueue = false },
+                onOpenAllQueues = { showQueue = false; onOpenAllQueues() },
+                onOpenAlbum = { showQueue = false; onOpenAlbum(it) },
+                onOpenArtist = { showQueue = false; onOpenArtist(it) },
+                onEditTags = { showQueue = false; onEditTags(it) },
+                onEditLyrics = { showQueue = false; onEditLyrics(it) },
+            )
+        }
+    }
+}
+
+/** Acento de los estados activos (aleatorio, repetir, Me gusta...) dentro del reproductor. */
+private val LocalPlayerAccent = staticCompositionLocalOf { Color.White }
+
+@Composable
+private fun TitleRow(
+    title: String,
+    artist: String,
+    album: String?,
+    liked: Boolean,
+    likeEnabled: Boolean,
+    onToggleLike: () -> Unit,
+    onArtist: () -> Unit,
+    onAlbum: () -> Unit,
+) {
+    // Título, artista y álbum (alineados a la izquierda) con Me gusta a la derecha
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                maxLines = 1, modifier = Modifier.fillMaxWidth().basicMarquee(),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).clickable(enabled = likeEnabled, onClick = onArtist),
+                )
+                album?.let {
+                    Text(
+                        " · $it", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).clickable(onClick = onAlbum),
                     )
                 }
             }
+        }
+        LikeButton(liked, likeEnabled, onToggleLike, size = 28.dp)
+    }
+}
 
-            WavySeekBar(position, state.durationMs, isPlaying = state.showPause, onSeek = vm::seekTo) {
-                quality?.let { QualityBadge(it) }
-            }
+/** Mini carátula, título y artista sobre la letra. */
+@Composable
+private fun CompactHeader(
+    artworkUri: String?,
+    title: String,
+    artist: String,
+    liked: Boolean,
+    likeEnabled: Boolean,
+    onToggleLike: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Artwork(artworkUri, Modifier.size(52.dp), MaterialTheme.shapes.small)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = 1, modifier = Modifier.basicMarquee(),
+            )
+            Text(
+                artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        LikeButton(liked, likeEnabled, onToggleLike, size = 24.dp)
+    }
+}
 
-            // Controles de transporte
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToggleIcon(Icons.Default.Shuffle, stringResource(R.string.action_shuffle), state.shuffleEnabled, vm::toggleShuffle)
-                IconButton(onClick = vm::previous, modifier = Modifier.size(60.dp)) {
-                    Icon(Icons.Default.SkipPrevious, stringResource(R.string.action_previous), Modifier.size(42.dp))
-                }
-                FilledIconButton(
-                    onClick = vm::togglePlayPause,
-                    modifier = Modifier.size(76.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.onSurface,
-                        contentColor = palette.primary,
-                    ),
-                ) {
-                    AnimatedContent(state.showPause, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "playPause") { playing ->
-                        Icon(
-                            if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            stringResource(if (playing) R.string.action_pause else R.string.action_play),
-                            Modifier.size(42.dp),
-                        )
-                    }
-                }
-                IconButton(onClick = vm::next, modifier = Modifier.size(60.dp)) {
-                    Icon(Icons.Default.SkipNext, stringResource(R.string.action_next), Modifier.size(42.dp))
-                }
-                ToggleIcon(
-                    if (state.repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                    stringResource(R.string.action_repeat),
-                    state.repeatMode != RepeatMode.OFF,
-                    vm::cycleRepeat,
+/** Corazón con rebote al pulsarlo; relleno con el acento de la carátula. */
+@Composable
+private fun LikeButton(liked: Boolean, enabled: Boolean, onToggle: () -> Unit, size: Dp) {
+    val pop = rememberPopState()
+    val tint by animateColorAsState(if (liked) LocalPlayerAccent.current else MaterialTheme.colorScheme.onSurface, label = "likeTint")
+    IconButton(onClick = { pop.pop(); onToggle() }, enabled = enabled) {
+        Icon(
+            if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            stringResource(if (liked) R.string.action_unlike else R.string.action_like),
+            tint = tint,
+            modifier = Modifier.size(size).popScale(pop),
+        )
+    }
+}
+
+@Composable
+private fun TransportControls(
+    showPause: Boolean,
+    shuffle: Boolean,
+    repeatMode: RepeatMode,
+    playIconColor: Color,
+    onToggleShuffle: () -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToggleIcon(Icons.Default.Shuffle, stringResource(R.string.action_shuffle), shuffle, onToggleShuffle)
+        IconButton(onClick = onPrevious, modifier = Modifier.size(60.dp)) {
+            Icon(Icons.Default.SkipPrevious, stringResource(R.string.action_previous), Modifier.size(42.dp))
+        }
+        val pop = rememberPopState()
+        FilledIconButton(
+            onClick = { pop.pop(); onPlayPause() },
+            modifier = Modifier.size(76.dp).popScale(pop),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = playIconColor,
+            ),
+        ) {
+            AnimatedContent(showPause, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.6f)) }, label = "playPause") { playing ->
+                Icon(
+                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(if (playing) R.string.action_pause else R.string.action_play),
+                    Modifier.size(42.dp),
                 )
-            }
-
-            // Accesos directos (Musicolet): todo a un toque
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                QuickAction(
-                    icon = if (showLyrics) Icons.Default.Lyrics else Icons.Outlined.Lyrics,
-                    label = stringResource(R.string.action_lyrics),
-                    active = showLyrics,
-                ) { showLyrics = !showLyrics }
-                SleepTimerAction(
-                    sleep = sleep,
-                    onStart = vm::startSleepTimer,
-                    onEndOfTrack = vm::sleepAtEndOfTrack,
-                    onCancel = vm::cancelSleepTimer,
-                )
-                QuickAction(Icons.Default.GraphicEq, stringResource(R.string.action_equalizer), active = false, onClick = onOpenEqualizer)
-                QuickAction(
-                    Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.quick_queue),
-                    active = false, enabled = queue != null,
-                ) { queue?.let { onOpenQueue(it.id) } }
             }
         }
+        IconButton(onClick = onNext, modifier = Modifier.size(60.dp)) {
+            Icon(Icons.Default.SkipNext, stringResource(R.string.action_next), Modifier.size(42.dp))
+        }
+        ToggleIcon(
+            if (repeatMode == RepeatMode.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+            stringResource(R.string.action_repeat),
+            repeatMode != RepeatMode.OFF,
+            onCycleRepeat,
+        )
+    }
+}
+
+/**
+ * Cola activa dentro del reproductor, sin recogerlo: reordenable arrastrando el asa y con acceso a
+ * todas las colas.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QueueSheet(
+    onDismiss: () -> Unit,
+    onOpenAllQueues: () -> Unit,
+    onOpenAlbum: (Long) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onEditTags: (Long) -> Unit,
+    onEditLyrics: (Long) -> Unit,
+    vm: ActiveQueueViewModel = hiltViewModel(),
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val liked by vm.likedIds.collectAsStateWithLifecycle()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.queue_sheet_title), style = MaterialTheme.typography.titleLarge)
+                state?.let { s ->
+                    Text(
+                        s.queue.name + " · " + pluralStringResource(R.plurals.songs_count, s.tracks.size, s.tracks.size) +
+                            " · " + formatTotal(s.totalDurationMs),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            TextButton(onClick = onOpenAllQueues) { Text(stringResource(R.string.action_all_queues)) }
+        }
+        val s = state
+        if (s == null) {
+            ShimmerTrackList(rows = 6)
+        } else {
+            QueueTrackList(
+                s, vm,
+                menu = TrackMenu(
+                    onToggleLike = { vm.toggleLike(it) },
+                    isLiked = { it.id in liked },
+                    onPlayNext = { vm.playNext(listOf(it)) },
+                    onAddToQueue = { vm.addToQueue(listOf(it)) },
+                    onGoToAlbum = { onOpenAlbum(it.albumKey) },
+                    onGoToArtist = { onOpenArtist(it.artistNames.first()) },
+                    onEditTags = { onEditTags(it.id) },
+                    onEditLyrics = { onEditLyrics(it.id) },
+                ),
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            )
         }
     }
 }
@@ -469,7 +683,7 @@ private fun QuickAction(
     onClick: () -> Unit,
 ) {
     val tint by animateColorAsState(
-        if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (active) LocalPlayerAccent.current else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "quickTint",
     )
     Column(
@@ -511,28 +725,37 @@ private fun SleepTimerAction(
     }
     val active = sleep != SleepTimerState.Off
     val endOfTrackLabel = stringResource(R.string.sleep_end_of_track_short)
-    Box {
-        QuickAction(
-            icon = if (active) Icons.Default.Bedtime else Icons.Outlined.Bedtime,
-            label = stringResource(R.string.action_sleep_timer),
-            active = active,
-            badge = remaining ?: if (sleep == SleepTimerState.EndOfTrack) endOfTrackLabel else null,
-        ) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                stringResource(R.string.action_sleep_timer), style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+    QuickAction(
+        icon = if (active) Icons.Default.Bedtime else Icons.Outlined.Bedtime,
+        label = stringResource(R.string.action_sleep_timer),
+        active = active,
+        badge = remaining ?: if (sleep == SleepTimerState.EndOfTrack) endOfTrackLabel else null,
+    ) { open = true }
+    if (open) {
+        ActionSheet(
+            onDismiss = { open = false },
+            header = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Bedtime, null, Modifier.size(28.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(stringResource(R.string.action_sleep_timer), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        (remaining ?: if (sleep == SleepTimerState.EndOfTrack) stringResource(R.string.sleep_end_of_track) else null)?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            },
+        ) {
             SleepOptionsMinutes.forEach { minutes ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sleep_minutes, minutes)) },
-                    onClick = { open = false; onStart(minutes) },
-                )
+                SheetAction(null, stringResource(R.string.sleep_minutes, minutes), onClick = { open = false; onStart(minutes) })
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.sleep_end_of_track)) }, onClick = { open = false; onEndOfTrack() })
+            SheetAction(
+                null, stringResource(R.string.sleep_end_of_track), selected = sleep == SleepTimerState.EndOfTrack,
+                onClick = { open = false; onEndOfTrack() },
+            )
             if (active) {
-                HorizontalDivider()
-                DropdownMenuItem(text = { Text(stringResource(R.string.sleep_off)) }, onClick = { open = false; onCancel() })
+                SheetAction(Icons.Default.Close, stringResource(R.string.sleep_off), onClick = { open = false; onCancel() })
             }
         }
     }
@@ -541,11 +764,14 @@ private fun SleepTimerAction(
 @Composable
 private fun ToggleIcon(icon: ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
     val tint by animateColorAsState(
-        if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        if (active) LocalPlayerAccent.current else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
         label = "tint",
     )
+    val pop = rememberPopState()
     Box(contentAlignment = Alignment.BottomCenter) {
-        IconButton(onClick = onClick, colors = IconButtonDefaults.iconButtonColors(contentColor = tint)) { Icon(icon, label) }
+        IconButton(onClick = { pop.pop(); onClick() }, colors = IconButtonDefaults.iconButtonColors(contentColor = tint)) {
+            Icon(icon, label, Modifier.popScale(pop))
+        }
         // Punto bajo el icono cuando está activo, para que se distinga sin depender solo del color
         if (active) Box(Modifier.padding(bottom = 2.dp).size(4.dp).background(tint, CircleShape))
     }
@@ -561,7 +787,7 @@ private fun LyricsPanel(
 ) {
     val pickFolder = rememberFolderPicker(onPickFolder)
     when (state) {
-        LyricsState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        LyricsState.Loading -> ShimmerLines(Modifier.fillMaxSize(), lines = 7, lineHeight = 26.dp)
         is LyricsState.NotFound -> Column(
             Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) {

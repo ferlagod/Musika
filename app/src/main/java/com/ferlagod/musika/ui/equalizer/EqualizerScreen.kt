@@ -42,6 +42,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.ferlagod.musika.ui.theme.tabular
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
@@ -123,12 +134,18 @@ private fun EqualizerCard(s: EqualizerSettings, caps: EqCapabilities, profiles: 
                 }
             }
 
-            // Bandas
+            // Bandas, con la curva de respuesta dibujada detrás
+            val levels = caps.fit(s.bandLevels)
+            val curveColor = MaterialTheme.colorScheme.primary
+            val zeroColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
             Row(
-                Modifier.fillMaxWidth().alpha(if (s.enabled) 1f else 0.5f),
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (s.enabled) 1f else 0.5f)
+                    .drawBehind { drawEqCurve(levels, caps.minLevel, caps.maxLevel, curveColor, zeroColor) },
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                caps.fit(s.bandLevels).forEachIndexed { band, level ->
+                levels.forEachIndexed { band, level ->
                     BandSlider(
                         level = level,
                         min = caps.minLevel,
@@ -192,12 +209,14 @@ private fun EqualizerCard(s: EqualizerSettings, caps: EqCapabilities, profiles: 
 @Composable
 private fun BandSlider(level: Int, min: Int, max: Int, frequencyHz: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(R.string.eq_db, level / 100f),
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-        )
-        Box(Modifier.height(200.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(BandLabelHeight), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(R.string.eq_db, level / 100f),
+                style = MaterialTheme.typography.labelSmall.tabular,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Box(Modifier.height(BandSliderHeight), contentAlignment = Alignment.Center) {
             Slider(
                 value = level.toFloat(),
                 onValueChange = { onChange(it.roundToInt()) },
@@ -211,6 +230,58 @@ private fun BandSlider(level: Int, min: Int, max: Int, frequencyHz: Int, onChang
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private val BandLabelHeight = 20.dp
+private val BandSliderHeight = 200.dp
+/** Margen del recorrido del selector dentro del deslizador (medio selector a cada extremo). */
+private val BandSliderInset = 8.dp
+
+/**
+ * Curva de respuesta suave (spline de Catmull-Rom convertida a Bézier) que pasa por el nivel de cada
+ * banda, con relleno degradado y la línea de 0 dB discontinua. Se redibuja al mover cualquier banda.
+ */
+private fun DrawScope.drawEqCurve(levels: List<Int>, min: Int, max: Int, color: Color, zeroColor: Color) {
+    if (levels.isEmpty() || max <= min) return
+    val top = BandLabelHeight.toPx() + BandSliderInset.toPx()
+    val travel = BandSliderHeight.toPx() - 2 * BandSliderInset.toPx()
+    val bottom = top + travel
+    fun y(level: Int) = top + (1f - (level - min).toFloat() / (max - min)) * travel
+    val width = size.width
+    val step = width / levels.size
+    // Extremos planos fuera de las bandas para que la curva llegue a los bordes
+    val points = buildList {
+        add(Offset(0f, y(levels.first())))
+        levels.forEachIndexed { i, l -> add(Offset(step * (i + 0.5f), y(l))) }
+        add(Offset(width, y(levels.last())))
+    }
+    val curve = Path().apply {
+        moveTo(points[0].x, points[0].y)
+        for (i in 0 until points.size - 1) {
+            val p0 = points[(i - 1).coerceAtLeast(0)]
+            val p1 = points[i]
+            val p2 = points[i + 1]
+            val p3 = points[(i + 2).coerceAtMost(points.size - 1)]
+            cubicTo(
+                p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f,
+                p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f,
+                p2.x, p2.y,
+            )
+        }
+    }
+    val fill = Path().apply {
+        addPath(curve)
+        lineTo(size.width, bottom)
+        lineTo(0f, bottom)
+        close()
+    }
+    drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.32f), color.copy(alpha = 0.02f)), startY = top, endY = bottom))
+    val zero = y(0.coerceIn(min, max))
+    drawLine(
+        zeroColor, Offset(0f, zero), Offset(size.width, zero), strokeWidth = 1.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
+    )
+    drawPath(curve, color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /** Gira un Slider 90° intercambiando ancho y alto, para que ocupe una columna. */

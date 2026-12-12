@@ -59,6 +59,13 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.ui.common.AlbumCard
 import com.ferlagod.musika.ui.common.Artwork
+import com.ferlagod.musika.ui.common.ArtistAvatar
+import com.ferlagod.musika.ui.theme.tabular
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.pluralStringResource
 import com.ferlagod.musika.ui.library.LibraryPage
 import java.util.Calendar
 
@@ -71,6 +78,7 @@ data class HomeNav(
     val toQueues: () -> Unit,
     val toSettings: () -> Unit,
     val toSearch: () -> Unit,
+    val toArtist: (String) -> Unit,
 )
 
 /**
@@ -81,21 +89,47 @@ data class HomeNav(
 fun HomeScreen(nav: HomeNav, vm: HomeViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state ?: HomeState()
+    val c = s.counts
+    val listState = rememberLazyListState()
+    val aura = MaterialTheme.colorScheme.primary
+    val auraSecond = MaterialTheme.colorScheme.tertiary
 
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier
+            .fillMaxSize()
+            // Aura ambiental: dos manchas de color muy suaves arriba que se van con el desplazamiento
+            .drawBehind {
+                val shift = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else size.height
+                val fade = (1f - shift / (size.height * 0.5f)).coerceIn(0f, 1f)
+                if (fade <= 0f) return@drawBehind
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(aura.copy(alpha = 0.22f * fade), Color.Transparent),
+                        center = Offset(size.width * 0.15f, -shift * 0.5f), radius = size.width * 0.95f,
+                    ),
+                    radius = size.width * 0.95f, center = Offset(size.width * 0.15f, -shift * 0.5f),
+                )
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(auraSecond.copy(alpha = 0.14f * fade), Color.Transparent),
+                        center = Offset(size.width * 0.95f, size.width * 0.1f - shift * 0.5f), radius = size.width * 0.7f,
+                    ),
+                    radius = size.width * 0.7f, center = Offset(size.width * 0.95f, size.width * 0.1f - shift * 0.5f),
+                )
+            },
+        state = listState,
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item { Header(onSettings = nav.toSettings, onSearch = nav.toSearch) }
         item {
             QuickGrid(
                 listOf(
-                    QuickTile(R.string.favorites_title, Icons.Default.Favorite, nav.toFavorites),
-                    QuickTile(R.string.tab_folders, Icons.Default.Folder, nav.toFolders),
-                    QuickTile(R.string.tab_albums, Icons.Default.Album) { nav.toLibraryPage(LibraryPage.ALBUMS) },
-                    QuickTile(R.string.tab_artists, Icons.Default.Person) { nav.toLibraryPage(LibraryPage.ARTISTS) },
-                    QuickTile(R.string.tab_playlists, Icons.AutoMirrored.Filled.PlaylistPlay) { nav.toLibraryPage(LibraryPage.PLAYLISTS) },
-                    QuickTile(R.string.home_shuffle_all, Icons.Default.Shuffle, vm::shuffleAll),
+                    QuickTile(R.string.favorites_title, Icons.Default.Favorite, pluralStringResource(R.plurals.songs_count, c.favorites, c.favorites), nav.toFavorites),
+                    QuickTile(R.string.tab_folders, Icons.Default.Folder, pluralStringResource(R.plurals.folders_count, c.folders, c.folders), nav.toFolders),
+                    QuickTile(R.string.tab_albums, Icons.Default.Album, pluralStringResource(R.plurals.albums_count, c.albums, c.albums)) { nav.toLibraryPage(LibraryPage.ALBUMS) },
+                    QuickTile(R.string.tab_artists, Icons.Default.Person, pluralStringResource(R.plurals.artists_count, c.artists, c.artists)) { nav.toLibraryPage(LibraryPage.ARTISTS) },
+                    QuickTile(R.string.tab_playlists, Icons.AutoMirrored.Filled.PlaylistPlay, pluralStringResource(R.plurals.playlists_count, c.playlists, c.playlists)) { nav.toLibraryPage(LibraryPage.PLAYLISTS) },
+                    QuickTile(R.string.home_shuffle_all, Icons.Default.Shuffle, pluralStringResource(R.plurals.songs_count, s.libraryTrackCount, s.libraryTrackCount), vm::shuffleAll),
                 ),
             )
         }
@@ -127,6 +161,33 @@ fun HomeScreen(nav: HomeNav, vm: HomeViewModel = hiltViewModel()) {
             }
         }
 
+        if (s.mostPlayed.isNotEmpty()) {
+            item { HomeSection(stringResource(R.string.home_most_played)) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(s.mostPlayed, key = { _, t -> t.id }) { i, t -> TrackCard(t) { vm.play(s.mostPlayed, i) } }
+                }
+            }
+        }
+
+        if (s.favoriteArtists.isNotEmpty()) {
+            item { HomeSection(stringResource(R.string.home_favorite_artists)) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(s.favoriteArtists, key = { it.name }) { a -> ArtistCard(a) { nav.toArtist(a.name) } }
+                }
+            }
+        }
+
+        if (s.recentlyAdded.isNotEmpty()) {
+            item { HomeSection(stringResource(R.string.home_recently_added)) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(s.recentlyAdded, key = { _, t -> t.id }) { i, t -> TrackCard(t) { vm.play(s.recentlyAdded, i) } }
+                }
+            }
+        }
+
         if (state != null && s.recentTracks.isEmpty() && s.queues.isEmpty()) {
             item { EmptyHome(s.libraryTrackCount > 0, onShuffle = vm::shuffleAll) }
         }
@@ -154,7 +215,7 @@ private fun Header(onSettings: () -> Unit, onSearch: () -> Unit) {
     }
 }
 
-private data class QuickTile(val label: Int, val icon: ImageVector, val onClick: () -> Unit)
+private data class QuickTile(val label: Int, val icon: ImageVector, val count: String, val onClick: () -> Unit)
 
 /** Rejilla 2×3 de accesos directos (estilo Musicolet/YouTube Music). */
 @Composable
@@ -174,10 +235,17 @@ private fun QuickGrid(tiles: List<QuickTile>) {
                                 Modifier.padding(8.dp).size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
                                 contentAlignment = Alignment.Center,
                             ) { Icon(tile.icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp)) }
-                            Text(
-                                stringResource(tile.label), style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 8.dp),
-                            )
+                            Column(Modifier.padding(end = 8.dp)) {
+                                Text(
+                                    stringResource(tile.label), style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    tile.count, style = MaterialTheme.typography.labelSmall.tabular,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -236,6 +304,25 @@ private fun TrackCard(track: LocalTrack, onClick: () -> Unit) {
         Text(
             track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ArtistCard(artist: HomeArtist, onClick: () -> Unit) {
+    Column(
+        Modifier.width(112.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ArtistAvatar(artist.name, 104.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            artist.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            pluralStringResource(R.plurals.plays_count, artist.plays, artist.plays),
+            style = MaterialTheme.typography.labelSmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
         )
     }
 }

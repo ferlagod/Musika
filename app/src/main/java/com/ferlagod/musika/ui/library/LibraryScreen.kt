@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ferlagod.musika.R
+import com.ferlagod.musika.ui.common.ShimmerTrackList
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.ui.common.AlbumCard
 import com.ferlagod.musika.ui.common.EmptyState
@@ -144,7 +145,7 @@ fun LibraryScreen(nav: LibraryNav, initialPage: Int = 0, vm: LibraryViewModel = 
 private fun SongsTab(vm: LibraryViewModel, nav: LibraryNav) {
     val tracks by vm.tracks.collectAsStateWithLifecycle()
     val current by vm.currentTrackId.collectAsStateWithLifecycle()
-    val list = tracks ?: return Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+    val list = tracks ?: return ShimmerTrackList()
     if (list.isEmpty()) return EmptyState(stringResource(R.string.library_empty))
     val menu = trackMenu(vm, nav, list)
     val listState = rememberLazyListState()
@@ -301,14 +302,17 @@ private fun GenresTab(vm: LibraryViewModel, nav: LibraryNav) {
     }
 }
 
-private val genreColors = listOf(
+internal val genreColors = listOf(
     Color(0xFFE53935), Color(0xFFFB8C00), Color(0xFFFDD835), Color(0xFF43A047), Color(0xFF00ACC1),
     Color(0xFF1E88E5), Color(0xFF8E24AA), Color(0xFFD81B60), Color(0xFF6D4C41), Color(0xFF88A562),
 )
 
+/** Color estable de un género (el mismo en la lista y en su cabecera). */
+internal fun genreColor(name: String): Color = genreColors[kotlin.math.abs(name.lowercase().hashCode()) % genreColors.size]
+
 @Composable
 private fun GenreTile(name: String, count: Int, onClick: () -> Unit) {
-    val stripe = genreColors[kotlin.math.abs(name.lowercase().hashCode()) % genreColors.size]
+    val stripe = genreColor(name)
     Row(
         Modifier
             .fillMaxWidth()
