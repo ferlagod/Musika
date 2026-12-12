@@ -13,7 +13,7 @@ class ObserveResolvedQueuesUseCase @Inject constructor(
     private val library: LibraryRepository,
 ) {
     operator fun invoke(): Flow<List<ResolvedQueue>> =
-        combine(queues.observeQueues(), library.observeTracks()) { qs, tracks ->
+        combine(queues.observeQueues(), library.observeAllTracks()) { qs, tracks ->
             val byId = tracks.associateBy { it.id }
             qs.map { q ->
                 val resolved = q.trackIds.mapNotNull { byId[it] }

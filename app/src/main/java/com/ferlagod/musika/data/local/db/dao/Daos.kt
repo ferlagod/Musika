@@ -210,6 +210,12 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET updated_at = :now WHERE id = :id")
     suspend fun touch(id: Long, now: Long)
 
+    @Query("UPDATE playlists SET name = :name, updated_at = :now WHERE id = :id")
+    suspend fun rename(id: Long, name: String, now: Long)
+
+    @Query("SELECT name FROM playlists")
+    suspend fun allNames(): List<String>
+
     @Query("DELETE FROM playlists WHERE id = :id")
     suspend fun delete(id: Long)
 

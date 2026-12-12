@@ -115,6 +115,10 @@ import com.ferlagod.musika.ui.queues.QueuesScreen
 import com.ferlagod.musika.ui.settings.SettingsScreen
 import com.ferlagod.musika.ui.theme.ArtworkAccentTheme
 import com.ferlagod.musika.ui.common.LocalPlaybackActive
+import com.ferlagod.musika.ui.common.LocalSwipeToQueue
+import com.ferlagod.musika.ui.navigation.ExcludedFoldersRoute
+import com.ferlagod.musika.ui.playlists.PlaylistPickerHost
+import com.ferlagod.musika.ui.settings.ExcludedFoldersScreen
 import com.ferlagod.musika.ui.theme.MusikaTheme
 import com.ferlagod.musika.ui.theme.SystemBarsAppearance
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -275,7 +279,12 @@ private fun MainScaffold(appVm: AppViewModel) {
 
     ArtworkAccentTheme(accentSeed) {
     // Las filas de canciones animan su indicador cuando suena algo
-    CompositionLocalProvider(LocalPlaybackActive provides playerState.showPause) {
+    CompositionLocalProvider(
+        LocalPlaybackActive provides playerState.showPause,
+        LocalSwipeToQueue provides (appSettings?.swipeToQueue ?: true),
+    ) {
+    // «Añadir a una lista…» disponible en cualquier pantalla, también en el reproductor
+    PlaylistPickerHost {
         PlayerSheetScaffold(
             state = sheet,
             showPlayer = playerState.queueSize > 0,
@@ -341,7 +350,13 @@ private fun MainScaffold(appVm: AppViewModel) {
                 popEnterTransition = { fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 1.03f) },
                 popExitTransition = { fadeOut(tween(120)) },
             ) {
-                composable<SearchRoute> { SearchScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<SearchRoute> {
+                    SearchScreen(
+                        libraryNav,
+                        onBack = { nav.popBackStack() },
+                        onOpenFolder = { volume, path -> nav.navigate(FolderRoute(volume, path)) },
+                    )
+                }
                 composable<HomeRoute> { HomeScreen(homeNav) }
                 composable<LibraryRoute> { entry -> LibraryScreen(libraryNav, initialPage = entry.toRoute<LibraryRoute>().page) }
                 composable<FolderRoute> { entry ->
@@ -365,6 +380,7 @@ private fun MainScaffold(appVm: AppViewModel) {
                         onOpenEqualizer = { nav.navigate(EqualizerRoute) },
                         onOpenDownloads = { nav.navigate(DownloadsRoute) },
                         onOpenDuplicates = { nav.navigate(DuplicatesRoute) },
+                        onOpenExcludedFolders = { nav.navigate(ExcludedFoldersRoute) },
                     )
                 }
                 composable<DuplicatesRoute> { DuplicatesScreen(onBack = { nav.popBackStack() }) }
@@ -381,7 +397,8 @@ private fun MainScaffold(appVm: AppViewModel) {
                 composable<DownloadsRoute> { DownloadsScreen(onBack = { nav.popBackStack() }) }
                 composable<TagEditorRoute> { TagEditorScreen(onBack = { nav.popBackStack() }) }
                 composable<LyricsEditorRoute> { LyricsEditorScreen(onBack = { nav.popBackStack() }) }
+                composable<ExcludedFoldersRoute> { ExcludedFoldersScreen(onBack = { nav.popBackStack() }) }
             }
         }
-    }}
+    }}}
 }

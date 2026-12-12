@@ -67,6 +67,28 @@ import com.ferlagod.musika.ui.common.EmptyState
 import com.ferlagod.musika.ui.common.PlayButtonsRow
 import com.ferlagod.musika.ui.common.TrackRow
 import com.ferlagod.musika.ui.common.formatTotal
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.ferlagod.musika.domain.usecase.PlaylistEdits
+import com.ferlagod.musika.ui.common.ActionSheet
+import com.ferlagod.musika.ui.common.ActionSheetHeader
+import com.ferlagod.musika.ui.common.SelectionBar
+import com.ferlagod.musika.ui.common.SheetAction
+import com.ferlagod.musika.ui.common.rememberSelection
+import com.ferlagod.musika.ui.common.trackBatchActions
+import com.ferlagod.musika.ui.playlists.LocalPlaylistPicker
+import com.ferlagod.musika.ui.playlists.PlaylistNameDialog
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,12 +112,18 @@ fun AlbumScreen(nav: LibraryNav, onBack: () -> Unit, vm: AlbumViewModel = hiltVi
     val tint = palette.vibrant.takeIf { it != Color.Unspecified } ?: colors.primary
     val d = detail
     val albumMenu = trackMenu(vm, nav, d?.tracks.orEmpty(), showAlbum = false)
+    val picker = LocalPlaylistPicker.current
     CollapsingDetailScaffold(
         title = d?.album?.title.orEmpty(),
         onBack = onBack,
         listState = listState,
         actions = {
             d?.let {
+                picker?.let { pk ->
+                    IconButton(onClick = { pk.open(it.tracks.map { t -> t.id }) }) {
+                        Icon(Icons.Default.LibraryAdd, stringResource(R.string.action_add_to_playlist))
+                    }
+                }
                 IconButton(onClick = { nav.toEditTags(it.tracks.map { t -> t.id }) }) {
                     Icon(Icons.Default.Edit, stringResource(R.string.action_edit_album))
                 }
@@ -339,7 +367,20 @@ fun FavoritesScreen(nav: LibraryNav, onBack: () -> Unit, vm: FavoritesViewModel 
     val listState = rememberLazyListState()
     val title = stringResource(R.string.favorites_title)
     val favMenu = trackMenu(vm, nav, loaded.orEmpty())
-    CollapsingDetailScaffold(title = title, onBack = onBack, listState = listState) {
+    val selection = rememberSelection<Long>()
+    LaunchedEffect(loaded) { loaded?.let { l -> selection.retain(l.mapTo(HashSet()) { it.id }) } }
+    val selected = { loaded.orEmpty().filter { selection.isSelected(it.id) } }
+    val batch = trackBatchActions(
+        vm, selected, nav.toEditTags, selection::clear,
+        removeLabel = stringResource(R.string.action_remove_from_favorites),
+        onRemove = vm::unlike,
+    )
+    CollapsingDetailScaffold(
+        title = title, onBack = onBack, listState = listState,
+        topBarOverride = if (selection.active) ({
+            SelectionBar(selection.count, selection::clear, { selection.selectAll(loaded.orEmpty().map { it.id }) }, batch)
+        }) else null,
+    ) {
         val tracks = loaded
         if (tracks == null) {
             item { StatusBarSpacer(); ShimmerTrackList() }
@@ -380,8 +421,27 @@ fun FavoritesScreen(nav: LibraryNav, onBack: () -> Unit, vm: FavoritesViewModel 
             item { EmptyState(stringResource(R.string.favorites_empty), icon = Icons.Default.FavoriteBorder, modifier = Modifier.height(240.dp)) }
         }
         itemsIndexed(tracks, key = { _, t -> t.id }, contentType = { _, _ -> "track" }) { index, track ->
-            TrackRow(track, onClick = { vm.play(tracks, index) }, menu = menu, isCurrent = track.id == current)
+            TrackRow(
+                track,
+                onClick = { if (selection.active) selection.toggle(track.id) else vm.play(tracks, index) },
+                menu = menu,
+                isCurrent = track.id == current,
+                selected = selection.isSelected(track.id),
+                selectionMode = selection.active,
+                onLongClick = { selection.toggle(track.id) },
+            )
         }
+    }
+}
+
+/** Pista de una lista con una clave estable aunque la canción esté repetida. */
+private data class PlaylistEntry(val key: String, val track: LocalTrack)
+
+private fun entriesOf(tracks: List<LocalTrack>): List<PlaylistEntry> {
+    val seen = HashMap<Long, Int>()
+    return tracks.map { t ->
+        val n = seen.merge(t.id, 1, Int::plus)!!
+        PlaylistEntry("t:${t.id}#$n", t)
     }
 }
 
@@ -390,19 +450,47 @@ fun PlaylistScreen(nav: LibraryNav, onBack: () -> Unit, vm: PlaylistViewModel = 
     val playlist by vm.playlist.collectAsStateWithLifecycle()
     val current by vm.currentTrackId.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val p = playlist
     val tint = MaterialTheme.colorScheme.primary
+    val haptic = LocalHapticFeedback.current
     val playlistMenu = trackMenu(vm, nav, p?.tracks.orEmpty()).copy(onRemove = { vm.remove(it) }, removeLabel = R.string.action_remove_from_playlist)
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        uri?.let { vm.exportTo(it.toString()) }
+    }
+
+    // Copia local para que el arrastre sea fluido; se rehace cuando cambia la lista guardada
+    var entries by remember(p?.tracks) { mutableStateOf(entriesOf(p?.tracks.orEmpty())) }
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val fromIndex = entries.indexOfFirst { it.key == from.key }
+        val toIndex = entries.indexOfFirst { it.key == to.key }
+        // Solo entre canciones: la cabecera no se mueve
+        if (fromIndex >= 0 && toIndex >= 0) entries = PlaylistEdits.move(entries, fromIndex, toIndex)
+    }
+
+    val selection = rememberSelection<String>()
+    LaunchedEffect(entries) { selection.retain(entries.mapTo(HashSet()) { it.key }) }
+    val selectedTracks = { entries.filter { selection.isSelected(it.key) }.map { it.track } }
+    val batch = trackBatchActions(
+        vm, selectedTracks, nav.toEditTags, selection::clear,
+        removeLabel = stringResource(R.string.action_remove_from_playlist),
+        onRemove = vm::removeAll,
+    )
+
     CollapsingDetailScaffold(
         title = p?.name.orEmpty(),
         onBack = onBack,
         listState = listState,
         actions = {
-            IconButton(onClick = { confirmDelete = true }, enabled = p != null) {
-                Icon(Icons.Default.Delete, stringResource(R.string.action_delete_playlist))
+            IconButton(onClick = { menuOpen = true }, enabled = p != null) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.action_more))
             }
         },
+        topBarOverride = if (selection.active) ({
+            SelectionBar(selection.count, selection::clear, { selection.selectAll(entries.map { it.key }) }, batch)
+        }) else null,
     ) {
         if (p == null) {
             item { StatusBarSpacer(); ShimmerTrackList() }
@@ -430,9 +518,61 @@ fun PlaylistScreen(nav: LibraryNav, onBack: () -> Unit, vm: PlaylistViewModel = 
                 },
             )
         }
-        itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }, contentType = { _, _ -> "track" }) { index, track ->
-            TrackRow(track, onClick = { vm.play(tracks, index) }, menu = menu, isCurrent = track.id == current)
+        if (tracks.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(stringResource(R.string.playlist_empty), icon = Icons.Default.LibraryAdd, modifier = Modifier.height(240.dp))
+            }
         }
+        itemsIndexed(entries, key = { _, e -> e.key }, contentType = { _, _ -> "track" }) { index, entry ->
+            ReorderableItem(reorder, key = entry.key) { dragging ->
+                val elevation by animateDpAsState(if (dragging) 8.dp else 0.dp, label = "dragElevation")
+                Surface(color = Color.Transparent, shadowElevation = elevation, tonalElevation = elevation) {
+                    TrackRow(
+                        entry.track,
+                        onClick = {
+                            if (selection.active) selection.toggle(entry.key)
+                            else vm.play(entries.map { it.track }, index)
+                        },
+                        menu = menu,
+                        isCurrent = entry.track.id == current,
+                        selected = selection.isSelected(entry.key),
+                        selectionMode = selection.active,
+                        onLongClick = { selection.toggle(entry.key) },
+                        trailing = {
+                            IconButton(
+                                onClick = {},
+                                modifier = Modifier.draggableHandle(
+                                    onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                    onDragStopped = { vm.reorder(entries.map { it.track.id }) },
+                                ),
+                            ) { Icon(Icons.Default.DragHandle, stringResource(R.string.action_reorder)) }
+                        },
+                    )
+                }
+            }
+        }
+    }
+    if (menuOpen && p != null) {
+        ActionSheet(
+            onDismiss = { menuOpen = false },
+            header = { ActionSheetHeader(p.tracks.firstOrNull()?.contentUri, p.name, pluralStringResource(R.plurals.songs_count, p.tracks.size, p.tracks.size)) },
+        ) {
+            SheetAction(Icons.Default.Edit, stringResource(R.string.action_rename_playlist), onClick = { menuOpen = false; renaming = true })
+            SheetAction(Icons.Default.FileDownload, stringResource(R.string.action_export_m3u), onClick = {
+                menuOpen = false
+                export.launch(safeFileName(p.name) + ".m3u")
+            })
+            SheetAction(Icons.Default.Delete, stringResource(R.string.action_delete_playlist), onClick = { menuOpen = false; confirmDelete = true })
+        }
+    }
+    if (renaming && p != null) {
+        PlaylistNameDialog(
+            title = stringResource(R.string.action_rename_playlist),
+            initial = p.name,
+            confirmLabel = stringResource(R.string.action_save),
+            onConfirm = { renaming = false; vm.rename(it) },
+            onDismiss = { renaming = false },
+        )
     }
     if (confirmDelete) {
         AlertDialog(
@@ -446,3 +586,7 @@ fun PlaylistScreen(nav: LibraryNav, onBack: () -> Unit, vm: PlaylistViewModel = 
         )
     }
 }
+
+/** Nombre de archivo válido en cualquier sistema (sin `/ \\ : * ? " < > |`). */
+private fun safeFileName(name: String): String =
+    name.replace(Regex("""[\\/:*?"<>|]"""), "_").trim().ifEmpty { "Lista" }

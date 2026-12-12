@@ -109,6 +109,8 @@ object LibraryGrouping {
         tracks.groupBy { it.volumeName }.toSortedMap(compareBy { if (it == "external_primary") "" else it })
             .map { (volume, ts) ->
                 val direct = ts.groupingBy { it.folderPath }.eachCount()
+                val modified = HashMap<String, Long>()
+                for (t in ts) modified.merge(t.folderPath, t.dateModifiedEpochSec, ::maxOf)
                 val allPaths = HashSet<String>().apply {
                     add("")
                     for (p in direct.keys) {
@@ -133,10 +135,22 @@ object LibraryGrouping {
                         subfolders = subs,
                         trackCount = own,
                         totalTrackCount = own + subs.sumOf { it.totalTrackCount },
+                        lastModifiedEpochSec = maxOf(modified[path] ?: 0L, subs.maxOfOrNull { it.lastModifiedEpochSec } ?: 0L),
                     )
                 }
                 build("")
             }
+
+    /** Todas las carpetas del árbol (sin las raíces de volumen), en profundidad. */
+    fun flatten(roots: List<MusicFolder>): List<MusicFolder> {
+        val out = mutableListOf<MusicFolder>()
+        fun walk(f: MusicFolder) {
+            if (f.path.isNotEmpty()) out += f
+            f.subfolders.forEach(::walk)
+        }
+        roots.forEach(::walk)
+        return out
+    }
 
     /** Orden natural de un álbum: disco, pista y, por último, título. */
     val albumTrackOrder: Comparator<LocalTrack> =

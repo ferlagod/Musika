@@ -11,12 +11,15 @@ import com.ferlagod.musika.domain.model.Genre
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.MusicFolder
 import com.ferlagod.musika.domain.repository.LibraryRepository
+import com.ferlagod.musika.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -35,10 +38,14 @@ import javax.inject.Singleton
 /**
  * Caché en memoria de la biblioteca. MediaStore se consulta una vez al arrancar y de nuevo cuando
  * su ContentObserver avisa de cambios (agrupados con un debounce de 1 s).
+ *
+ * Los filtros de Ajustes (duración mínima, carpetas excluidas) se aplican aquí, sobre la caché: al
+ * cambiarlos, toda la biblioteca se recalcula al momento sin volver a consultar MediaStore.
  */
 @Singleton
 class LibraryRepositoryImpl @Inject constructor(
     private val dataSource: MediaStoreDataSource,
+    settings: SettingsRepository,
     @ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
     @DefaultDispatcher private val cpu: CoroutineDispatcher,
@@ -48,8 +55,18 @@ class LibraryRepositoryImpl @Inject constructor(
     private val loadMutex = Mutex()
     @Volatile private var observing = false
 
-    private val loadedTracks: Flow<List<LocalTrack>> =
+    /** Todas las pistas de MediaStore, sin filtrar. */
+    private val allTracks: Flow<List<LocalTrack>> =
         tracks.onStart { ensureLoaded() }.filterNotNull()
+
+    private val filter = settings.libraryFilter
+
+    /** Pistas visibles. Compartidas: el filtro se calcula una vez para todos los observadores. */
+    private val loadedTracks: Flow<List<LocalTrack>> =
+        combine(allTracks, filter) { all, f -> f.apply(all) }
+            .distinctUntilChanged()
+            .flowOn(cpu)
+            .shareIn(appScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private fun <T> derived(transform: (List<LocalTrack>) -> T): Flow<T> =
         loadedTracks.map(transform).flowOn(cpu)
@@ -61,12 +78,15 @@ class LibraryRepositoryImpl @Inject constructor(
     private val folders = derived { LibraryGrouping.folderTree(it, ::volumeLabel) }
 
     override fun observeTracks(): Flow<List<LocalTrack>> = loadedTracks
+    override fun observeAllTracks(): Flow<List<LocalTrack>> = allTracks
     override fun observeAlbums(): Flow<List<Album>> = albums
     override fun observeArtists(): Flow<List<Artist>> = artists
     override fun observeGenres(): Flow<List<Genre>> = genres
     override fun observeFolderTree(): Flow<List<MusicFolder>> = folders
 
-    override suspend fun getAllTracks(): List<LocalTrack> {
+    override suspend fun getAllTracks(): List<LocalTrack> = loadedTracks.first()
+
+    private suspend fun unfilteredTracks(): List<LocalTrack> {
         ensureLoaded()
         return tracks.filterNotNull().first()
     }
@@ -76,7 +96,7 @@ class LibraryRepositoryImpl @Inject constructor(
 
     override suspend fun getTracksByIds(ids: List<Long>): List<LocalTrack> {
         if (ids.isEmpty()) return emptyList()
-        val all = getAllTracks()
+        val all = unfilteredTracks()
         val byId = index?.takeIf { it.first === all }?.second
             ?: all.associateBy { it.id }.also { index = all to it }
         return ids.mapNotNull { byId[it] }

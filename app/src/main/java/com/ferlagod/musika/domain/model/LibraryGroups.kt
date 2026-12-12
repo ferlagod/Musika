@@ -40,4 +40,6 @@ data class MusicFolder(
     val subfolders: List<MusicFolder>,
     val trackCount: Int,
     val totalTrackCount: Int,
+    /** Fecha de modificación más reciente de sus pistas (subcarpetas incluidas), en segundos. */
+    val lastModifiedEpochSec: Long = 0,
 )

@@ -69,7 +69,7 @@ class QueuePlaybackManager @Inject constructor(
         }
         // Cuando la biblioteca vuelve a estar disponible (permiso concedido), se recarga la cola
         scope.launch {
-            library.observeTracks().collect { tracks ->
+            library.observeAllTracks().collect { tracks ->
                 if (tracks.isNotEmpty()) {
                     retryUnresolved()
                     refreshMetadata(tracks)

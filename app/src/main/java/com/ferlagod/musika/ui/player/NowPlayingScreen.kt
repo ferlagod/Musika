@@ -96,6 +96,7 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -188,6 +189,7 @@ fun NowPlayingScreen(
     val dark = appScheme.background.luminance() < 0.5f
     // Acento de la carátula para los estados activos, aclarado u oscurecido hasta que contraste
     val accent = readableAccent(palette.accent, dark)
+    val picker = com.ferlagod.musika.ui.playlists.LocalPlaylistPicker.current
 
     PlayerColors(palette) {
         CompositionLocalProvider(LocalPlayerAccent provides accent) {
@@ -201,6 +203,7 @@ fun NowPlayingScreen(
                     onOpenEqualizer = onOpenEqualizer,
                     onEditTags = track?.let { t -> { onEditTags(t.id) } },
                     onEditLyrics = track?.let { t -> { onEditLyrics(t.id) } },
+                    onAddToPlaylist = track?.let { t -> picker?.let { pk -> { pk.open(listOf(t.id)) } } },
                 )
             }
             val artwork: @Composable () -> Unit = {
@@ -568,6 +571,7 @@ private fun TopBar(
     onOpenEqualizer: () -> Unit,
     onEditTags: (() -> Unit)?,
     onEditLyrics: (() -> Unit)?,
+    onAddToPlaylist: (() -> Unit)?,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.action_close)) }
@@ -582,6 +586,13 @@ private fun TopBar(
             var menuOpen by remember { mutableStateOf(false) }
             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                onAddToPlaylist?.let { add ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_add_to_playlist)) },
+                        leadingIcon = { Icon(Icons.Default.LibraryAdd, null) },
+                        onClick = { menuOpen = false; add() },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_equalizer)) },
                     leadingIcon = { Icon(Icons.Default.GraphicEq, null) },

@@ -264,7 +264,15 @@ fun ActionSheetHeader(artworkUri: String?, title: String, subtitle: String?) {
 
 /** Acción de [ActionSheet]: fila alta con icono y texto. */
 @Composable
-fun SheetAction(icon: ImageVector?, label: String, onClick: () -> Unit, selected: Boolean = false, trailing: String? = null) {
+fun SheetAction(
+    icon: ImageVector?,
+    label: String,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+    trailing: String? = null,
+    /** Sin icono, deja su hueco para alinear con las filas que sí lo tienen. */
+    indent: Boolean = false,
+) {
     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
@@ -277,6 +285,8 @@ fun SheetAction(icon: ImageVector?, label: String, onClick: () -> Unit, selected
         if (icon != null) {
             Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(20.dp))
+        } else if (indent) {
+            Spacer(Modifier.width(44.dp))
         }
         Text(
             label, style = MaterialTheme.typography.bodyLarge, color = color, modifier = Modifier.weight(1f),

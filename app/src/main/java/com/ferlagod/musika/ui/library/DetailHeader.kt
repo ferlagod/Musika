@@ -60,6 +60,8 @@ fun CollapsingDetailScaffold(
     listState: LazyListState,
     collapseAfter: Dp = 220.dp,
     actions: @Composable RowScope.() -> Unit = {},
+    /** Sustituye a la barra superior (p. ej. por la barra del modo selección). */
+    topBarOverride: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val thresholdPx = with(LocalDensity.current) { collapseAfter.toPx() }
@@ -72,6 +74,10 @@ fun CollapsingDetailScaffold(
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp), content = content)
+        if (topBarOverride != null) {
+            topBarOverride()
+            return@Box
+        }
         TopAppBar(
             title = {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { alpha = titleAlpha })

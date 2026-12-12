@@ -14,6 +14,17 @@ import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.PlaylistRepository
 import com.ferlagod.musika.domain.model.Playlist
 import com.ferlagod.musika.ui.navigation.PlaylistRoute
+import com.ferlagod.musika.R
+import com.ferlagod.musika.domain.model.AlbumSort
+import com.ferlagod.musika.domain.model.ArtistSort
+import com.ferlagod.musika.domain.model.LibrarySortSettings
+import com.ferlagod.musika.domain.model.TrackSort
+import com.ferlagod.musika.domain.repository.SettingsRepository
+import com.ferlagod.musika.domain.usecase.LibrarySorting
+import com.ferlagod.musika.ui.common.UiMessages
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import com.ferlagod.musika.ui.common.TrackActions
 import com.ferlagod.musika.ui.common.TrackListViewModel
@@ -35,19 +46,48 @@ private val sharing = SharingStarted.WhileSubscribed(5_000)
 class LibraryViewModel @Inject constructor(
     library: LibraryRepository,
     favorites: FavoritesRepository,
-    playlistRepository: PlaylistRepository,
+    private val playlistRepository: PlaylistRepository,
+    private val settings: SettingsRepository,
+    private val messages: UiMessages,
     playback: PlaybackController,
     actions: TrackActions,
 ) : TrackListViewModel(actions) {
+    val sort: StateFlow<LibrarySortSettings> = settings.settings.map { it.sort }.distinctUntilChanged()
+        .stateIn(viewModelScope, sharing, LibrarySortSettings())
+
     val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists().stateIn(viewModelScope, sharing, emptyList())
     val favoriteTracks: StateFlow<List<LocalTrack>> = favorites.observeFavorites().stateIn(viewModelScope, sharing, emptyList())
-    /** `null` mientras se carga la primera vez. */
-    val tracks: StateFlow<List<LocalTrack>?> = library.observeTracks().stateIn(viewModelScope, sharing, null)
-    val albums: StateFlow<List<Album>> = library.observeAlbums().stateIn(viewModelScope, sharing, emptyList())
-    val artists: StateFlow<List<Artist>> = library.observeArtists().stateIn(viewModelScope, sharing, emptyList())
+    /** `null` mientras se carga la primera vez. Ya en el orden elegido. */
+    val tracks: StateFlow<List<LocalTrack>?> = combine(library.observeTracks(), sort.map { it.tracks }.distinctUntilChanged()) { t, s ->
+        LibrarySorting.tracks(t, s)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, null)
+    val albums: StateFlow<List<Album>> = combine(library.observeAlbums(), sort.map { it.albums }.distinctUntilChanged()) { a, s ->
+        LibrarySorting.albums(a, s)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, emptyList())
+    val artists: StateFlow<List<Artist>> = combine(library.observeArtists(), sort.map { it.artists }.distinctUntilChanged()) { a, s ->
+        LibrarySorting.artists(a, s)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, emptyList())
     val genres: StateFlow<List<Genre>> = library.observeGenres().stateIn(viewModelScope, sharing, emptyList())
     val currentTrackId: StateFlow<Long?> = playback.state.map { it.currentTrackId }.distinctUntilChanged()
         .stateIn(viewModelScope, sharing, null)
+
+    fun setTrackSort(s: TrackSort) = viewModelScope.launch { settings.updateSort { it.copy(tracks = s) } }
+    fun setAlbumSort(s: AlbumSort) = viewModelScope.launch { settings.updateSort { it.copy(albums = s) } }
+    fun setArtistSort(s: ArtistSort) = viewModelScope.launch { settings.updateSort { it.copy(artists = s) } }
+
+    /** Pistas de los álbumes elegidos, cada álbum en su orden natural. */
+    fun tracksOfAlbums(keys: Set<Long>): List<LocalTrack> {
+        val order = albums.value.map { it.id }.filter { it in keys }
+        val byAlbum = tracks.value.orEmpty().filter { it.albumKey in keys }.groupBy { it.albumKey }
+        return order.flatMap { byAlbum[it].orEmpty().sortedWith(LibraryGrouping.albumTrackOrder) }
+    }
+
+    fun createPlaylist(name: String, onCreated: (Long) -> Unit) = viewModelScope.launch {
+        val id = playlistRepository.create(name)
+        val created = playlistRepository.observePlaylists().first().firstOrNull { it.id == id }?.name ?: name
+        messages.post(R.string.msg_playlist_created, created)
+        onCreated(id)
+    }
 }
 
 data class AlbumDetail(val album: Album, val tracks: List<LocalTrack>, val discCount: Int)
@@ -112,10 +152,16 @@ class GenreViewModel @Inject constructor(
 
 @HiltViewModel
 class FavoritesViewModel @Inject constructor(
-    favorites: FavoritesRepository,
+    private val favorites: FavoritesRepository,
+    private val messages: UiMessages,
     playback: PlaybackController,
     actions: TrackActions,
 ) : TrackListViewModel(actions) {
+    fun unlike(tracks: List<LocalTrack>) = viewModelScope.launch {
+        favorites.setLiked(tracks.map { it.id }, liked = false)
+        messages.post(R.string.msg_removed_from_favorites, tracks.size)
+    }
+
     /** `null` mientras se carga la primera vez. */
     val tracks: StateFlow<List<LocalTrack>?> = favorites.observeFavorites().stateIn(viewModelScope, sharing, null)
 
@@ -126,6 +172,7 @@ class FavoritesViewModel @Inject constructor(
 class PlaylistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val playlists: PlaylistRepository,
+    private val messages: UiMessages,
     playback: PlaybackController,
     actions: TrackActions,
 ) : TrackListViewModel(actions) {
@@ -138,5 +185,22 @@ class PlaylistViewModel @Inject constructor(
     val currentTrackId = playback.state.map { it.currentTrackId }.distinctUntilChanged().stateIn(viewModelScope, sharing, null)
 
     fun remove(track: LocalTrack) = viewModelScope.launch { playlists.removeTrack(id, track.id) }
+    fun removeAll(tracks: List<LocalTrack>) = viewModelScope.launch {
+        playlists.removeTracks(id, tracks.map { it.id })
+        messages.post(R.string.msg_removed_from_playlist, tracks.size)
+    }
     fun delete(onDone: () -> Unit) = viewModelScope.launch { playlists.delete(id); onDone() }
+
+    fun rename(name: String) = viewModelScope.launch {
+        if (!playlists.rename(id, name)) messages.post(R.string.msg_playlist_name_taken)
+    }
+
+    /** Guarda el orden tras arrastrar (IDs visibles en su nuevo orden). */
+    fun reorder(visibleOrder: List<Long>) = viewModelScope.launch { playlists.reorder(id, visibleOrder) }
+
+    fun exportTo(uri: String) = viewModelScope.launch {
+        playlists.exportM3u(id, uri)
+            .onSuccess { messages.post(R.string.msg_playlist_exported, it) }
+            .onFailure { messages.post(R.string.msg_playlist_export_failed) }
+    }
 }

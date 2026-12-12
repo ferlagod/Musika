@@ -46,3 +46,43 @@ class LibrarySearchTest {
         assertEquals(listOf("Ámbar", "beta", "Zeta"), sorted.map { it.title })
     }
 }
+
+class LibrarySearchExtendedTest {
+    private val tracks = listOf(
+        com.ferlagod.musika.testutil.testTrack(1, "Highway", path = "Music/Rock clásico/", genre = "Rock"),
+        com.ferlagod.musika.testutil.testTrack(2, "Bailando", path = "Music/Latino/", genre = "Pop latino"),
+    )
+    private val playlists = listOf(
+        com.ferlagod.musika.domain.model.Playlist(1, "Rock para conducir", tracks.take(1), 0, 0),
+        com.ferlagod.musika.domain.model.Playlist(2, "Fiesta", tracks.drop(1), 0, 0),
+    )
+
+    private fun search(q: String) = LibrarySearch.search(
+        q, tracks, LibraryGrouping.albums(tracks), LibraryGrouping.artists(tracks),
+        playlists = playlists,
+        genres = LibraryGrouping.genres(tracks),
+        folders = LibraryGrouping.folderTree(tracks) { it },
+    )
+
+    @Test
+    fun `finds playlists genres and folders`() {
+        val r = search("rock")
+        assertEquals(listOf("Rock para conducir"), r.playlists.map { it.name })
+        assertEquals(listOf("Rock"), r.genres.map { it.name })
+        assertEquals(listOf("Rock clásico"), r.folders.map { it.name })
+    }
+
+    @Test
+    fun `folder search ignores accents and volume roots`() {
+        val r = search("clasico")
+        assertEquals(listOf("Music/Rock clásico"), r.folders.map { it.path })
+        assertTrue(search("external_primary").folders.isEmpty())
+    }
+
+    @Test
+    fun `results with only a playlist are not empty`() {
+        val r = search("fiesta")
+        assertTrue(r.tracks.isEmpty())
+        assertEquals(false, r.isEmpty)
+    }
+}

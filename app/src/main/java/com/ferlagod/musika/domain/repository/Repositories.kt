@@ -1,6 +1,8 @@
 package com.ferlagod.musika.domain.repository
 
 import com.ferlagod.musika.domain.model.Album
+import com.ferlagod.musika.domain.model.LibraryFilter
+import com.ferlagod.musika.domain.model.LibrarySortSettings
 import com.ferlagod.musika.domain.model.AppSettings
 import com.ferlagod.musika.domain.model.Artist
 import com.ferlagod.musika.domain.model.DiscoveredItem
@@ -38,10 +40,25 @@ interface FavoritesRepository {
     suspend fun setLiked(trackIds: List<Long>, liked: Boolean)
 }
 
-/** Listas de reproducción guardadas (las importadas de Musicolet, por ejemplo). */
+/** Listas de reproducción guardadas (creadas en la app o importadas de Musicolet, por ejemplo). */
 interface PlaylistRepository {
     /** Todas las listas, resueltas y por nombre. */
     fun observePlaylists(): Flow<List<Playlist>>
+    /** Crea una lista nueva (si el nombre está ocupado, «Nombre (2)»...) y devuelve su id. */
+    suspend fun create(name: String, trackIds: List<Long> = emptyList()): Long
+    /** Cambia el nombre. Devuelve `false` si otra lista ya se llama así. */
+    suspend fun rename(playlistId: Long, name: String): Boolean
+    /** Añade al final las pistas que aún no estaban; devuelve cuántas se añadieron. */
+    suspend fun addTracks(playlistId: Long, trackIds: List<Long>): Int
+    /** Quita todas las apariciones de [trackIds]. */
+    suspend fun removeTracks(playlistId: Long, trackIds: Collection<Long>)
+    /** Guarda el nuevo orden de las pistas visibles; las ocultas o desaparecidas no se mueven. */
+    suspend fun reorder(playlistId: Long, visibleOrder: List<Long>)
+    /**
+     * Exporta la lista a un `.m3u` en [destinationUri] (documento creado con el selector del sistema).
+     * Devuelve cuántas canciones se escribieron.
+     */
+    suspend fun exportM3u(playlistId: Long, destinationUri: String): Result<Int>
     /**
      * Crea la lista o, si ya existe una con ese nombre, sustituye sus pistas: así volver a
      * importar la misma lista la actualiza en vez de duplicarla. Devuelve su id.
@@ -54,14 +71,24 @@ interface PlaylistRepository {
 
 /** Biblioteca local (MediaStore). Se recarga sola cuando MediaStore cambia. */
 interface LibraryRepository {
+    /** Pistas visibles: sin las que ocultan los filtros de Ajustes (duración mínima, carpetas excluidas). */
     fun observeTracks(): Flow<List<LocalTrack>>
+    /**
+     * Todas las pistas, también las ocultas por los filtros. Para resolver por id lo que ya está en
+     * colas o en el reproductor, y para elegir carpetas que excluir.
+     */
+    fun observeAllTracks(): Flow<List<LocalTrack>>
     fun observeAlbums(): Flow<List<Album>>
     fun observeArtists(): Flow<List<Artist>>
     fun observeGenres(): Flow<List<Genre>>
     /** Árbol de carpetas reales que contienen audio, un nodo raíz por volumen. */
     fun observeFolderTree(): Flow<List<MusicFolder>>
-    /** Pistas en el mismo orden que [ids]; las que ya no existen se omiten. */
+    /**
+     * Pistas en el mismo orden que [ids]; las que ya no existen se omiten. Resuelve también las
+     * ocultas por los filtros: una cola guardada no debe perder canciones por cambiar un ajuste.
+     */
     suspend fun getTracksByIds(ids: List<Long>): List<LocalTrack>
+    /** Pistas visibles (con los filtros aplicados). */
     suspend fun getAllTracks(): List<LocalTrack>
     /** Fuerza un reescaneo de MediaStore (p. ej. tras conceder el permiso o una descarga). */
     suspend fun refresh()
@@ -139,6 +166,19 @@ interface SettingsRepository {
 
     suspend fun setLastFmApiKey(key: String?)
     suspend fun setDownloadNoticeAccepted()
+
+    suspend fun setSwipeToQueue(enabled: Boolean)
+    suspend fun setMinTrackDuration(seconds: Int)
+    suspend fun setFolderExcluded(folderKey: String, excluded: Boolean)
+    suspend fun updateSort(transform: (LibrarySortSettings) -> LibrarySortSettings)
+
+    /** Filtro de la biblioteca derivado de los ajustes (solo emite cuando cambia). */
+    val libraryFilter: Flow<LibraryFilter>
+
+    /** Últimas búsquedas, la más reciente primero (máximo 10). */
+    val recentSearches: Flow<List<String>>
+    suspend fun addRecentSearch(query: String)
+    suspend fun clearRecentSearches()
 }
 
 /** Historial de escuchas: alimenta «más escuchados» del analizador. */

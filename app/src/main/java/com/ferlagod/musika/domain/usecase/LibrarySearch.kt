@@ -3,7 +3,10 @@ package com.ferlagod.musika.domain.usecase
 import com.ferlagod.musika.data.local.mediastore.LibraryGrouping
 import com.ferlagod.musika.domain.model.Album
 import com.ferlagod.musika.domain.model.Artist
+import com.ferlagod.musika.domain.model.Genre
 import com.ferlagod.musika.domain.model.LocalTrack
+import com.ferlagod.musika.domain.model.MusicFolder
+import com.ferlagod.musika.domain.model.Playlist
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import kotlinx.coroutines.flow.first
 import java.text.Normalizer
@@ -14,8 +17,13 @@ data class SearchResults(
     val artists: List<Artist> = emptyList(),
     val albums: List<Album> = emptyList(),
     val tracks: List<LocalTrack> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
+    val genres: List<Genre> = emptyList(),
+    val folders: List<MusicFolder> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty()
+    val isEmpty: Boolean
+        get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty() &&
+            playlists.isEmpty() && genres.isEmpty() && folders.isEmpty()
 }
 
 /**
@@ -52,10 +60,24 @@ class LibrarySearch @Inject constructor(private val library: LibraryRepository) 
         fun normalize(s: String): String =
             Normalizer.normalize(s, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase().trim()
 
-        fun search(query: String, tracks: List<LocalTrack>, albums: List<Album>, artists: List<Artist>): SearchResults {
+        /**
+         * [folders] son las raíces del árbol de carpetas: se busca en todas sus subcarpetas por nombre.
+         */
+        fun search(
+            query: String,
+            tracks: List<LocalTrack>,
+            albums: List<Album>,
+            artists: List<Artist>,
+            playlists: List<Playlist> = emptyList(),
+            genres: List<Genre> = emptyList(),
+            folders: List<MusicFolder> = emptyList(),
+        ): SearchResults {
             val q = normalize(query)
             if (q.isEmpty()) return SearchResults()
             return SearchResults(
+                playlists = rankByName(q, playlists) { it.name },
+                genres = rankByName(q, genres) { it.name },
+                folders = rankByName(q, LibraryGrouping.flatten(folders)) { it.name },
                 artists = rankByName(q, artists) { it.name },
                 albums = rankByName(q, albums) { "${it.title} ${it.artist}" }.let { byText ->
                     // El título pesa más que el artista: se reordena con el título delante

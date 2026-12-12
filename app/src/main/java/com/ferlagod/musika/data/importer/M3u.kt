@@ -104,3 +104,35 @@ class M3uMatcher(tracks: List<LocalTrack>) {
 
     private fun tagKey(artist: String, title: String) = MusicMatching.normalize(artist) + "|" + MusicMatching.normalize(title)
 }
+
+/**
+ * Escritor de listas M3U extendidas (UTF-8, `#EXTINF` con duración, artista y título) con rutas
+ * absolutas, para que Musicolet, Poweramp o un PC con la misma tarjeta las abran tal cual.
+ */
+object M3uWriter {
+
+    fun write(tracks: List<LocalTrack>): String = buildString {
+        append("#EXTM3U\n")
+        for (t in tracks) {
+            val seconds = if (t.durationMs > 0) t.durationMs / 1000 else -1
+            append("#EXTINF:").append(seconds).append(',').append(oneLine(t.artist)).append(" - ").append(oneLine(t.title)).append('\n')
+            append(absolutePath(t)).append('\n')
+        }
+    }
+
+    /**
+     * Ruta absoluta del archivo: `external_primary` → `/storage/emulated/0/...`; una tarjeta SD
+     * (volumen `1234-abcd`) → `/storage/1234-ABCD/...`, como la monta Android.
+     */
+    fun absolutePath(t: LocalTrack): String {
+        val root = if (t.volumeName == "external_primary" || t.volumeName == "external") {
+            "/storage/emulated/0/"
+        } else {
+            "/storage/${t.volumeName.uppercase()}/"
+        }
+        val folder = t.relativePath.trim('/').let { if (it.isEmpty()) "" else "$it/" }
+        return root + folder + t.displayName
+    }
+
+    private fun oneLine(s: String) = s.replace('\n', ' ').replace('\r', ' ')
+}

@@ -14,6 +14,15 @@ data class AppSettings(
     val lastFmApiKey: String? = null,
     /** El usuario ya leyó el aviso de que las descargas son solo para uso personal. */
     val downloadNoticeAccepted: Boolean = false,
-)
+    /** Deslizar una canción a la derecha la pone a continuación; a la izquierda, al final de la cola. */
+    val swipeToQueue: Boolean = true,
+    /** Duración mínima para que un audio aparezca en la biblioteca (0 = todos). */
+    val minTrackDurationSec: Int = 0,
+    /** Carpetas ocultas de toda la biblioteca (claves de [FolderKey]). */
+    val excludedFolders: Set<String> = emptySet(),
+    val sort: LibrarySortSettings = LibrarySortSettings(),
+) {
+    val libraryFilter: LibraryFilter get() = LibraryFilter(minTrackDurationSec * 1000L, excludedFolders)
+}
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

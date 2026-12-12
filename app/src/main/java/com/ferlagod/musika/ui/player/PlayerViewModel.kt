@@ -67,7 +67,7 @@ class PlayerViewModel @Inject constructor(
 
     val currentTrack: StateFlow<LocalTrack?> = combine(
         playback.state.map { it.currentTrackId }.distinctUntilChanged(),
-        library.observeTracks(),
+        library.observeAllTracks(),
     ) { id, tracks -> id?.let { tracks.firstOrNull { t -> t.id == id } } }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -79,7 +79,7 @@ class PlayerViewModel @Inject constructor(
     val artworkPages: StateFlow<ArtworkPages> = combine(
         playback.state.map { NeighborIds(it.previousIndex, it.previousTrackId, it.currentIndex, it.currentTrackId, it.nextIndex, it.nextTrackId) }
             .distinctUntilChanged(),
-        library.observeTracks(),
+        library.observeAllTracks(),
     ) { n, tracks ->
         fun uriOf(id: Long?) = id?.let { tracks.firstOrNull { t -> t.id == it }?.contentUri }
         ArtworkPages(

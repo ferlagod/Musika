@@ -73,6 +73,22 @@ import com.ferlagod.musika.ui.common.FastScroller
 import com.ferlagod.musika.ui.common.fastScrollLetter
 import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.ferlagod.musika.domain.model.TrackSort
+import com.ferlagod.musika.ui.common.SelectionBar
+import com.ferlagod.musika.ui.common.SelectionState
+import com.ferlagod.musika.ui.common.SortOptions
+import com.ferlagod.musika.ui.common.SortSelector
+import com.ferlagod.musika.ui.common.rememberSelection
+import com.ferlagod.musika.ui.common.trackBatchActions
+import com.ferlagod.musika.ui.playlists.PlaylistNameDialog
+import com.ferlagod.musika.ui.playlists.PlaylistThumb
 
 /** Índices de las sub-pestañas de la biblioteca (para abrirla directamente en una). */
 object LibraryPage {
@@ -102,38 +118,74 @@ fun LibraryScreen(nav: LibraryNav, initialPage: Int = 0, vm: LibraryViewModel = 
     val tabs = listOf(R.string.tab_songs, R.string.tab_playlists, R.string.tab_albums, R.string.tab_artists, R.string.tab_genres)
     val pager = rememberPagerState(initialPage.coerceIn(0, tabs.lastIndex)) { tabs.size }
     val scope = rememberCoroutineScope()
+    val songSelection = rememberSelection<Long>()
+    val albumSelection = rememberSelection<Long>()
+    // Cambiar de pestaña cancela la selección: cada pestaña selecciona cosas distintas
+    LaunchedEffect(pager.currentPage) { songSelection.clear(); albumSelection.clear() }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.logo_musika), null, Modifier.size(36.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
-                }
-            },
-            actions = {
-                IconButton(onClick = nav.toSearch) { Icon(Icons.Default.Search, stringResource(R.string.search_title)) }
-                IconButton(onClick = nav.toSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings_title)) }
-            },
-        )
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            tabs.forEachIndexed { i, label ->
-                PillChip(
-                    stringResource(label),
-                    selected = pager.currentPage == i,
-                    onClick = { scope.launch { pager.animateScrollToPage(i) } },
+        val tracks by vm.tracks.collectAsStateWithLifecycle()
+        val albums by vm.albums.collectAsStateWithLifecycle()
+        when {
+            songSelection.active -> SelectionBar(
+                count = songSelection.count,
+                onClose = songSelection::clear,
+                onSelectAll = { songSelection.selectAll(tracks.orEmpty().map { it.id }) },
+                actions = trackBatchActions(
+                    vm,
+                    tracks = { tracks.orEmpty().filter { songSelection.isSelected(it.id) } },
+                    onEditTags = nav.toEditTags,
+                    onDone = songSelection::clear,
+                ),
+            )
+            albumSelection.active -> SelectionBar(
+                count = albumSelection.count,
+                onClose = albumSelection::clear,
+                onSelectAll = { albumSelection.selectAll(albums.map { it.id }) },
+                actions = trackBatchActions(
+                    vm,
+                    tracks = { vm.tracksOfAlbums(albumSelection.selected) },
+                    onEditTags = nav.toEditTags,
+                    onDone = albumSelection::clear,
+                ),
+            )
+            else -> {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(painterResource(R.drawable.logo_musika), null, Modifier.size(36.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = nav.toSearch) { Icon(Icons.Default.Search, stringResource(R.string.search_title)) }
+                        IconButton(onClick = nav.toSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings_title)) }
+                    },
                 )
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tabs.forEachIndexed { i, label ->
+                        PillChip(
+                            stringResource(label),
+                            selected = pager.currentPage == i,
+                            onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                        )
+                    }
+                }
             }
         }
-        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+        HorizontalPager(
+            pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1,
+            // En modo selección no se cambia de pestaña deslizando
+            userScrollEnabled = !songSelection.active && !albumSelection.active,
+        ) { page ->
             when (page) {
-                0 -> SongsTab(vm, nav)
+                0 -> SongsTab(vm, nav, songSelection)
                 1 -> PlaylistsTab(vm, nav)
-                2 -> AlbumsTab(vm, nav)
+                2 -> AlbumsTab(vm, nav, albumSelection)
                 3 -> ArtistsTab(vm, nav)
                 else -> GenresTab(vm, nav)
             }
@@ -141,58 +193,102 @@ fun LibraryScreen(nav: LibraryNav, initialPage: Int = 0, vm: LibraryViewModel = 
     }
 }
 
+/** Cabecera de una pestaña: recuento a la izquierda y controles (orden, aleatorio) a la derecha. */
 @Composable
-private fun SongsTab(vm: LibraryViewModel, nav: LibraryNav) {
+private fun TabHeader(count: String, content: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            count, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        content()
+    }
+}
+
+@Composable
+private fun SongsTab(vm: LibraryViewModel, nav: LibraryNav, selection: SelectionState<Long>) {
     val tracks by vm.tracks.collectAsStateWithLifecycle()
     val current by vm.currentTrackId.collectAsStateWithLifecycle()
+    val sort by vm.sort.collectAsStateWithLifecycle()
     val list = tracks ?: return ShimmerTrackList()
     if (list.isEmpty()) return EmptyState(stringResource(R.string.library_empty))
     val menu = trackMenu(vm, nav, list)
     val listState = rememberLazyListState()
+    LaunchedEffect(list) { selection.retain(list.mapTo(HashSet()) { it.id }) }
+    // Al cambiar el orden se vuelve arriba: si no, se queda en una posición sin sentido
+    LaunchedEffect(sort.tracks) { listState.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), state = listState) {
         item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    pluralStringResource(R.plurals.songs_count, list.size, list.size),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
+            TabHeader(pluralStringResource(R.plurals.songs_count, list.size, list.size)) {
+                SortSelector(SortOptions.tracks, sort.tracks, vm::setTrackSort)
                 Button(
                     onClick = { vm.shuffle(list) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.onSurface,
                         contentColor = MaterialTheme.colorScheme.surface,
                     ),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
                 ) {
-                    Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_shuffle_all))
+                    Icon(Icons.Default.Shuffle, stringResource(R.string.action_shuffle_all), Modifier.size(18.dp))
                 }
             }
         }
         itemsIndexed(list, key = { _, t -> t.id }, contentType = { _, _ -> "track" }) { index, track ->
-            TrackRow(track, onClick = { vm.play(list, index) }, menu = menu, isCurrent = track.id == current)
+            TrackRow(
+                track,
+                onClick = { if (selection.active) selection.toggle(track.id) else vm.play(list, index) },
+                menu = menu,
+                isCurrent = track.id == current,
+                selected = selection.isSelected(track.id),
+                selectionMode = selection.active,
+                onLongClick = { selection.toggle(track.id) },
+            )
         }
     }
-    // El índice 0 es la cabecera: la pista i está en el índice i + 1
+    // El índice 0 es la cabecera: la pista i está en el índice i + 1. La burbuja sigue el orden elegido.
     FastScroller(
         listState,
-        label = { i -> list.getOrNull(i - 1)?.let { fastScrollLetter(it.title) } },
+        label = { i -> list.getOrNull(i - 1)?.let { scrollLabel(it, sort.tracks) } },
         modifier = Modifier.align(Alignment.TopEnd),
     )
     }
+}
+
+/** Texto de la burbuja del desplazamiento rápido según el orden. */
+private fun scrollLabel(t: LocalTrack, sort: TrackSort): String? = when (sort) {
+    TrackSort.TITLE_ASC, TrackSort.TITLE_DESC -> fastScrollLetter(t.title)
+    TrackSort.ARTIST -> fastScrollLetter(t.artist)
+    TrackSort.ALBUM -> fastScrollLetter(t.album)
+    TrackSort.YEAR -> t.year?.toString() ?: "—"
+    TrackSort.DURATION -> com.ferlagod.musika.ui.common.formatDuration(t.durationMs)
+    TrackSort.DATE_ADDED -> null
 }
 
 @Composable
 private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
     val favorites by vm.favoriteTracks.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
+    var creating by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize()) {
-        item {
+        item(key = "new") {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.playlist_new), fontWeight = FontWeight.SemiBold) },
+                supportingContent = { Text(stringResource(R.string.playlist_new_desc)) },
+                leadingContent = {
+                    Box(
+                        Modifier.size(56.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp)) }
+                },
+                modifier = Modifier.clickable { creating = true },
+            )
+        }
+        item(key = "favorites") {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.favorites_title), fontWeight = FontWeight.SemiBold) },
                 supportingContent = {
@@ -209,11 +305,20 @@ private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
             ListItem(
                 headlineContent = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = { Text(pluralStringResource(R.plurals.songs_count, p.tracks.size, p.tracks.size)) },
-                leadingContent = { PlaylistCover(p.tracks.firstOrNull()) },
+                leadingContent = { PlaylistThumb(p, Modifier.size(56.dp)) },
                 modifier = Modifier.clickable { nav.toPlaylist(p.id) },
             )
         }
         item { com.ferlagod.musika.ui.importer.MusicoletImportCard(Modifier.padding(16.dp)) }
+    }
+    if (creating) {
+        PlaylistNameDialog(
+            title = stringResource(R.string.playlist_new),
+            initial = "",
+            confirmLabel = stringResource(R.string.action_create),
+            onConfirm = { name -> creating = false; vm.createPlaylist(name) { nav.toPlaylist(it) } },
+            onDismiss = { creating = false },
+        )
     }
 }
 
@@ -243,25 +348,50 @@ private fun FavoritesCover(latest: LocalTrack?) {
 }
 
 @Composable
-private fun AlbumsTab(vm: LibraryViewModel, nav: LibraryNav) {
+private fun AlbumsTab(vm: LibraryViewModel, nav: LibraryNav, selection: SelectionState<Long>) {
     val albums by vm.albums.collectAsStateWithLifecycle()
+    val sort by vm.sort.collectAsStateWithLifecycle()
     if (albums.isEmpty()) return EmptyState(stringResource(R.string.library_empty))
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(albums) { selection.retain(albums.mapTo(HashSet()) { it.id }) }
+    LaunchedEffect(sort.albums) { gridState.scrollToItem(0) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
-        contentPadding = PaddingValues(10.dp),
+        state = gridState,
+        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, bottom = 10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(albums, key = { it.id }, contentType = { "album" }) { album -> AlbumCard(album, onClick = { nav.toAlbum(album.id) }) }
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+            TabHeader(pluralStringResource(R.plurals.albums_count, albums.size, albums.size)) {
+                SortSelector(SortOptions.albums, sort.albums, vm::setAlbumSort)
+            }
+        }
+        items(albums, key = { it.id }, contentType = { "album" }) { album ->
+            AlbumCard(
+                album,
+                onClick = { if (selection.active) selection.toggle(album.id) else nav.toAlbum(album.id) },
+                selected = selection.isSelected(album.id),
+                selectionMode = selection.active,
+                onLongClick = { selection.toggle(album.id) },
+            )
+        }
     }
 }
 
 @Composable
 private fun ArtistsTab(vm: LibraryViewModel, nav: LibraryNav) {
     val artists by vm.artists.collectAsStateWithLifecycle()
+    val sort by vm.sort.collectAsStateWithLifecycle()
     if (artists.isEmpty()) return EmptyState(stringResource(R.string.library_empty))
     val listState = rememberLazyListState()
+    LaunchedEffect(sort.artists) { listState.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), state = listState) {
+        item(key = "header") {
+            TabHeader(pluralStringResource(R.plurals.artists_count, artists.size, artists.size)) {
+                SortSelector(SortOptions.artists, sort.artists, vm::setArtistSort)
+            }
+        }
         items(artists, key = { it.name.lowercase() }, contentType = { "artist" }) { artist ->
             ListItem(
                 headlineContent = { Text(artist.name) },
@@ -276,11 +406,13 @@ private fun ArtistsTab(vm: LibraryViewModel, nav: LibraryNav) {
             )
         }
     }
-    FastScroller(
-        listState,
-        label = { i -> artists.getOrNull(i)?.let { fastScrollLetter(it.name) } },
-        modifier = Modifier.align(Alignment.TopEnd),
-    )
+    if (sort.artists == com.ferlagod.musika.domain.model.ArtistSort.NAME) {
+        FastScroller(
+            listState,
+            label = { i -> artists.getOrNull(i - 1)?.let { fastScrollLetter(it.name) } },
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
+    }
     }
 }
 

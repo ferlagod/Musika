@@ -1,6 +1,29 @@
 package com.ferlagod.musika.ui.common
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +86,7 @@ import com.ferlagod.musika.domain.model.Album
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.ui.artwork.TrackArtwork
 import com.ferlagod.musika.ui.theme.tabular
+import com.ferlagod.musika.ui.playlists.LocalPlaylistPicker
 
 /** Carátula incrustada de [trackUri]; si no la hay, se ve el icono de nota musical. */
 @Composable
@@ -109,6 +133,18 @@ data class TrackMenu(
     @param:androidx.annotation.StringRes val removeLabel: Int = R.string.action_remove_from_queue,
 )
 
+/** Deslizar filas de canciones para añadirlas a la cola (Ajustes → Gestos). */
+val LocalSwipeToQueue = staticCompositionLocalOf { true }
+
+/** Recorrido a partir del cual soltar la fila lanza la acción. */
+private val SwipeThreshold = 88.dp
+
+/**
+ * Fila de canción. Con [menu], deslizar a la derecha la pone a continuación y a la izquierda la
+ * añade a la cola (si [LocalSwipeToQueue] lo permite). En modo selección muestra la marca y
+ * [onClick] debe alternar la selección; la pulsación larga ([onLongClick]) la inicia.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackRow(
     track: LocalTrack,
@@ -119,71 +155,178 @@ fun TrackRow(
     leadingNumber: Int? = null,
     subtitle: String = "${track.artist} • ${track.album}",
     trailing: @Composable (() -> Unit)? = null,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
-    val color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val colors = MaterialTheme.colorScheme
+    val color = if (isCurrent) colors.primary else colors.onSurface
     val playing = LocalPlaybackActive.current
-    Row(
-        modifier = modifier
+    val haptic = LocalHapticFeedback.current
+    val swipeMenu = menu?.takeIf { !selectionMode && LocalSwipeToQueue.current }
+    val swipe = remember { SwipeState() }
+    val rowBackground by animateColorAsState(
+        when {
+            selected -> colors.secondaryContainer
+            isCurrent -> colors.primary.copy(alpha = 0.08f)
+            else -> Color.Transparent
+        },
+        label = "rowBg",
+    )
+
+    Box(
+        modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .then(swipeMenu?.let { Modifier.swipeToQueue(swipe, track, it) } ?: Modifier),
     ) {
-        if (leadingNumber != null) {
-            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                if (isCurrent) {
-                    PlayingBars(playing, color, Modifier.size(16.dp))
-                } else {
-                    Text(
-                        text = leadingNumber.toString(),
-                        style = MaterialTheme.typography.bodyMedium.tabular,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationX = swipe.offset }
+                .background(rowBackground)
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick?.let { long ->
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            long()
+                        }
+                    },
+                )
+                .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingNumber != null) {
+                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                    when {
+                        selectionMode -> SelectionCheck(selected)
+                        isCurrent -> PlayingBars(playing, color, Modifier.size(16.dp))
+                        else -> Text(
+                            text = leadingNumber.toString(),
+                            style = MaterialTheme.typography.bodyMedium.tabular,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            } else {
+                Box(contentAlignment = Alignment.Center) {
+                    Artwork(track.contentUri, Modifier.size(52.dp))
+                    if (isCurrent && !selectionMode) {
+                        Box(
+                            Modifier.size(52.dp).clip(MaterialTheme.shapes.extraSmall).background(Color.Black.copy(alpha = 0.45f)),
+                            contentAlignment = Alignment.Center,
+                        ) { PlayingBars(playing, Color.White, Modifier.size(20.dp)) }
+                    }
+                    if (selectionMode) SelectionCheck(selected, Modifier.align(Alignment.BottomEnd).padding(2.dp))
                 }
             }
-        } else {
-            Box(contentAlignment = Alignment.Center) {
-                Artwork(track.contentUri, Modifier.size(52.dp))
-                if (isCurrent) {
-                    Box(
-                        Modifier.size(52.dp).clip(MaterialTheme.shapes.extraSmall).background(Color.Black.copy(alpha = 0.45f)),
-                        contentAlignment = Alignment.Center,
-                    ) { PlayingBars(playing, Color.White, Modifier.size(20.dp)) }
-                }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                )
+                Text(
+                    subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
             }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+            if (menu?.isLiked?.invoke(track) == true) {
+                Icon(
+                    Icons.Default.Favorite, stringResource(R.string.action_liked),
+                    tint = colors.primary, modifier = Modifier.size(16.dp),
+                )
+            }
             Text(
-                track.title, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                formatDuration(track.durationMs),
+                style = MaterialTheme.typography.labelSmall.tabular,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
-            Text(
-                subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (!selectionMode) trailing?.invoke()
+            if (menu != null && !selectionMode) TrackMenuButton(track, menu) else Spacer(Modifier.width(12.dp))
         }
-        if (menu?.isLiked?.invoke(track) == true) {
-            Icon(
-                Icons.Default.Favorite, stringResource(R.string.action_liked),
-                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp),
-            )
-        }
-        Text(
-            formatDuration(track.durationMs),
-            style = MaterialTheme.typography.labelSmall.tabular,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        trailing?.invoke()
-        if (menu != null) TrackMenuButton(track, menu) else Spacer(Modifier.width(4.dp))
     }
+}
+
+/** Desplazamiento horizontal de la fila mientras se desliza (se lee solo al dibujar). */
+private class SwipeState {
+    var offset by mutableFloatStateOf(0f)
+}
+
+/**
+ * Gesto de deslizar: fondo de color que crece con el recorrido, icono que «salta» y vibración al
+ * cruzar el umbral. El desplazamiento se lee solo en dibujo: deslizar no recompone la fila.
+ */
+@Composable
+private fun Modifier.swipeToQueue(state: SwipeState, track: LocalTrack, menu: TrackMenu): Modifier {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val threshold = with(density) { SwipeThreshold.toPx() }
+    val next = rememberVectorPainter(Icons.AutoMirrored.Filled.PlaylistPlay)
+    val queue = rememberVectorPainter(Icons.AutoMirrored.Filled.PlaylistAdd)
+    val nextColor = MaterialTheme.colorScheme.primary
+    val nextOn = MaterialTheme.colorScheme.onPrimary
+    val queueColor = MaterialTheme.colorScheme.tertiary
+    val queueOn = MaterialTheme.colorScheme.onTertiary
+    var armed by remember { mutableIntStateOf(0) }
+    val drag = rememberDraggableState { delta ->
+        val current = state.offset
+        // Pasado el umbral, el gesto se endurece: se nota que ya está «cargado»
+        val resist = if (kotlin.math.abs(current) > threshold) 0.35f else 1f
+        state.offset = (current + delta * resist).coerceIn(-threshold * 2f, threshold * 2f)
+        val nowArmed = when {
+            state.offset >= threshold -> 1
+            state.offset <= -threshold -> -1
+            else -> 0
+        }
+        if (nowArmed != armed) {
+            if (nowArmed != 0) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            armed = nowArmed
+        }
+    }
+    return this
+        .drawBehind {
+            val x = state.offset
+            if (x == 0f) return@drawBehind
+            val progress = (kotlin.math.abs(x) / threshold).coerceIn(0f, 1f)
+            val right = x > 0
+            val bg = if (right) nextColor else queueColor
+            val fg = if (right) nextOn else queueOn
+            val left = if (right) 0f else size.width + x
+            val width = kotlin.math.abs(x)
+            drawRect(bg.copy(alpha = 0.35f + 0.65f * progress), topLeft = Offset(left, 0f), size = Size(width, size.height))
+            val iconPx = 24.dp.toPx() * (if (progress >= 1f) 1.2f else 0.85f + 0.15f * progress)
+            val margin = 20.dp.toPx()
+            clipRect(left, 0f, left + width, size.height) {
+                translate(
+                    left = if (right) margin else size.width - margin - iconPx,
+                    top = (size.height - iconPx) / 2f,
+                ) {
+                    with(if (right) next else queue) {
+                        draw(Size(iconPx, iconPx), alpha = progress, colorFilter = ColorFilter.tint(fg))
+                    }
+                }
+            }
+        }
+        .draggable(
+            state = drag,
+            orientation = Orientation.Horizontal,
+            onDragStopped = {
+                val fired = armed
+                armed = 0
+                when (fired) {
+                    1 -> menu.onPlayNext(track)
+                    -1 -> menu.onAddToQueue(track)
+                }
+                animate(state.offset, 0f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) { v, _ -> state.offset = v }
+            },
+        )
 }
 
 /** Botón «más» de una pista: abre sus acciones en una hoja inferior. */
@@ -211,6 +354,9 @@ fun TrackActionSheet(track: LocalTrack, menu: TrackMenu, onDismiss: () -> Unit) 
         }
         action(R.string.action_play_next, Icons.AutoMirrored.Filled.PlaylistPlay, menu.onPlayNext)
         action(R.string.action_add_to_queue, Icons.AutoMirrored.Filled.PlaylistAdd, menu.onAddToQueue)
+        LocalPlaylistPicker.current?.let { picker ->
+            action(R.string.action_add_to_playlist, Icons.Default.LibraryAdd) { picker.open(listOf(it.id)) }
+        }
         menu.onPlayInNewQueue?.let { action(R.string.action_play_in_new_queue, Icons.Default.AddToQueue, it) }
         menu.onGoToAlbum?.let { action(R.string.action_go_to_album, Icons.Default.Album, it) }
         menu.onGoToArtist?.let { action(R.string.action_go_to_artist, Icons.Default.Person, it) }
@@ -312,9 +458,31 @@ fun PillChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
 }
 
 @Composable
-fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(6.dp)) {
-        Artwork(album.coverTrackUri, Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.small, iconSize = 40.dp)
+@OptIn(ExperimentalFoundationApi::class)
+fun AlbumCard(
+    album: Album,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val haptic = LocalHapticFeedback.current
+    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent, label = "albumSel")
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(bg)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick?.let { long -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); long() } },
+            )
+            .padding(6.dp),
+    ) {
+        Box {
+            Artwork(album.coverTrackUri, Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.small, iconSize = 40.dp)
+            if (selectionMode) SelectionCheck(selected, Modifier.align(Alignment.TopEnd).padding(8.dp))
+        }
         Spacer(Modifier.height(8.dp))
         Text(album.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(

@@ -354,7 +354,7 @@
 
     <!-- Buscar -->
     <string name="search_title">Buscar</string>
-    <string name="search_hint">Canciones, álbumes o artistas</string>
+    <string name="search_hint">Canciones, artistas, listas…</string>
     <string name="search_start">Busca en toda tu música. No hace falta poner tildes.</string>
     <string name="search_no_results">Nada para «%1$s» en tu biblioteca</string>
 
@@ -383,4 +383,73 @@
         <item quantity="one">%d reproducción</item>
         <item quantity="other">%d reproducciones</item>
     </plurals>
+
+    <!-- Listas: crear, añadir, renombrar, exportar -->
+    <string name="playlist_new">Nueva lista</string>
+    <string name="playlist_new_desc">Crea una lista y llénala desde el menú de cualquier canción</string>
+    <string name="playlist_name_label">Nombre de la lista</string>
+    <string name="playlist_default_name">Mi lista</string>
+    <string name="action_create">Crear</string>
+    <string name="action_add_to_playlist">Añadir a una lista…</string>
+    <string name="add_to_playlist_title">Añadir a una lista</string>
+    <string name="add_to_playlist_new">Crear lista nueva</string>
+    <string name="msg_added_to_playlist">%1$d añadidas a «%2$s»</string>
+    <string name="msg_already_in_playlist">Ya estaban todas en «%1$s»</string>
+    <string name="msg_playlist_created">Lista «%1$s» creada</string>
+    <string name="msg_playlist_name_taken">Ya hay una lista con ese nombre</string>
+    <string name="action_rename_playlist">Renombrar lista</string>
+    <string name="action_export_m3u">Exportar a .m3u</string>
+    <string name="msg_playlist_exported">Lista exportada con %1$d canciones</string>
+    <string name="msg_playlist_export_failed">No se pudo exportar la lista</string>
+    <string name="playlist_empty">Esta lista está vacía. Añade canciones con «Añadir a una lista…» desde su menú.</string>
+
+    <!-- Ordenación -->
+    <string name="sort_title">Ordenar por</string>
+    <string name="sort_title_asc">Título (A-Z)</string>
+    <string name="sort_title_desc">Título (Z-A)</string>
+    <string name="sort_artist">Artista</string>
+    <string name="sort_album">Álbum</string>
+    <string name="sort_date_added">Añadidas recientemente</string>
+    <string name="sort_duration">Duración</string>
+    <string name="sort_year">Año</string>
+    <string name="sort_name">Nombre</string>
+    <string name="sort_album_title">Título</string>
+    <string name="sort_track_count">Número de canciones</string>
+    <string name="sort_album_count">Número de álbumes</string>
+    <string name="sort_date_modified">Fecha de modificación</string>
+
+    <!-- Ajustes de biblioteca y gestos -->
+    <string name="settings_min_duration">Duración mínima</string>
+    <string name="settings_min_duration_desc">Oculta audios cortos, como notas de voz de WhatsApp o sonidos de notificación</string>
+    <string name="settings_min_duration_off">No</string>
+    <string name="duration_seconds_short">%1$d s</string>
+    <string name="settings_excluded_folders">Carpetas excluidas</string>
+    <string name="settings_excluded_folders_none">Ninguna: se ve toda tu música</string>
+    <plurals name="excluded_folders_count">
+        <item quantity="one">%d carpeta oculta</item>
+        <item quantity="other">%d carpetas ocultas</item>
+    </plurals>
+    <string name="excluded_folders_explain">Las canciones de las carpetas marcadas (y de sus subcarpetas) desaparecen de la biblioteca, la búsqueda y Android Auto. No se borra nada del móvil y tus colas no pierden canciones.</string>
+    <string name="excluded_folders_section">Excluidas</string>
+    <string name="excluded_folders_all">Carpetas con música</string>
+    <string name="settings_gestures">Gestos</string>
+    <string name="settings_swipe_to_queue">Deslizar para añadir a la cola</string>
+    <string name="settings_swipe_to_queue_desc">Desliza una canción a la derecha para ponerla a continuación y a la izquierda para añadirla al final de la cola</string>
+
+    <!-- Selección múltiple y deslizar -->
+    <plurals name="selected_count">
+        <item quantity="one">%d seleccionada</item>
+        <item quantity="other">%d seleccionadas</item>
+    </plurals>
+    <string name="action_select_all">Seleccionar todo</string>
+    <string name="action_clear_selection">Cancelar selección</string>
+    <string name="action_remove_from_favorites">Quitar de Favoritas</string>
+    <string name="msg_removed_from_playlist">%1$d quitadas de la lista</string>
+    <string name="msg_removed_from_favorites">%1$d quitadas de Favoritas</string>
+    <string name="swipe_play_next">A continuación</string>
+    <string name="swipe_add_to_queue">A la cola</string>
+
+    <!-- Búsqueda -->
+    <string name="search_recent">Búsquedas recientes</string>
+    <string name="action_clear_history">Borrar historial</string>
 </resources>

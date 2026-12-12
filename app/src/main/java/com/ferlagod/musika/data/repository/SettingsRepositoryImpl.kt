@@ -6,6 +6,14 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.ferlagod.musika.domain.model.AlbumSort
+import com.ferlagod.musika.domain.model.ArtistSort
+import com.ferlagod.musika.domain.model.FolderSort
+import com.ferlagod.musika.domain.model.LibraryFilter
+import com.ferlagod.musika.domain.model.LibrarySortSettings
+import com.ferlagod.musika.domain.model.TrackSort
+import com.ferlagod.musika.domain.usecase.RecentSearches
 import com.ferlagod.musika.domain.model.AppSettings
 import com.ferlagod.musika.domain.model.EqualizerSettings
 import com.ferlagod.musika.domain.model.ThemeMode
@@ -31,8 +39,62 @@ class SettingsRepositoryImpl @Inject constructor(
             lyricsTreeUri = p[LYRICS_TREE],
             lastFmApiKey = p[LASTFM_KEY],
             downloadNoticeAccepted = p[DOWNLOAD_NOTICE] ?: false,
+            swipeToQueue = p[SWIPE_TO_QUEUE] ?: true,
+            minTrackDurationSec = p[MIN_DURATION_SEC] ?: 0,
+            excludedFolders = p[EXCLUDED_FOLDERS].orEmpty(),
+            sort = p.toSort(),
         )
     }.distinctUntilChanged()
+
+    override val libraryFilter: Flow<LibraryFilter> = settings.map { it.libraryFilter }.distinctUntilChanged()
+
+    override suspend fun setSwipeToQueue(enabled: Boolean) {
+        dataStore.edit { it[SWIPE_TO_QUEUE] = enabled }
+    }
+
+    override suspend fun setMinTrackDuration(seconds: Int) {
+        dataStore.edit { it[MIN_DURATION_SEC] = seconds.coerceAtLeast(0) }
+    }
+
+    override suspend fun setFolderExcluded(folderKey: String, excluded: Boolean) {
+        dataStore.edit { p ->
+            val current = p[EXCLUDED_FOLDERS].orEmpty()
+            p[EXCLUDED_FOLDERS] = if (excluded) current + folderKey else current - folderKey
+        }
+    }
+
+    override suspend fun updateSort(transform: (LibrarySortSettings) -> LibrarySortSettings) {
+        dataStore.edit { p ->
+            val s = transform(p.toSort())
+            p[SORT_TRACKS] = s.tracks.name
+            p[SORT_ALBUMS] = s.albums.name
+            p[SORT_ARTISTS] = s.artists.name
+            p[SORT_FOLDERS] = s.folders.name
+        }
+    }
+
+    override val recentSearches: Flow<List<String>> = dataStore.data.map { it.recent() }.distinctUntilChanged()
+
+    override suspend fun addRecentSearch(query: String) {
+        dataStore.edit { p -> p[RECENT_SEARCHES] = RecentSearches.push(p.recent(), query).joinToString("\n") }
+    }
+
+    override suspend fun clearRecentSearches() {
+        dataStore.edit { it.remove(RECENT_SEARCHES) }
+    }
+
+    private fun Preferences.recent(): List<String> =
+        this[RECENT_SEARCHES].orEmpty().split('\n').filter { it.isNotBlank() }
+
+    private fun Preferences.toSort() = LibrarySortSettings(
+        tracks = enumOr(this[SORT_TRACKS], TrackSort.TITLE_ASC),
+        albums = enumOr(this[SORT_ALBUMS], AlbumSort.TITLE),
+        artists = enumOr(this[SORT_ARTISTS], ArtistSort.NAME),
+        folders = enumOr(this[SORT_FOLDERS], FolderSort.NAME),
+    )
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default
 
     override suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[THEME] = mode.name }
@@ -111,5 +173,13 @@ class SettingsRepositoryImpl @Inject constructor(
         val LYRICS_TREE = stringPreferencesKey("lyrics_tree_uri")
         val LASTFM_KEY = stringPreferencesKey("lastfm_api_key")
         val DOWNLOAD_NOTICE = booleanPreferencesKey("download_notice_accepted")
+        val SWIPE_TO_QUEUE = booleanPreferencesKey("swipe_to_queue")
+        val MIN_DURATION_SEC = intPreferencesKey("min_track_duration_sec")
+        val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
+        val SORT_TRACKS = stringPreferencesKey("sort_tracks")
+        val SORT_ALBUMS = stringPreferencesKey("sort_albums")
+        val SORT_ARTISTS = stringPreferencesKey("sort_artists")
+        val SORT_FOLDERS = stringPreferencesKey("sort_folders")
+        val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
     }
 }

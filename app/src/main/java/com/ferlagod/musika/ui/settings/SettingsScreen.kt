@@ -54,6 +54,10 @@ import androidx.lifecycle.viewModelScope
 import com.ferlagod.musika.BuildConfig
 import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.AppSettings
+import com.ferlagod.musika.domain.model.LibraryFilter
+import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.SwipeRight
+import androidx.compose.material.icons.filled.Timer
 import com.ferlagod.musika.domain.model.ThemeMode
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
@@ -83,6 +87,8 @@ class SettingsViewModel @Inject constructor(
     fun setArtworkAccent(enabled: Boolean) = viewModelScope.launch { settingsRepository.setArtworkAccent(enabled) }
     fun setLyricsFolder(uri: String?) = viewModelScope.launch { settingsRepository.setLyricsTreeUri(uri) }
     fun setLastFmKey(key: String?) = viewModelScope.launch { settingsRepository.setLastFmApiKey(key) }
+    fun setSwipeToQueue(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSwipeToQueue(enabled) }
+    fun setMinDuration(seconds: Int) = viewModelScope.launch { settingsRepository.setMinTrackDuration(seconds) }
 
     fun rescan() = viewModelScope.launch {
         library.refresh()
@@ -97,6 +103,7 @@ fun SettingsScreen(
     onOpenEqualizer: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenDuplicates: () -> Unit,
+    onOpenExcludedFolders: () -> Unit,
     vm: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -144,6 +151,15 @@ fun SettingsScreen(
                 headlineContent = { Text(stringResource(R.string.settings_artwork_accent)) },
                 supportingContent = { Text(stringResource(R.string.settings_artwork_accent_desc)) },
                 trailingContent = { Switch(checked = settings.artworkAccent, onCheckedChange = vm::setArtworkAccent) },
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_gestures))
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_swipe_to_queue)) },
+                supportingContent = { Text(stringResource(R.string.settings_swipe_to_queue_desc)) },
+                leadingContent = { Icon(Icons.Default.SwipeRight, null) },
+                trailingContent = { Switch(checked = settings.swipeToQueue, onCheckedChange = vm::setSwipeToQueue) },
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -219,6 +235,35 @@ fun SettingsScreen(
                 headlineContent = { Text(stringResource(R.string.settings_rescan)) },
                 supportingContent = { Text(stringResource(R.string.settings_rescan_desc)) },
                 trailingContent = { TextButton(onClick = vm::rescan) { Text(stringResource(R.string.action_rescan)) } },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_min_duration)) },
+                supportingContent = { Text(stringResource(R.string.settings_min_duration_desc)) },
+                leadingContent = { Icon(Icons.Default.Timer, null) },
+            )
+            val durations = LibraryFilter.MIN_DURATION_OPTIONS_SEC
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 8.dp)) {
+                durations.forEachIndexed { i, sec ->
+                    SegmentedButton(
+                        selected = settings.minTrackDurationSec == sec,
+                        onClick = { vm.setMinDuration(sec) },
+                        shape = SegmentedButtonDefaults.itemShape(i, durations.size),
+                    ) {
+                        Text(if (sec == 0) stringResource(R.string.settings_min_duration_off) else stringResource(R.string.duration_seconds_short, sec))
+                    }
+                }
+            }
+            val excluded = settings.excludedFolders.size
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_excluded_folders)) },
+                supportingContent = {
+                    Text(
+                        if (excluded == 0) stringResource(R.string.settings_excluded_folders_none)
+                        else pluralStringResource(R.plurals.excluded_folders_count, excluded, excluded),
+                    )
+                },
+                leadingContent = { Icon(Icons.Default.FolderOff, null) },
+                modifier = Modifier.clickable(onClick = onOpenExcludedFolders),
             )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.duplicates_title)) },
