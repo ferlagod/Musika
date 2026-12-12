@@ -578,4 +578,17 @@
     <string name="backup_restored_title">Copia restaurada</string>
     <string name="backup_restored_text">Favoritas nuevas: %1$d\nListas: %2$d\nColas: %3$d\nPerfiles de ecualización: %4$d\nEscuchas añadidas: %5$d</string>
     <string name="backup_unresolved">%1$d de %2$d canciones de la copia no están en este teléfono y se han omitido.</string>
+
+    <!-- Descarga de letras de toda la biblioteca -->
+    <string name="lyrics_bulk_title">Descargar todas las letras</string>
+    <string name="lyrics_bulk_desc">Busca en LRCLIB las canciones que aún no tienen letra y las guarda para verlas sin conexión</string>
+    <string name="lyrics_bulk_preparing">Preparando…</string>
+    <string name="lyrics_bulk_progress">%1$d de %2$d canciones · %3$d letras nuevas</string>
+    <string name="lyrics_bulk_last">Última vez: %1$d letras nuevas, %2$d sin encontrar</string>
+    <string name="lyrics_bulk_offline">Se detuvo por falta de conexión tras %1$d de %2$d canciones (%3$d letras nuevas)</string>
+    <string name="lyrics_bulk_cancelled">Detenida. Puedes volver a lanzarla: seguirá con las que falten</string>
+    <string name="lyrics_bulk_confirm_title">¿Descargar todas las letras?</string>
+    <string name="lyrics_bulk_confirm_folder">Se buscarán en LRCLIB las letras de las canciones que no tienen ninguna. Se guardarán como archivos .lrc en la carpeta de letras elegida. Sigue en segundo plano aunque salgas de la app y puedes pararla desde la notificación.</string>
+    <string name="lyrics_bulk_confirm_cache">Se buscarán en LRCLIB las letras de las canciones que no tienen ninguna. Como no has elegido carpeta de letras, se guardarán dentro de la app (elige una carpeta si quieres archivos .lrc). Sigue en segundo plano aunque salgas de la app y puedes pararla desde la notificación.</string>
+    <string name="action_stop">Detener</string>
 </resources>

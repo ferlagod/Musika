@@ -63,6 +63,9 @@ import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
 import com.ferlagod.musika.domain.repository.BackupRepository
 import com.ferlagod.musika.domain.backup.RestoreReport
+import com.ferlagod.musika.data.lyrics.BulkLyricsDownloader
+import com.ferlagod.musika.domain.lyrics.BulkLyricsState
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +92,14 @@ class SettingsViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val messages: UiMessages,
     private val backup: BackupRepository,
+    private val bulkLyrics: BulkLyricsDownloader,
 ) : ViewModel() {
+    val bulkLyricsState: StateFlow<BulkLyricsState> =
+        bulkLyrics.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BulkLyricsState.Idle)
+
+    fun startBulkLyrics() = bulkLyrics.start()
+    fun stopBulkLyrics() = bulkLyrics.cancel()
+
     val settings: StateFlow<AppSettings> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
@@ -147,6 +157,8 @@ fun SettingsScreen(
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val backupBusy by vm.backupBusy.collectAsStateWithLifecycle()
+    val bulkLyricsState by vm.bulkLyricsState.collectAsStateWithLifecycle()
+    var confirmBulkLyrics by remember { mutableStateOf(false) }
     val restoreReport by vm.restoreReport.collectAsStateWithLifecycle()
     var confirmRestoreUri by remember { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -250,6 +262,11 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            BulkLyricsRow(
+                state = bulkLyricsState,
+                onStart = { confirmBulkLyrics = true },
+                onStop = vm::stopBulkLyrics,
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -388,6 +405,72 @@ fun SettingsScreen(
         )
     }
     restoreReport?.let { RestoreReportDialog(it, vm::dismissRestoreReport) }
+    if (confirmBulkLyrics) {
+        AlertDialog(
+            onDismissRequest = { confirmBulkLyrics = false },
+            icon = { Icon(Icons.Default.Lyrics, null) },
+            title = { Text(stringResource(R.string.lyrics_bulk_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (settings.lyricsTreeUri != null) R.string.lyrics_bulk_confirm_folder else R.string.lyrics_bulk_confirm_cache,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmBulkLyrics = false
+                    vm.startBulkLyrics()
+                }) { Text(stringResource(R.string.action_download)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBulkLyrics = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun BulkLyricsRow(state: BulkLyricsState, onStart: () -> Unit, onStop: () -> Unit) {
+    val running = state as? BulkLyricsState.Running
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.lyrics_bulk_title)) },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    when (state) {
+                        BulkLyricsState.Idle -> stringResource(R.string.lyrics_bulk_desc)
+                        is BulkLyricsState.Running -> state.progress.let {
+                            if (it.total == 0) stringResource(R.string.lyrics_bulk_preparing)
+                            else stringResource(R.string.lyrics_bulk_progress, it.done, it.total, it.found)
+                        }
+                        is BulkLyricsState.Finished -> state.progress.let {
+                            when {
+                                state.cancelled -> stringResource(R.string.lyrics_bulk_cancelled)
+                                state.offline -> stringResource(R.string.lyrics_bulk_offline, it.done, it.total, it.found)
+                                else -> stringResource(R.string.lyrics_bulk_last, it.found, it.notFound + it.errors)
+                            }
+                        }
+                    },
+                )
+                running?.progress?.let { p ->
+                    if (p.total == 0) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(progress = { p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        },
+        leadingContent = { Icon(Icons.Default.Lyrics, null) },
+        trailingContent = {
+            if (running != null) {
+                TextButton(onClick = onStop) { Text(stringResource(R.string.action_stop)) }
+            } else {
+                TextButton(onClick = onStart) { Text(stringResource(R.string.action_download)) }
+            }
+        },
+    )
 }
 
 @Composable
