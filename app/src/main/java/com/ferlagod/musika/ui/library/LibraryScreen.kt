@@ -219,7 +219,7 @@ private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
 @Composable
 private fun PlaylistCover(first: LocalTrack?) {
     Box(
-        Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        Modifier.size(56.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
         if (first != null) com.ferlagod.musika.ui.common.Artwork(first.contentUri, Modifier.fillMaxSize())
@@ -230,7 +230,7 @@ private fun PlaylistCover(first: LocalTrack?) {
 /** Portada de Favoritas: la carátula de la última canción con Me gusta, con un corazón encima. */
 @Composable
 private fun FavoritesCover(latest: LocalTrack?) {
-    Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.extraSmall), contentAlignment = Alignment.Center) {
         if (latest != null) {
             com.ferlagod.musika.ui.common.Artwork(latest.contentUri, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
@@ -313,7 +313,7 @@ private fun GenreTile(name: String, count: Int, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,

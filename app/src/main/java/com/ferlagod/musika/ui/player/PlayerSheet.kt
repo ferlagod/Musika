@@ -38,7 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.size
+import com.ferlagod.musika.ui.common.Artwork
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -51,6 +57,11 @@ import kotlin.math.roundToInt
 private val SheetSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
 private val MiniHeight = 64.dp
 private val MiniGap = 6.dp
+// Carátula del mini-reproductor (ver MiniPlayer) y de la pantalla completa
+internal val MiniArtStart = 8.dp
+internal val MiniArtSize = 46.dp
+internal val MiniArtCorner = 10.dp
+internal val FullArtCorner = 20.dp
 /** Velocidad (px/s) a partir de la cual un gesto rápido abre o cierra aunque no llegue a la mitad. */
 private const val FlingVelocity = 900f
 
@@ -115,6 +126,7 @@ fun PlayerSheetScaffold(
     showPlayer: Boolean,
     showChrome: Boolean,
     miniContainerColor: Color,
+    artworkUri: String?,
     bottomBar: @Composable () -> Unit,
     snackbarHost: @Composable () -> Unit,
     mini: @Composable (onExpand: () -> Unit) -> Unit,
@@ -122,6 +134,7 @@ fun PlayerSheetScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     LaunchedEffect(showPlayer) { if (!showPlayer) state.snapCollapsed() }
+    val shared = remember(state) { SharedArtworkState { state.fraction } }
 
     // Hace de Scaffold: pinta el fondo y fija el color de contenido para todas las pantallas
     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
@@ -171,8 +184,9 @@ fun PlayerSheetScaffold(
                             .fillMaxWidth()
                             .wrapContentHeight(Alignment.Top, unbounded = true)
                             .height(fullHeight)
+                            .onGloballyPositioned { shared.container = it }
                             .graphicsLayer { alpha = ((p - 0.08f) / 0.5f).coerceIn(0f, 1f) },
-                    ) { full() }
+                    ) { CompositionLocalProvider(LocalSharedArtwork provides shared) { full() } }
                 }
                 if (p < 0.35f) {
                     Box(
@@ -181,10 +195,32 @@ fun PlayerSheetScaffold(
                             .height(MiniHeight)
                             .graphicsLayer { alpha = (1f - p / 0.25f).coerceIn(0f, 1f) },
                     ) {
-                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                            LocalSharedArtwork provides shared,
+                        ) {
                             mini(state::expand)
                         }
                     }
+                }
+                // Transición morfológica: una sola carátula crece desde el mini-reproductor hasta su
+                // sitio en la pantalla completa (tamaño, posición y esquinas siguen al gesto)
+                val target = shared.fullBounds
+                if (p > 0f && p < 1f && target != null && !target.isEmpty) {
+                    val mini = with(density) {
+                        Rect(Offset(MiniArtStart.toPx(), ((MiniHeight - MiniArtSize) / 2).toPx()), Size(MiniArtSize.toPx(), MiniArtSize.toPx()))
+                    }
+                    val r = androidx.compose.ui.geometry.lerp(mini, target, p)
+                    val artShape = RoundedCornerShape(lerp(MiniArtCorner, FullArtCorner, p))
+                    Artwork(
+                        artworkUri,
+                        Modifier
+                            .offset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
+                            .size(with(density) { r.width.toDp() }, with(density) { r.height.toDp() })
+                            .shadow(lerp(0.dp, 20.dp, p), artShape),
+                        artShape,
+                        iconSize = lerp(24.dp, 96.dp, p),
+                    )
                 }
             }
             BackHandler(enabled = state.isExpanded) { state.collapse() }

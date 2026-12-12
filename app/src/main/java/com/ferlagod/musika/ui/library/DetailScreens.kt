@@ -81,7 +81,7 @@ fun AlbumScreen(nav: LibraryNav, onBack: () -> Unit, vm: AlbumViewModel = hiltVi
             item {
                 Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Artwork(d.album.coverTrackUri, Modifier.size(220.dp), RoundedCornerShape(16.dp), iconSize = 64.dp)
+                        Artwork(d.album.coverTrackUri, Modifier.size(220.dp), MaterialTheme.shapes.large, iconSize = 64.dp)
                     }
                     Spacer(Modifier.height(16.dp))
                     DetailHeaderText(

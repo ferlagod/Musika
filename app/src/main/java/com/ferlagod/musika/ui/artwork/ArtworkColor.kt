@@ -28,6 +28,11 @@ data class ArtworkPalette(
     val secondary: Color,
     /** Acento vivo, para la línea activa de la letra o el progreso. */
     val accent: Color,
+    /**
+     * Tono más vivo de la carátula sin ajustar al tema, para el acento de toda la app.
+     * [Color.Unspecified] si no hay carátula.
+     */
+    val vibrant: Color = Color.Unspecified,
 )
 
 /**
@@ -54,7 +59,9 @@ fun rememberArtworkPalette(trackUri: String?, background: Color, dark: Boolean):
                     val second = (if (dark) p.darkMutedSwatch ?: p.darkVibrantSwatch else p.lightMutedSwatch ?: p.lightVibrantSwatch)?.rgb
                         ?: p.mutedSwatch?.rgb ?: dominant
                     val accent = (if (dark) p.lightVibrantSwatch ?: p.vibrantSwatch else p.darkVibrantSwatch ?: p.vibrantSwatch)?.rgb
+                    val vibrant = (p.vibrantSwatch ?: p.lightVibrantSwatch ?: p.darkVibrantSwatch ?: p.dominantSwatch)?.rgb ?: dominant
                     ArtworkPalette(
+                        vibrant = Color(vibrant),
                         primary = tame(Color(dominant), background, dark, amount = 0.62f),
                         secondary = tame(Color(second), background, dark, amount = 0.45f),
                         accent = accent?.let { Color(it) } ?: fallback.accent,
@@ -66,7 +73,12 @@ fun rememberArtworkPalette(trackUri: String?, background: Color, dark: Boolean):
     val primary by animateColorAsState(target.primary, tween(700), label = "artPrimary")
     val secondary by animateColorAsState(target.secondary, tween(700), label = "artSecondary")
     val accent by animateColorAsState(target.accent, tween(700), label = "artAccent")
-    return ArtworkPalette(primary, secondary, accent)
+    // No se puede animar hacia «sin color»: sin carátula se devuelve sin especificar al momento
+    val vibrantTarget = target.vibrant
+    val vibrant by animateColorAsState(
+        if (vibrantTarget == Color.Unspecified) accent else vibrantTarget, tween(700), label = "artVibrant",
+    )
+    return ArtworkPalette(primary, secondary, accent, if (vibrantTarget == Color.Unspecified) Color.Unspecified else vibrant)
 }
 
 /**

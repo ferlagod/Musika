@@ -63,13 +63,14 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.Album
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.ui.artwork.TrackArtwork
+import com.ferlagod.musika.ui.theme.tabular
 
 /** Carátula incrustada de [trackUri]; si no la hay, se ve el icono de nota musical. */
 @Composable
 fun Artwork(
     trackUri: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(6.dp),
+    shape: Shape = MaterialTheme.shapes.extraSmall,
     iconSize: Dp = 24.dp,
 ) {
     Box(
@@ -160,7 +161,7 @@ fun TrackRow(
         }
         Text(
             formatDuration(track.durationMs),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.tabular,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
@@ -279,7 +280,7 @@ fun PillChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
     val fg = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
     Box(
         modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.small)
             .background(bg)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -291,8 +292,8 @@ fun PillChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Mo
 
 @Composable
 fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(6.dp)) {
-        Artwork(album.coverTrackUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(8.dp), iconSize = 40.dp)
+    Column(modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(6.dp)) {
+        Artwork(album.coverTrackUri, Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.small, iconSize = 40.dp)
         Spacer(Modifier.height(8.dp))
         Text(album.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(

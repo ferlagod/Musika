@@ -127,6 +127,8 @@ interface SettingsRepository {
     val settings: Flow<AppSettings>
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setDynamicColor(enabled: Boolean)
+    suspend fun setPureBlack(enabled: Boolean)
+    suspend fun setArtworkAccent(enabled: Boolean)
     suspend fun setLyricsTreeUri(uri: String?)
 
     val equalizer: Flow<EqualizerSettings>

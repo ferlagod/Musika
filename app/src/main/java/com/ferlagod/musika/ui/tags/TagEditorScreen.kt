@@ -169,7 +169,7 @@ fun TagEditorScreen(onBack: () -> Unit, vm: TagEditorViewModel = hiltViewModel()
 @Composable
 private fun ArtworkSection(state: TagEditorState, onPick: () -> Unit, onRemove: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        val modifier = Modifier.size(120.dp).clip(RoundedCornerShape(12.dp))
+        val modifier = Modifier.size(120.dp).clip(MaterialTheme.shapes.medium)
         val preview = state.artworkPreview
         when {
             preview != null -> Image(preview, null, modifier, contentScale = ContentScale.Crop)

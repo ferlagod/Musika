@@ -19,3 +19,9 @@ val Typography = Typography(
     bodySmall = base.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
     labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
 )
+
+/**
+ * Números tabulares (todas las cifras igual de anchas): tiempos, duraciones y contadores no
+ * «bailan» al cambiar de valor.
+ */
+val TextStyle.tabular: TextStyle get() = copy(fontFeatureSettings = "tnum")

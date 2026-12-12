@@ -79,6 +79,8 @@ class SettingsViewModel @Inject constructor(
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     fun setDynamic(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
+    fun setPureBlack(enabled: Boolean) = viewModelScope.launch { settingsRepository.setPureBlack(enabled) }
+    fun setArtworkAccent(enabled: Boolean) = viewModelScope.launch { settingsRepository.setArtworkAccent(enabled) }
     fun setLyricsFolder(uri: String?) = viewModelScope.launch { settingsRepository.setLyricsTreeUri(uri) }
     fun setLastFmKey(key: String?) = viewModelScope.launch { settingsRepository.setLastFmApiKey(key) }
 
@@ -128,6 +130,20 @@ fun SettingsScreen(
                 trailingContent = {
                     Switch(checked = settings.dynamicColor && dynamicAvailable, onCheckedChange = vm::setDynamic, enabled = dynamicAvailable)
                 },
+            )
+            // Solo tiene efecto con el tema oscuro (o el del sistema cuando está en oscuro)
+            val canBeDark = settings.themeMode != ThemeMode.LIGHT
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_pure_black)) },
+                supportingContent = { Text(stringResource(R.string.settings_pure_black_desc)) },
+                trailingContent = {
+                    Switch(checked = settings.pureBlack && canBeDark, onCheckedChange = vm::setPureBlack, enabled = canBeDark)
+                },
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_artwork_accent)) },
+                supportingContent = { Text(stringResource(R.string.settings_artwork_accent_desc)) },
+                trailingContent = { Switch(checked = settings.artworkAccent, onCheckedChange = vm::setArtworkAccent) },
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

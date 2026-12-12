@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,11 +52,16 @@ fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit, modifier: Modifier = Mod
 
     Box(modifier.fillMaxSize().clickable(onClick = onOpen)) {
         Row(
-            Modifier.fillMaxSize().padding(start = 8.dp, end = 4.dp),
+            Modifier.fillMaxSize().padding(start = MiniArtStart, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AnimatedContent(track?.contentUri, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "miniArt") { uri ->
-                Artwork(uri, Modifier.size(46.dp), RoundedCornerShape(10.dp))
+            // Durante el despliegue la carátula la dibuja el panel (transición compartida)
+            val shared = LocalSharedArtwork.current
+            AnimatedContent(
+                track?.contentUri, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "miniArt",
+                modifier = Modifier.graphicsLayer { alpha = if (shared?.showMini != false) 1f else 0f },
+            ) { uri ->
+                Artwork(uri, Modifier.size(MiniArtSize), RoundedCornerShape(MiniArtCorner))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

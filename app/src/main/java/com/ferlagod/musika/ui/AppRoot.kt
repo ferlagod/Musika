@@ -36,6 +36,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,7 +112,9 @@ import com.ferlagod.musika.ui.player.PlayerViewModel
 import com.ferlagod.musika.ui.queues.QueueDetailScreen
 import com.ferlagod.musika.ui.queues.QueuesScreen
 import com.ferlagod.musika.ui.settings.SettingsScreen
+import com.ferlagod.musika.ui.theme.ArtworkAccentTheme
 import com.ferlagod.musika.ui.theme.MusikaTheme
+import com.ferlagod.musika.ui.theme.SystemBarsAppearance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -160,7 +163,9 @@ fun AppRoot(vm: AppViewModel = hiltViewModel()) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    MusikaTheme(darkTheme = dark, dynamicColor = s.dynamicColor) {
+    MusikaTheme(darkTheme = dark, dynamicColor = s.dynamicColor, pureBlack = s.pureBlack) {
+        // Pantalla de permiso; MainScaffold lo vuelve a ajustar con el reproductor
+        SystemBarsAppearance(lightBackground = !dark)
         val context = LocalContext.current
         var granted by remember { mutableStateOf(hasAudioPermission(context)) }
         // Se comprueba al volver a la app por si se cambió en los ajustes del sistema
@@ -254,104 +259,117 @@ private fun MainScaffold(appVm: AppViewModel) {
     val dark = colors.background.luminance() < 0.5f
     val palette = rememberArtworkPalette(currentTrack?.contentUri, colors.background, dark)
     val miniColor = lerp(colors.surfaceContainerHigh, palette.primary, if (dark) 0.55f else 0.35f)
+    val appSettings by appVm.settings.collectAsStateWithLifecycle()
+    val accentSeed = if (appSettings?.artworkAccent == true) palette.vibrant else Color.Unspecified
 
-    PlayerSheetScaffold(
-        state = sheet,
-        showPlayer = playerState.queueSize > 0,
-        showChrome = !fullScreenRoute,
-        miniContainerColor = miniColor,
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            // Barra inferior al estilo YouTube Music: mismo fondo que la app y sin la «píldora».
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-                topLevels.forEach { top ->
-                    val selected = destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { navigateTopLevel(top.route) },
-                        icon = { Icon(if (selected) top.icon else top.iconOff, null) },
-                        label = {
-                            Text(
-                                stringResource(top.label), maxLines = 1,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = Color.Transparent,
-                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
+    // Iconos de la barra de estado según el fondo real: el de la app o, desplegado, el del reproductor.
+    // derivedStateOf: solo recompone al cruzar la mitad, no en cada fotograma del gesto.
+    val playerOnTop by remember { derivedStateOf { sheet.fraction > 0.5f } }
+    SystemBarsAppearance(
+        lightBackground = if (playerOnTop && playerState.queueSize > 0) palette.secondary.luminance() > 0.5f else colors.background.luminance() > 0.5f,
+    )
+
+
+    ArtworkAccentTheme(accentSeed) {
+        PlayerSheetScaffold(
+            state = sheet,
+            showPlayer = playerState.queueSize > 0,
+            showChrome = !fullScreenRoute,
+            miniContainerColor = miniColor,
+            artworkUri = currentTrack?.contentUri,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                // Barra inferior al estilo YouTube Music: mismo fondo que la app y sin la «píldora».
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+                    topLevels.forEach { top ->
+                        val selected = destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { navigateTopLevel(top.route) },
+                            icon = { Icon(if (selected) top.icon else top.iconOff, null) },
+                            label = {
+                                Text(
+                                    stringResource(top.label), maxLines = 1,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = Color.Transparent,
+                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
+            },
+            mini = { expand -> MiniPlayer(player, onOpen = expand) },
+            full = {
+                NowPlayingScreen(
+                    vm = player,
+                    palette = palette,
+                    onCollapse = sheet::collapse,
+                    onOpenQueue = { id -> fromPlayer { nav.navigate(QueueDetailRoute(id)) } },
+                    onOpenAlbum = { id -> fromPlayer { nav.navigate(AlbumRoute(id)) } },
+                    onOpenArtist = { name -> fromPlayer { nav.navigate(ArtistRoute(name)) } },
+                    onOpenEqualizer = { fromPlayer { nav.navigate(EqualizerRoute) } },
+                    onEditTags = { id -> fromPlayer { nav.navigate(TagEditorRoute(listOf(id))) } },
+                    onEditLyrics = { id -> fromPlayer { nav.navigate(LyricsEditorRoute(id)) } },
+                )
+            },
+        ) { padding ->
+            // Transiciones cortas (la predeterminada es un fundido de 700 ms, que hace la app lenta)
+            NavHost(
+                nav,
+                startDestination = HomeRoute,
+                modifier = Modifier.fillMaxSize().padding(padding),
+                enterTransition = { fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 0.97f) },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 1.03f) },
+                popExitTransition = { fadeOut(tween(120)) },
+            ) {
+                composable<SearchRoute> { SearchScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<HomeRoute> { HomeScreen(homeNav) }
+                composable<LibraryRoute> { entry -> LibraryScreen(libraryNav, initialPage = entry.toRoute<LibraryRoute>().page) }
+                composable<FolderRoute> { entry ->
+                    val route = entry.toRoute<FolderRoute>()
+                    FoldersScreen(
+                        nav = libraryNav,
+                        onOpenFolder = { volume, path -> nav.navigate(FolderRoute(volume, path)) },
+                        onBack = if (route.volume != null) ({ nav.popBackStack() }) else null,
                     )
                 }
+                composable<QueuesRoute> { QueuesScreen(onOpenQueue = { nav.navigate(QueueDetailRoute(it)) }) }
+                composable<QueueDetailRoute> { QueueDetailScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<AlbumRoute> { AlbumScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<ArtistRoute> { ArtistScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<GenreRoute> { GenreScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<FavoritesRoute> { FavoritesScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<PlaylistRoute> { PlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                composable<SettingsRoute> {
+                    SettingsScreen(
+                        onBack = { nav.popBackStack() },
+                        onOpenEqualizer = { nav.navigate(EqualizerRoute) },
+                        onOpenDownloads = { nav.navigate(DownloadsRoute) },
+                        onOpenDuplicates = { nav.navigate(DuplicatesRoute) },
+                    )
+                }
+                composable<DuplicatesRoute> { DuplicatesScreen(onBack = { nav.popBackStack() }) }
+                composable<EqualizerRoute> { EqualizerScreen(onBack = { nav.popBackStack() }) }
+                composable<DiscoverRoute> {
+                    DiscoverScreen(
+                        onOpenArtist = { name, seed -> nav.navigate(DiscoverArtistRoute(name, seed)) },
+                        onOpenPlaylist = { url, title, subtitle, art -> nav.navigate(DiscoverPlaylistRoute(url, title, subtitle, art)) },
+                        onOpenDownloads = { nav.navigate(DownloadsRoute) },
+                    )
+                }
+                composable<DiscoverArtistRoute> { DiscoverArtistScreen(onBack = { nav.popBackStack() }) }
+                composable<DiscoverPlaylistRoute> { DiscoverPlaylistScreen(onBack = { nav.popBackStack() }) }
+                composable<DownloadsRoute> { DownloadsScreen(onBack = { nav.popBackStack() }) }
+                composable<TagEditorRoute> { TagEditorScreen(onBack = { nav.popBackStack() }) }
+                composable<LyricsEditorRoute> { LyricsEditorScreen(onBack = { nav.popBackStack() }) }
             }
-        },
-        mini = { expand -> MiniPlayer(player, onOpen = expand) },
-        full = {
-            NowPlayingScreen(
-                vm = player,
-                palette = palette,
-                onCollapse = sheet::collapse,
-                onOpenQueue = { id -> fromPlayer { nav.navigate(QueueDetailRoute(id)) } },
-                onOpenAlbum = { id -> fromPlayer { nav.navigate(AlbumRoute(id)) } },
-                onOpenArtist = { name -> fromPlayer { nav.navigate(ArtistRoute(name)) } },
-                onOpenEqualizer = { fromPlayer { nav.navigate(EqualizerRoute) } },
-                onEditTags = { id -> fromPlayer { nav.navigate(TagEditorRoute(listOf(id))) } },
-                onEditLyrics = { id -> fromPlayer { nav.navigate(LyricsEditorRoute(id)) } },
-            )
-        },
-    ) { padding ->
-        // Transiciones cortas (la predeterminada es un fundido de 700 ms, que hace la app lenta)
-        NavHost(
-            nav,
-            startDestination = HomeRoute,
-            modifier = Modifier.fillMaxSize().padding(padding),
-            enterTransition = { fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 0.97f) },
-            exitTransition = { fadeOut(tween(120)) },
-            popEnterTransition = { fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 1.03f) },
-            popExitTransition = { fadeOut(tween(120)) },
-        ) {
-            composable<SearchRoute> { SearchScreen(libraryNav, onBack = { nav.popBackStack() }) }
-            composable<HomeRoute> { HomeScreen(homeNav) }
-            composable<LibraryRoute> { entry -> LibraryScreen(libraryNav, initialPage = entry.toRoute<LibraryRoute>().page) }
-            composable<FolderRoute> { entry ->
-                val route = entry.toRoute<FolderRoute>()
-                FoldersScreen(
-                    nav = libraryNav,
-                    onOpenFolder = { volume, path -> nav.navigate(FolderRoute(volume, path)) },
-                    onBack = if (route.volume != null) ({ nav.popBackStack() }) else null,
-                )
-            }
-            composable<QueuesRoute> { QueuesScreen(onOpenQueue = { nav.navigate(QueueDetailRoute(it)) }) }
-            composable<QueueDetailRoute> { QueueDetailScreen(libraryNav, onBack = { nav.popBackStack() }) }
-            composable<AlbumRoute> { AlbumScreen(libraryNav, onBack = { nav.popBackStack() }) }
-            composable<ArtistRoute> { ArtistScreen(libraryNav, onBack = { nav.popBackStack() }) }
-            composable<GenreRoute> { GenreScreen(libraryNav, onBack = { nav.popBackStack() }) }
-            composable<FavoritesRoute> { FavoritesScreen(libraryNav, onBack = { nav.popBackStack() }) }
-            composable<PlaylistRoute> { PlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
-            composable<SettingsRoute> {
-                SettingsScreen(
-                    onBack = { nav.popBackStack() },
-                    onOpenEqualizer = { nav.navigate(EqualizerRoute) },
-                    onOpenDownloads = { nav.navigate(DownloadsRoute) },
-                    onOpenDuplicates = { nav.navigate(DuplicatesRoute) },
-                )
-            }
-            composable<DuplicatesRoute> { DuplicatesScreen(onBack = { nav.popBackStack() }) }
-            composable<EqualizerRoute> { EqualizerScreen(onBack = { nav.popBackStack() }) }
-            composable<DiscoverRoute> {
-                DiscoverScreen(
-                    onOpenArtist = { name, seed -> nav.navigate(DiscoverArtistRoute(name, seed)) },
-                    onOpenPlaylist = { url, title, subtitle, art -> nav.navigate(DiscoverPlaylistRoute(url, title, subtitle, art)) },
-                    onOpenDownloads = { nav.navigate(DownloadsRoute) },
-                )
-            }
-            composable<DiscoverArtistRoute> { DiscoverArtistScreen(onBack = { nav.popBackStack() }) }
-            composable<DiscoverPlaylistRoute> { DiscoverPlaylistScreen(onBack = { nav.popBackStack() }) }
-            composable<DownloadsRoute> { DownloadsScreen(onBack = { nav.popBackStack() }) }
-            composable<TagEditorRoute> { TagEditorScreen(onBack = { nav.popBackStack() }) }
-            composable<LyricsEditorRoute> { LyricsEditorScreen(onBack = { nav.popBackStack() }) }
         }
     }
 }

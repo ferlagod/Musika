@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -16,6 +17,7 @@ import com.ferlagod.musika.domain.model.RepeatMode
 import com.ferlagod.musika.domain.playback.PlayTracksResult
 import com.ferlagod.musika.domain.playback.PlaybackController
 import com.ferlagod.musika.domain.playback.PlaybackState
+import com.ferlagod.musika.domain.playback.AudioFormatInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -176,10 +178,40 @@ class MediaControllerPlaybackController @Inject constructor(
             durationMs = p.duration.takeIf { it != C.TIME_UNSET } ?: 0L,
             repeatMode = repeatModeFromPlayer(p.repeatMode),
             shuffleEnabled = p.shuffleModeEnabled,
+            previousIndex = p.previousMediaItemIndex.takeIf { it != C.INDEX_UNSET },
+            previousTrackId = p.previousMediaItemIndex.trackIdAt(p),
+            nextIndex = p.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET },
+            nextTrackId = p.nextMediaItemIndex.trackIdAt(p),
+            audioFormat = audioFormatOf(p),
         )
     }
 
     private companion object {
         const val TAG = "PlaybackController"
+    }
+
+    private fun Int.trackIdAt(p: Player): Long? =
+        takeIf { it != C.INDEX_UNSET && it < p.mediaItemCount }?.let { MediaIds.trackIdOf(p.getMediaItemAt(it).mediaId) }
+
+    /** Formato de la pista de audio seleccionada; los campos desconocidos quedan a null. */
+    private fun audioFormatOf(p: Player): AudioFormatInfo? {
+        if (!p.isCommandAvailable(Player.COMMAND_GET_TRACKS)) return null
+        val format = p.currentTracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+            ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let(g::getTrackFormat) }
+            ?: return null
+        val bitDepth = when (format.pcmEncoding) {
+            C.ENCODING_PCM_8BIT -> 8
+            C.ENCODING_PCM_16BIT, C.ENCODING_PCM_16BIT_BIG_ENDIAN -> 16
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 24
+            C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> 32
+            else -> null
+        }
+        return AudioFormatInfo(
+            mimeType = format.sampleMimeType,
+            sampleRateHz = format.sampleRate.takeIf { it != Format.NO_VALUE && it > 0 },
+            bitDepth = bitDepth,
+            bitrate = (format.averageBitrate.takeIf { it > 0 } ?: format.bitrate.takeIf { it > 0 }),
+        )
     }
 }

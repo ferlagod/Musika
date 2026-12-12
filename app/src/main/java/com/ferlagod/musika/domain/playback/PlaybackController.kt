@@ -70,6 +70,24 @@ data class PlaybackState(
     val durationMs: Long = 0,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val shuffleEnabled: Boolean = false,
+    /**
+     * Pistas que sonarían con «anterior» / «siguiente», teniendo en cuenta aleatorio y repetir
+     * (null si no hay). Las usa el carrusel de carátulas para previsualizarlas.
+     */
+    val previousIndex: Int? = null,
+    val previousTrackId: Long? = null,
+    val nextIndex: Int? = null,
+    val nextTrackId: Long? = null,
+    /** Formato real que decodifica el reproductor (null hasta que se conoce). */
+    val audioFormat: AudioFormatInfo? = null,
+)
+
+/** Datos técnicos del audio que suena, tal como los lee el reproductor. */
+data class AudioFormatInfo(
+    val mimeType: String?,
+    val sampleRateHz: Int?,
+    val bitDepth: Int?,
+    val bitrate: Int?,
 )
 
 enum class PlayTracksResult { SUCCESS, QUEUE_LIMIT_REACHED, NOT_CONNECTED, EMPTY }

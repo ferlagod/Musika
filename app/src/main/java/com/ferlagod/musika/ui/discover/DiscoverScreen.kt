@@ -137,7 +137,7 @@ fun DiscoverScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(28.dp),
+            shape = MaterialTheme.shapes.extraLarge,
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -309,7 +309,7 @@ private fun Recommendations(
 @Composable
 private fun ArtistCard(artist: DiscoveredItem.Artist, onClick: () -> Unit) {
     Column(
-        Modifier.width(128.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        Modifier.width(128.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ArtistAvatar(artist.name, 120.dp)
@@ -326,11 +326,11 @@ private const val NEW_TRACKS_PREVIEW = 8
 /** Tarjeta cuadrada de un mix: carátula de la canción semilla con el nombre del mix encima. */
 @Composable
 private fun MixCard(mix: DiscoveredItem.Playlist, onClick: () -> Unit) {
-    Column(Modifier.width(160.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)) {
+    Column(Modifier.width(160.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick)) {
         Box(Modifier.size(160.dp)) {
             RemoteArtwork(mix.artworkUrl, Modifier.fillMaxSize())
             Box(
-                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(
+                Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(
                     Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)),
                 ),
             )
@@ -368,7 +368,7 @@ fun Initials(name: String, size: Dp) {
 @Composable
 fun RemoteArtwork(url: String?, modifier: Modifier = Modifier) {
     Box(
-        modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))

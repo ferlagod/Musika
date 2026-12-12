@@ -29,6 +29,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private data class NeighborIds(
+    val previousIndex: Int?, val previousId: Long?,
+    val currentIndex: Int, val currentId: Long?,
+    val nextIndex: Int?, val nextId: Long?,
+)
+
+/** Página del carrusel de carátulas: posición en la cola y carátula de esa pista. */
+data class ArtworkPage(val queueIndex: Int, val uri: String?)
+
+data class ArtworkPages(val previous: ArtworkPage?, val current: ArtworkPage?, val next: ArtworkPage?) {
+    val pages: List<ArtworkPage> get() = listOfNotNull(previous, current, next)
+    val currentPage: Int get() = if (previous != null) 1 else 0
+}
+
 sealed interface LyricsState {
     data object Loading : LyricsState
     data class Loaded(val lyrics: Lyrics) : LyricsState
@@ -57,6 +71,37 @@ class PlayerViewModel @Inject constructor(
     ) { id, tracks -> id?.let { tracks.firstOrNull { t -> t.id == id } } }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Carátulas del carrusel: anterior, actual y siguiente según el orden real de reproducción
+     * (aleatorio y repetir incluidos). Solo tres páginas aunque la cola tenga miles de pistas.
+     */
+    val artworkPages: StateFlow<ArtworkPages> = combine(
+        playback.state.map { NeighborIds(it.previousIndex, it.previousTrackId, it.currentIndex, it.currentTrackId, it.nextIndex, it.nextTrackId) }
+            .distinctUntilChanged(),
+        library.observeTracks(),
+    ) { n, tracks ->
+        fun uriOf(id: Long?) = id?.let { tracks.firstOrNull { t -> t.id == it }?.contentUri }
+        ArtworkPages(
+            previous = n.previousIndex?.takeIf { it != n.currentIndex }?.let { ArtworkPage(it, uriOf(n.previousId)) },
+            current = ArtworkPage(n.currentIndex, uriOf(n.currentId)),
+            next = n.nextIndex?.takeIf { it != n.currentIndex }?.let { ArtworkPage(it, uriOf(n.nextId)) },
+        )
+    }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ArtworkPages(null, null, null))
+
+    /** Píldora de formato: `FLAC · 24 bit · 96 kHz`, `MP3 · 320 kbps`... */
+    val qualityLabel: StateFlow<String?> = combine(
+        playback.state.map { it.audioFormat }.distinctUntilChanged(),
+        currentTrack,
+    ) { format, track ->
+        track?.let { AudioQuality.label(it.mimeType, format, it.sizeBytes, it.durationMs) }
+    }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun skipToIndex(index: Int) = playback.skipToIndex(index)
 
     val isCurrentLiked: StateFlow<Boolean> = combine(
         playback.state.map { it.currentTrackId }.distinctUntilChanged(),

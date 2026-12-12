@@ -165,13 +165,13 @@ private fun QuickGrid(tiles: List<QuickTile>) {
                 row.forEach { tile ->
                     Surface(
                         onClick = tile.onClick,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                Modifier.padding(8.dp).size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp)),
+                                Modifier.padding(8.dp).size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
                                 contentAlignment = Alignment.Center,
                             ) { Icon(tile.icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp)) }
                             Text(
@@ -204,9 +204,9 @@ private fun HomeSection(title: String, action: String? = null, onAction: () -> U
 
 @Composable
 private fun QueueCard(q: HomeQueue, onClick: () -> Unit) {
-    Column(Modifier.width(144.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
+    Column(Modifier.width(144.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
         Box {
-            Artwork(q.currentTrack.contentUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp), iconSize = 40.dp)
+            Artwork(q.currentTrack.contentUri, Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.medium, iconSize = 40.dp)
             Box(
                 Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp)
                     .background(Color.Black.copy(alpha = 0.55f), CircleShape),
@@ -229,8 +229,8 @@ private fun QueueCard(q: HomeQueue, onClick: () -> Unit) {
 
 @Composable
 private fun TrackCard(track: LocalTrack, onClick: () -> Unit) {
-    Column(Modifier.width(136.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
-        Artwork(track.contentUri, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp), iconSize = 40.dp)
+    Column(Modifier.width(136.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
+        Artwork(track.contentUri, Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.medium, iconSize = 40.dp)
         Spacer(Modifier.height(8.dp))
         Text(track.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(

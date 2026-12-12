@@ -11,6 +11,19 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.luminance
+import com.ferlagod.musika.ui.theme.tabular
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -142,23 +155,17 @@ fun NowPlayingScreen(
     // Se lee solo dentro de la barra y la letra: así el resto de la pantalla no se recompone cada 250 ms
     val positionState = vm.positionUpdates().collectAsStateWithLifecycle(state.positionMs)
     val position = { positionState.value }
+    val pages by vm.artworkPages.collectAsStateWithLifecycle()
+    val quality by vm.qualityLabel.collectAsStateWithLifecycle()
     var showLyrics by rememberSaveable { mutableStateOf(false) }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     PlayerColors(palette) {
+        Box(Modifier.fillMaxSize()) {
+        ImmersiveBackground(track?.contentUri, palette, isPlaying = state.showPause, dark = dark)
         Column(
             Modifier
                 .fillMaxSize()
-                .drawBehind {
-                    drawRect(Brush.verticalGradient(0f to palette.primary, 0.6f to palette.secondary, 1f to palette.secondary))
-                    // Halo suave del acento arriba a la izquierda: da profundidad sin parecer un degradado plano
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(palette.accent.copy(alpha = 0.22f), Color.Transparent),
-                            center = Offset(size.width * 0.15f, size.height * 0.12f),
-                            radius = size.maxDimension * 0.6f,
-                        ),
-                    )
-                }
                 .systemBarsPadding()
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -182,11 +189,11 @@ fun NowPlayingScreen(
                     if (lyricsVisible) {
                         LyricsPanel(lyrics, position, onSeek = vm::seekTo, onPickFolder = vm::setLyricsFolder, onWrite = { track?.let { onEditLyrics(it.id) } })
                     } else {
-                        SwipeableArtwork(
-                            uri = track?.contentUri,
+                        ArtworkPager(
+                            pages = pages,
+                            fallbackUri = track?.contentUri,
                             isPlaying = state.showPause,
-                            onNext = vm::next,
-                            onPrevious = vm::previous,
+                            onSkipTo = vm::skipToIndex,
                         )
                     }
                 }
@@ -226,7 +233,9 @@ fun NowPlayingScreen(
                 }
             }
 
-            SeekBar(position, state.durationMs, onSeek = vm::seekTo)
+            WavySeekBar(position, state.durationMs, isPlaying = state.showPause, onSeek = vm::seekTo) {
+                quality?.let { QualityBadge(it) }
+            }
 
             // Controles de transporte
             Row(
@@ -288,7 +297,27 @@ fun NowPlayingScreen(
                 ) { queue?.let { onOpenQueue(it.id) } }
             }
         }
+        }
     }
+}
+
+/** Píldora discreta con el formato real del archivo; «Lossless» destaca con borde. */
+@Composable
+private fun QualityBadge(label: String) {
+    val lossless = AudioQuality.isLossless(label)
+    val color = MaterialTheme.colorScheme.onSurface
+    Text(
+        label,
+        style = MaterialTheme.typography.labelSmall.tabular,
+        fontWeight = if (lossless) FontWeight.Bold else FontWeight.Medium,
+        color = color.copy(alpha = if (lossless) 0.95f else 0.75f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .background(color.copy(alpha = 0.12f), MaterialTheme.shapes.extraSmall)
+            .then(if (lossless) Modifier.border(1.dp, color.copy(alpha = 0.35f), MaterialTheme.shapes.extraSmall) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
 }
 
 /**
@@ -364,60 +393,65 @@ private fun TopBar(
 }
 
 /**
- * Carátula grande con sombra. Se encoge con un muelle al pausar (como Apple Music) y se arrastra
- * a los lados para pasar a la canción siguiente o anterior (como YouTube Music).
+ * Carrusel de carátulas sincronizado con la cola: deslizar enseña la carátula anterior o siguiente
+ * (con escala y profundidad) y, al soltar, salta a esa pista. Solo hay tres páginas (anterior,
+ * actual, siguiente según el orden real con aleatorio), así que da igual el tamaño de la cola.
+ * La carátula se encoge con un muelle al pausar, como en Apple Music.
  */
 @Composable
-private fun SwipeableArtwork(uri: String?, isPlaying: Boolean, onNext: () -> Unit, onPrevious: () -> Unit) {
+private fun ArtworkPager(pages: ArtworkPages, fallbackUri: String?, isPlaying: Boolean, onSkipTo: (Int) -> Unit) {
     val scale by animateFloatAsState(
         if (isPlaying) 1f else 0.84f,
         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "artScale",
     )
     val elevation by animateDpAsState(if (isPlaying) 28.dp else 10.dp, label = "artShadow")
-    val offsetX = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val thresholdPx = with(LocalDensity.current) { 96.dp.toPx() }
+    val shared = LocalSharedArtwork.current
+    DisposableEffect(shared) { onDispose { shared?.clear() } }
+
+    // Lo que se ve y la página en la que está cambian juntos, así no asoma la carátula equivocada
+    var shown by remember { mutableStateOf(pages) }
+    val pagerState = rememberPagerState(initialPage = pages.currentPage) { shown.pages.size.coerceAtLeast(1) }
+    LaunchedEffect(pages) {
+        shown = pages
+        pagerState.scrollToPage(pages.currentPage)
+    }
+    val latest by rememberUpdatedState(shown)
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { page ->
+            val s = latest
+            if (page != s.currentPage) s.pages.getOrNull(page)?.let { onSkipTo(it.queueIndex) }
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight)
-        Box(
-            Modifier
-                .size(side)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            val dx = offsetX.value
-                            scope.launch {
-                                if (abs(dx) > thresholdPx) {
-                                    if (dx < 0) onNext() else onPrevious()
-                                    offsetX.snapTo(-dx.coerceIn(-thresholdPx, thresholdPx) * 0.6f)
-                                }
-                                offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
-                            }
-                        },
-                        onDragCancel = { scope.launch { offsetX.animateTo(0f) } },
-                    ) { change, drag ->
-                        change.consume()
-                        scope.launch { offsetX.snapTo(offsetX.value + drag) }
-                    }
-                }
-                .graphicsLayer {
-                    translationX = offsetX.value
-                    alpha = 1f - (abs(offsetX.value) / (size.width * 1.5f)).coerceIn(0f, 0.6f)
-                    scaleX = scale
-                    scaleY = scale
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            AnimatedContent(uri, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "art") { u ->
+        HorizontalPager(
+            state = pagerState,
+            // Todo el alto disponible: si el carrusel midiera lo que la carátula, recortaría su sombra
+            modifier = Modifier.fillMaxSize(),
+            pageSpacing = 24.dp,
+            beyondViewportPageCount = 1,
+            userScrollEnabled = shown.pages.size > 1,
+        ) { page ->
+            val uri = shown.pages.getOrNull(page)?.uri ?: fallbackUri.takeIf { shown.pages.isEmpty() }
+            val isCurrent = page == shown.currentPage
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Artwork(
-                    u,
+                    uri,
                     Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(elevation, RoundedCornerShape(14.dp), ambientColor = Color.Black, spotColor = Color.Black),
-                    RoundedCornerShape(14.dp),
+                        .size(side)
+                        .graphicsLayer {
+                            // Profundidad: las vecinas más pequeñas y tenues según se alejan del centro
+                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).let(::abs).coerceIn(0f, 1f)
+                            val depth = 1f - 0.16f * offset
+                            scaleX = scale * depth
+                            scaleY = scale * depth
+                            alpha = (1f - 0.45f * offset) * if (!isCurrent || shared?.showFull != false) 1f else 0f
+                        }
+                        .then(if (isCurrent) Modifier.sharedFullArtwork(shared) else Modifier)
+                        .shadow(elevation, MaterialTheme.shapes.large, ambientColor = Color.Black, spotColor = Color.Black),
+                    MaterialTheme.shapes.large,
                     iconSize = 96.dp,
                 )
             }
@@ -449,7 +483,7 @@ private fun QuickAction(
         Icon(icon, null, tint = if (enabled) tint else tint.copy(alpha = 0.38f), modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(4.dp))
         Text(
-            badge ?: label, style = MaterialTheme.typography.labelSmall, color = if (enabled) tint else tint.copy(alpha = 0.38f),
+            badge ?: label, style = MaterialTheme.typography.labelSmall.let { if (badge != null) it.tabular else it }, color = if (enabled) tint else tint.copy(alpha = 0.38f),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
         )
@@ -517,55 +551,6 @@ private fun ToggleIcon(icon: ImageVector, label: String, active: Boolean, onClic
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SeekBar(position: () -> Long, durationMs: Long, onSeek: (Long) -> Unit) {
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val duration = durationMs.coerceAtLeast(1)
-    val fraction = dragging ?: (position().toFloat() / duration).coerceIn(0f, 1f)
-    val sliderColors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.onSurface,
-        activeTrackColor = MaterialTheme.colorScheme.onSurface,
-        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-        disabledActiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-        disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-    )
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Slider(
-            value = fraction,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { onSeek((it * duration).toLong()) }
-                dragging = null
-            },
-            enabled = durationMs > 0,
-            colors = sliderColors,
-            thumb = {
-                val size by animateDpAsState(if (dragging != null) 18.dp else 12.dp, label = "thumb")
-                Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(size).background(MaterialTheme.colorScheme.onSurface, CircleShape))
-                }
-            },
-            track = { sliderState ->
-                SliderDefaults.Track(
-                    sliderState = sliderState,
-                    modifier = Modifier.height(3.dp),
-                    colors = sliderColors,
-                    thumbTrackGapSize = 0.dp,
-                    drawStopIndicator = null,
-                )
-            },
-        )
-        Row(Modifier.fillMaxWidth()) {
-            Text(
-                formatDuration((fraction * duration).toLong()), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
-            )
-            Text(formatDuration(durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 @Composable
 private fun LyricsPanel(
     state: LyricsState,
@@ -609,17 +594,37 @@ private fun LyricsPanel(
 }
 
 
+/**
+ * Letra sincronizada al estilo Apple Music: la línea activa grande y nítida, las demás atenuadas y
+ * (Android 12+) desenfocadas según su distancia. Los bordes superior e inferior se funden con el
+ * fondo. Al desplazar a mano todo se ve nítido y la letra deja de seguir la canción unos segundos.
+ */
 @Composable
 private fun SyncedLyrics(lyrics: Lyrics.Synced, position: () -> Long, onSeek: (Long) -> Unit) {
     // Solo cambia (y recompone) al pasar de línea, no con cada tic de posición
     val current by remember(lyrics) { derivedStateOf { lyrics.indexAt(position()) } }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Con el relleno superior de 1/3, desplazarse a la línea la deja a esa altura.
-        // No se mueve mientras el usuario arrastra la lista.
-        LaunchedEffect(current) {
-            if (!dragged && current >= 0) listState.animateScrollToItem(current)
+    // Modo manual: mientras arrastra y 3 s después
+    var manual by remember { mutableStateOf(false) }
+    LaunchedEffect(dragged) {
+        if (dragged) manual = true else if (manual) { delay(3_000); manual = false }
+    }
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 0.14f to Color.Black, 0.86f to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
+    ) {
+        // Con el relleno superior de 1/3, desplazarse a la línea la deja a esa altura
+        LaunchedEffect(current, manual) {
+            if (!manual && current >= 0) listState.animateScrollToItem(current)
         }
         LazyColumn(
             state = listState,
@@ -628,10 +633,14 @@ private fun SyncedLyrics(lyrics: Lyrics.Synced, position: () -> Long, onSeek: (L
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             itemsIndexed(lyrics.lines) { i, line ->
-                // Estilo Apple Music: grande, en negrita, alineada a la izquierda; las demás atenuadas
                 val active = i == current
-                val alpha by animateFloatAsState(if (active) 1f else 0.35f, label = "alpha")
+                val distance = if (current < 0) 0 else abs(i - current)
+                val alpha by animateFloatAsState(if (active || manual) 1f else (0.42f - 0.06f * distance).coerceAtLeast(0.18f), label = "alpha")
                 val scale by animateFloatAsState(if (active) 1.04f else 1f, label = "scale")
+                val blur by animateDpAsState(
+                    if (!BlurLyrics || active || manual) 0.dp else (1.2f * distance.coerceAtMost(4)).dp,
+                    label = "blur",
+                )
                 Text(
                     line.text.ifBlank { "♪" },
                     style = MaterialTheme.typography.headlineSmall,
@@ -641,14 +650,18 @@ private fun SyncedLyrics(lyrics: Lyrics.Synced, position: () -> Long, onSeek: (L
                     modifier = Modifier
                         .fillMaxWidth()
                         .graphicsLayer {
-                            this.alpha = alpha
+                            this.alpha = if (manual && !active) 0.75f * alpha else alpha
                             scaleX = scale
                             scaleY = scale
                             transformOrigin = TransformOrigin(0f, 0.5f)
                         }
+                        .then(if (blur > 0.dp) Modifier.blur(blur, BlurredEdgeTreatment.Unbounded) else Modifier)
                         .clickable { onSeek(line.timeMs) },
                 )
             }
         }
     }
 }
+
+/** El desenfoque de las líneas inactivas necesita RenderEffect (Android 12+). */
+private val BlurLyrics = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S

@@ -150,6 +150,10 @@
     <string name="settings_rescan_desc">Normalmente no hace falta: la biblioteca se actualiza sola</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_version">Versión %1$s</string>
+    <string name="settings_pure_black">Negro puro</string>
+    <string name="settings_pure_black_desc">Fondo #000000 en el tema oscuro: ahorra batería en pantallas OLED</string>
+    <string name="settings_artwork_accent">Color de la carátula</string>
+    <string name="settings_artwork_accent_desc">El color de acento de toda la app sigue a la canción que suena</string>
     <string name="notification_channel_playback">Reproducción</string>
     <string name="developer_title">Desarrollador</string>
     <string name="developer_name" translatable="false">Fernando Lago (ferlagod)</string>

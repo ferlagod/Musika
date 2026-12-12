@@ -26,6 +26,8 @@ class SettingsRepositoryImpl @Inject constructor(
         AppSettings(
             themeMode = p[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
             dynamicColor = p[DYNAMIC] ?: false,
+            pureBlack = p[PURE_BLACK] ?: false,
+            artworkAccent = p[ARTWORK_ACCENT] ?: false,
             lyricsTreeUri = p[LYRICS_TREE],
             lastFmApiKey = p[LASTFM_KEY],
             downloadNoticeAccepted = p[DOWNLOAD_NOTICE] ?: false,
@@ -38,6 +40,14 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setDynamicColor(enabled: Boolean) {
         dataStore.edit { it[DYNAMIC] = enabled }
+    }
+
+    override suspend fun setPureBlack(enabled: Boolean) {
+        dataStore.edit { it[PURE_BLACK] = enabled }
+    }
+
+    override suspend fun setArtworkAccent(enabled: Boolean) {
+        dataStore.edit { it[ARTWORK_ACCENT] = enabled }
     }
 
     override suspend fun setLyricsTreeUri(uri: String?) {
@@ -96,6 +106,8 @@ class SettingsRepositoryImpl @Inject constructor(
         val GAPLESS_ALBUMS = booleanPreferencesKey("gapless_albums")
         val THEME = stringPreferencesKey("theme_mode")
         val DYNAMIC = booleanPreferencesKey("dynamic_color")
+        val PURE_BLACK = booleanPreferencesKey("pure_black")
+        val ARTWORK_ACCENT = booleanPreferencesKey("artwork_accent")
         val LYRICS_TREE = stringPreferencesKey("lyrics_tree_uri")
         val LASTFM_KEY = stringPreferencesKey("lastfm_api_key")
         val DOWNLOAD_NOTICE = booleanPreferencesKey("download_notice_accepted")
