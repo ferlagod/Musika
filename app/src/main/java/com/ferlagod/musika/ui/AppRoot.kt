@@ -91,9 +91,16 @@ import com.ferlagod.musika.ui.navigation.HomeRoute
 import com.ferlagod.musika.ui.navigation.SearchRoute
 import com.ferlagod.musika.ui.search.SearchScreen
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import com.ferlagod.musika.ui.navigation.QueueDetailRoute
 import com.ferlagod.musika.ui.navigation.QueuesRoute
 import com.ferlagod.musika.ui.navigation.SettingsRoute
@@ -160,6 +167,27 @@ private val topLevels = listOf(
     TopLevel(QueuesRoute, QueuesRoute::class, R.string.tab_queues, Icons.AutoMirrored.Filled.QueueMusic, Icons.AutoMirrored.Outlined.QueueMusic),
     TopLevel(DiscoverRoute, DiscoverRoute::class, R.string.tab_discover, Icons.Default.Explore, Icons.Outlined.Explore),
 )
+
+private const val NavSlideMs = 300
+private const val TabFadeMs = 180
+private val NavEasing = FastOutSlowInEasing
+
+/** Cambio entre dos pestañas distintas de la barra inferior (no una subpantalla). */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
+    val from = topLevels.firstOrNull { initialState.destination.hasRoute(it.routeClass) } ?: return false
+    val to = topLevels.firstOrNull { targetState.destination.hasRoute(it.routeClass) } ?: return false
+    return from != to
+}
+
+/**
+ * Destino con fondo opaco: durante el deslizamiento una pantalla tapa a la otra por completo.
+ * Las pantallas no pintan fondo propio (lo pone [PlayerSheetScaffold]).
+ */
+private inline fun <reified T : Any> NavGraphBuilder.screen(
+    noinline content: @Composable (NavBackStackEntry) -> Unit,
+) = composable<T> { entry ->
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content(entry) }
+}
 
 @Composable
 fun AppRoot(vm: AppViewModel = hiltViewModel()) {
@@ -342,26 +370,41 @@ private fun MainScaffold(appVm: AppViewModel) {
                 )
             },
         ) { padding ->
-            // Transiciones cortas (la predeterminada es un fundido de 700 ms, que hace la app lenta)
+            // Transiciones simples: la pantalla nueva entra deslizándose desde la derecha sobre la
+            // anterior, que se desplaza un poco (paralaje) sin desvanecerse; al volver ocurre lo
+            // contrario. Como cada pantalla es opaca, nunca se ven dos a medias ni el fondo vacío.
+            // Entre pestañas de la barra inferior basta un fundido breve.
             NavHost(
                 nav,
                 startDestination = HomeRoute,
                 modifier = Modifier.fillMaxSize().padding(padding),
-                enterTransition = { fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 0.97f) },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(220, delayMillis = 40)) + scaleIn(tween(260), initialScale = 1.03f) },
-                popExitTransition = { fadeOut(tween(120)) },
+                enterTransition = {
+                    if (isTabSwitch()) fadeIn(tween(TabFadeMs))
+                    else slideInHorizontally(tween(NavSlideMs, easing = NavEasing)) { it }
+                },
+                exitTransition = {
+                    if (isTabSwitch()) fadeOut(tween(TabFadeMs))
+                    else slideOutHorizontally(tween(NavSlideMs, easing = NavEasing)) { -it / 4 }
+                },
+                popEnterTransition = {
+                    if (isTabSwitch()) fadeIn(tween(TabFadeMs))
+                    else slideInHorizontally(tween(NavSlideMs, easing = NavEasing)) { -it / 4 }
+                },
+                popExitTransition = {
+                    if (isTabSwitch()) fadeOut(tween(TabFadeMs))
+                    else slideOutHorizontally(tween(NavSlideMs, easing = NavEasing)) { it }
+                },
             ) {
-                composable<SearchRoute> {
+                screen<SearchRoute> {
                     SearchScreen(
                         libraryNav,
                         onBack = { nav.popBackStack() },
                         onOpenFolder = { volume, path -> nav.navigate(FolderRoute(volume, path)) },
                     )
                 }
-                composable<HomeRoute> { HomeScreen(homeNav) }
-                composable<LibraryRoute> { entry -> LibraryScreen(libraryNav, initialPage = entry.toRoute<LibraryRoute>().page) }
-                composable<FolderRoute> { entry ->
+                screen<HomeRoute> { HomeScreen(homeNav) }
+                screen<LibraryRoute> { entry -> LibraryScreen(libraryNav, initialPage = entry.toRoute<LibraryRoute>().page) }
+                screen<FolderRoute> { entry ->
                     val route = entry.toRoute<FolderRoute>()
                     FoldersScreen(
                         nav = libraryNav,
@@ -369,14 +412,14 @@ private fun MainScaffold(appVm: AppViewModel) {
                         onBack = if (route.volume != null) ({ nav.popBackStack() }) else null,
                     )
                 }
-                composable<QueuesRoute> { QueuesScreen(onOpenQueue = { nav.navigate(QueueDetailRoute(it)) }) }
-                composable<QueueDetailRoute> { QueueDetailScreen(libraryNav, onBack = { nav.popBackStack() }) }
-                composable<AlbumRoute> { AlbumScreen(libraryNav, onBack = { nav.popBackStack() }) }
-                composable<ArtistRoute> { ArtistScreen(libraryNav, onBack = { nav.popBackStack() }) }
-                composable<GenreRoute> { GenreScreen(libraryNav, onBack = { nav.popBackStack() }) }
-                composable<FavoritesRoute> { FavoritesScreen(libraryNav, onBack = { nav.popBackStack() }) }
-                composable<PlaylistRoute> { PlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
-                composable<SettingsRoute> {
+                screen<QueuesRoute> { QueuesScreen(onOpenQueue = { nav.navigate(QueueDetailRoute(it)) }) }
+                screen<QueueDetailRoute> { QueueDetailScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<AlbumRoute> { AlbumScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<ArtistRoute> { ArtistScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<GenreRoute> { GenreScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<FavoritesRoute> { FavoritesScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<PlaylistRoute> { PlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<SettingsRoute> {
                     SettingsScreen(
                         onBack = { nav.popBackStack() },
                         onOpenEqualizer = { nav.navigate(EqualizerRoute) },
@@ -386,22 +429,22 @@ private fun MainScaffold(appVm: AppViewModel) {
                         onOpenStats = { nav.navigate(StatsRoute) },
                     )
                 }
-                composable<DuplicatesRoute> { DuplicatesScreen(onBack = { nav.popBackStack() }) }
-                composable<EqualizerRoute> { EqualizerScreen(onBack = { nav.popBackStack() }) }
-                composable<DiscoverRoute> {
+                screen<DuplicatesRoute> { DuplicatesScreen(onBack = { nav.popBackStack() }) }
+                screen<EqualizerRoute> { EqualizerScreen(onBack = { nav.popBackStack() }) }
+                screen<DiscoverRoute> {
                     DiscoverScreen(
                         onOpenArtist = { name, seed -> nav.navigate(DiscoverArtistRoute(name, seed)) },
                         onOpenPlaylist = { url, title, subtitle, art -> nav.navigate(DiscoverPlaylistRoute(url, title, subtitle, art)) },
                         onOpenDownloads = { nav.navigate(DownloadsRoute) },
                     )
                 }
-                composable<DiscoverArtistRoute> { DiscoverArtistScreen(onBack = { nav.popBackStack() }) }
-                composable<DiscoverPlaylistRoute> { DiscoverPlaylistScreen(onBack = { nav.popBackStack() }) }
-                composable<DownloadsRoute> { DownloadsScreen(onBack = { nav.popBackStack() }) }
-                composable<TagEditorRoute> { TagEditorScreen(onBack = { nav.popBackStack() }) }
-                composable<LyricsEditorRoute> { LyricsEditorScreen(onBack = { nav.popBackStack() }) }
-                composable<ExcludedFoldersRoute> { ExcludedFoldersScreen(onBack = { nav.popBackStack() }) }
-                composable<StatsRoute> {
+                screen<DiscoverArtistRoute> { DiscoverArtistScreen(onBack = { nav.popBackStack() }) }
+                screen<DiscoverPlaylistRoute> { DiscoverPlaylistScreen(onBack = { nav.popBackStack() }) }
+                screen<DownloadsRoute> { DownloadsScreen(onBack = { nav.popBackStack() }) }
+                screen<TagEditorRoute> { TagEditorScreen(onBack = { nav.popBackStack() }) }
+                screen<LyricsEditorRoute> { LyricsEditorScreen(onBack = { nav.popBackStack() }) }
+                screen<ExcludedFoldersRoute> { ExcludedFoldersScreen(onBack = { nav.popBackStack() }) }
+                screen<StatsRoute> {
                     com.ferlagod.musika.ui.stats.StatsScreen(
                         onBack = { nav.popBackStack() },
                         onOpenAlbum = { nav.navigate(AlbumRoute(it)) },
