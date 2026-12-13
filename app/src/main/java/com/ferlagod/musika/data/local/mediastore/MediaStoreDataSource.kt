@@ -49,13 +49,26 @@ class MediaStoreDataSource @Inject constructor(
 
     fun queryTracks(): List<LocalTrack> = try {
         val genresById = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) queryLegacyGenres() else emptyMap()
-        resolver.query(collection, projection(), SELECTION, null, SORT)?.use { c ->
+        resolver.query(collection, projection(), selection(), null, SORT)?.use { c ->
             readTracks(c, genresById)
         } ?: emptyList()
     } catch (e: SecurityException) {
         Log.w(TAG, "Sin permiso para leer MediaStore", e)
         emptyList()
     }
+
+    /**
+     * Solo música de la carpeta `Music/` de cada volumen: nada de audios de WhatsApp, grabaciones,
+     * tonos... En Android 8-9 no hay RELATIVE_PATH y se filtra al leer ([isInMusicFolder]).
+     */
+    private fun selection(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "$SELECTION AND ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE '$MUSIC_DIR/%'"
+        } else {
+            SELECTION
+        }
+
+    private fun isInMusicFolder(relPath: String): Boolean = relPath.startsWith("$MUSIC_DIR/", ignoreCase = true)
 
     private fun projection(): Array<String> = buildList {
         add(MediaStore.Audio.Media._ID)
@@ -117,6 +130,7 @@ class MediaStoreDataSource @Inject constructor(
             } else {
                 MediaPaths.fromAbsolutePath(c.str(iData).orEmpty())
             }
+            if (!isInMusicFolder(relPath)) continue
             // TRACK codifica disco*1000 + pista en muchos dispositivos
             val rawTrack = c.intOrNull(iTrack)
             val discFromTrack = rawTrack?.takeIf { it >= 1000 }?.div(1000)
@@ -182,6 +196,8 @@ class MediaStoreDataSource @Inject constructor(
         const val UNKNOWN_ARTIST = "Artista desconocido"
         const val UNKNOWN_ALBUM = "Álbum desconocido"
         private const val SELECTION = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        /** Carpeta de música de cada volumen (`Environment.DIRECTORY_MUSIC`). */
+        private const val MUSIC_DIR = "Music"
         private const val SORT = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
     }
 }
