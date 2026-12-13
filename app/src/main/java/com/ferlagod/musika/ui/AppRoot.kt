@@ -92,7 +92,10 @@ import com.ferlagod.musika.ui.navigation.SearchRoute
 import com.ferlagod.musika.ui.search.SearchScreen
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -168,9 +171,40 @@ private val topLevels = listOf(
     TopLevel(DiscoverRoute, DiscoverRoute::class, R.string.tab_discover, Icons.Default.Explore, Icons.Outlined.Explore),
 )
 
-private const val NavSlideMs = 300
-private const val TabFadeMs = 180
-private val NavEasing = FastOutSlowInEasing
+/** Curva «emphasized decelerate»: arranca con decisión y se posa suavemente. */
+private val NavEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private const val NavMs = 300
+private const val NavBackMs = 250
+private const val NavFadeInMs = 210
+private const val NavFadeInDelayMs = 60
+private const val NavFadeOutMs = 90
+/** Desplazamiento del eje X: una fracción pequeña del ancho, suficiente para dar dirección. */
+private const val NavAxisOffset = 0.08f
+
+private fun tabEnter(): EnterTransition =
+    fadeIn(tween(NavFadeInMs, delayMillis = NavFadeInDelayMs, easing = LinearEasing))
+
+private fun tabExit(): ExitTransition = fadeOut(tween(NavFadeOutMs, easing = LinearEasing))
+
+private fun axisEnter(forward: Boolean): EnterTransition =
+    slideInHorizontally(tween(if (forward) NavMs else NavBackMs, easing = NavEasing)) { w ->
+        val d = (w * NavAxisOffset).toInt()
+        if (forward) d else -d
+    } + fadeIn(tween(NavFadeInMs, delayMillis = NavFadeInDelayMs, easing = LinearEasing))
+
+private fun axisExit(forward: Boolean): ExitTransition =
+    slideOutHorizontally(tween(if (forward) NavMs else NavBackMs, easing = NavEasing)) { w ->
+        val d = (w * NavAxisOffset).toInt()
+        if (forward) -d else d
+    } + fadeOut(tween(NavFadeOutMs, easing = LinearEasing))
+
+private fun predictiveAxisEnter(): EnterTransition =
+    slideInHorizontally(tween(NavBackMs, easing = LinearEasing)) { w -> -(w * NavAxisOffset).toInt() } +
+        fadeIn(tween(NavBackMs, easing = LinearEasing))
+
+private fun predictiveAxisExit(): ExitTransition =
+    slideOutHorizontally(tween(NavBackMs, easing = LinearEasing)) { w -> (w * NavAxisOffset).toInt() } +
+        fadeOut(tween(NavBackMs, easing = LinearEasing))
 
 /** Cambio entre dos pestañas distintas de la barra inferior (no una subpantalla). */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
@@ -370,29 +404,22 @@ private fun MainScaffold(appVm: AppViewModel) {
                 )
             },
         ) { padding ->
-            // Transiciones simples: la pantalla nueva entra deslizándose desde la derecha sobre la
-            // anterior, que se desplaza un poco (paralaje) sin desvanecerse; al volver ocurre lo
-            // contrario. Como cada pantalla es opaca, nunca se ven dos a medias ni el fondo vacío.
-            // Entre pestañas de la barra inferior basta un fundido breve.
+            // Igual que Mis Podcast: entre pestañas, fundido cruzado; en el resto, eje X corto
+            // (una fracción pequeña del ancho) con fundido, más rápido al volver. El gesto de
+            // atrás predictivo usa curvas lineales para que la transición siga al dedo.
             NavHost(
                 nav,
                 startDestination = HomeRoute,
                 modifier = Modifier.fillMaxSize().padding(padding),
-                enterTransition = {
-                    if (isTabSwitch()) fadeIn(tween(TabFadeMs))
-                    else slideInHorizontally(tween(NavSlideMs, easing = NavEasing)) { it }
+                enterTransition = { if (isTabSwitch()) tabEnter() else axisEnter(forward = true) },
+                exitTransition = { if (isTabSwitch()) tabExit() else axisExit(forward = true) },
+                popEnterTransition = { if (isTabSwitch()) tabEnter() else axisEnter(forward = false) },
+                popExitTransition = { if (isTabSwitch()) tabExit() else axisExit(forward = false) },
+                predictivePopEnterTransition = {
+                    if (isTabSwitch()) fadeIn(tween(NavBackMs, easing = LinearEasing)) else predictiveAxisEnter()
                 },
-                exitTransition = {
-                    if (isTabSwitch()) fadeOut(tween(TabFadeMs))
-                    else slideOutHorizontally(tween(NavSlideMs, easing = NavEasing)) { -it / 4 }
-                },
-                popEnterTransition = {
-                    if (isTabSwitch()) fadeIn(tween(TabFadeMs))
-                    else slideInHorizontally(tween(NavSlideMs, easing = NavEasing)) { -it / 4 }
-                },
-                popExitTransition = {
-                    if (isTabSwitch()) fadeOut(tween(TabFadeMs))
-                    else slideOutHorizontally(tween(NavSlideMs, easing = NavEasing)) { it }
+                predictivePopExitTransition = {
+                    if (isTabSwitch()) fadeOut(tween(NavBackMs, easing = LinearEasing)) else predictiveAxisExit()
                 },
             ) {
                 screen<SearchRoute> {
