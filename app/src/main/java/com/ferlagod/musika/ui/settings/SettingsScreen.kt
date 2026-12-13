@@ -1,6 +1,7 @@
 package com.ferlagod.musika.ui.settings
 
 import android.content.Intent
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -370,6 +371,28 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Default.FolderOff, null) },
                 modifier = Modifier.clickable(onClick = onOpenExcludedFolders),
             )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                // «No me gusta» borra el archivo: con este acceso especial, sin confirmar cada vez
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                var canManage by remember { mutableStateOf(android.provider.MediaStore.canManageMedia(ctx)) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                    canManage = android.provider.MediaStore.canManageMedia(ctx)
+                    onPauseOrDispose {}
+                }
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_manage_media)) },
+                    supportingContent = {
+                        Text(stringResource(if (canManage) R.string.settings_manage_media_on else R.string.settings_manage_media_off))
+                    },
+                    leadingContent = { Icon(Icons.Outlined.ThumbDown, null) },
+                    modifier = Modifier.clickable {
+                        ctx.startActivity(
+                            Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA)
+                                .setData(android.net.Uri.fromParts("package", ctx.packageName, null)),
+                        )
+                    },
+                )
+            }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.stats_title)) },
                 supportingContent = { Text(stringResource(R.string.stats_subtitle)) },

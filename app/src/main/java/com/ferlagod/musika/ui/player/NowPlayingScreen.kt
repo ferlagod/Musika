@@ -81,6 +81,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lyrics
@@ -232,6 +233,7 @@ fun NowPlayingScreen(
                         liked = liked,
                         likeEnabled = track != null,
                         onToggleLike = vm::toggleLike,
+                        onDislike = vm::dislike,
                     )
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         LyricsPanel(
@@ -250,6 +252,7 @@ fun NowPlayingScreen(
                     liked = liked,
                     likeEnabled = track != null,
                     onToggleLike = vm::toggleLike,
+                    onDislike = vm::dislike,
                     onArtist = { track?.let { onOpenArtist(it.artistNames.first()) } },
                     onAlbum = { track?.let { onOpenAlbum(it.albumKey) } },
                 )
@@ -372,6 +375,7 @@ private fun TitleRow(
     liked: Boolean,
     likeEnabled: Boolean,
     onToggleLike: () -> Unit,
+    onDislike: () -> Unit,
     onArtist: () -> Unit,
     onAlbum: () -> Unit,
 ) {
@@ -397,6 +401,7 @@ private fun TitleRow(
                 }
             }
         }
+        DislikeButton(likeEnabled, onDislike, size = 28.dp)
         LikeButton(liked, likeEnabled, onToggleLike, size = 28.dp)
     }
 }
@@ -410,6 +415,7 @@ private fun CompactHeader(
     liked: Boolean,
     likeEnabled: Boolean,
     onToggleLike: () -> Unit,
+    onDislike: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Artwork(artworkUri, Modifier.size(52.dp), MaterialTheme.shapes.small)
@@ -424,7 +430,22 @@ private fun CompactHeader(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        DislikeButton(likeEnabled, onDislike, size = 24.dp)
         LikeButton(liked, likeEnabled, onToggleLike, size = 24.dp)
+    }
+}
+
+/** «No me gusta»: quita la canción de la cola y borra el archivo. */
+@Composable
+private fun DislikeButton(enabled: Boolean, onDislike: () -> Unit, size: Dp) {
+    val pop = rememberPopState()
+    IconButton(onClick = { pop.pop(); onDislike() }, enabled = enabled) {
+        Icon(
+            Icons.Outlined.ThumbDown,
+            stringResource(R.string.action_dislike),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(size).popScale(pop),
+        )
     }
 }
 

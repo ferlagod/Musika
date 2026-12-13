@@ -206,6 +206,8 @@ class MediaControllerPlaybackController @Inject constructor(
     override fun moveQueueItem(from: Int, to: Int) = withController { if (from != to) it.moveMediaItem(from, to) }
     override fun removeQueueItem(index: Int) = withController { it.removeMediaItem(index) }
 
+    override fun dislikeCurrent() = withController { it.sendCustomCommand(PlaybackCommands.DISLIKE, Bundle.EMPTY) }
+
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updateState(player)
 

@@ -117,6 +117,12 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    fun dislike() {
+        if (currentTrack.value == null) return
+        playback.dislikeCurrent()
+        messages.post(com.ferlagod.musika.R.string.msg_disliked)
+    }
+
     val activeQueue: StateFlow<PlaybackQueue?> = combine(queues.observeQueues(), queues.observeActiveQueueId()) { list, id ->
         list.firstOrNull { it.id == id }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

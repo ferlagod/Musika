@@ -133,6 +133,12 @@ import com.ferlagod.musika.ui.settings.ExcludedFoldersScreen
 import com.ferlagod.musika.ui.theme.MusikaTheme
 import com.ferlagod.musika.ui.theme.SystemBarsAppearance
 import dagger.hilt.android.lifecycle.HiltViewModel
+import android.app.Activity
+import android.content.IntentSender
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import com.ferlagod.musika.data.library.TrackDeleter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -146,7 +152,18 @@ class AppViewModel @Inject constructor(
     settings: SettingsRepository,
     private val library: LibraryRepository,
     val messages: UiMessages,
+    private val deleter: TrackDeleter,
 ) : ViewModel() {
+    /** Canciones con «No me gusta» cuyo archivo falta por borrar (ver [TrackDeleter]). */
+    val pendingDeletions: StateFlow<Set<Long>> =
+        deleter.pendingIds.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    suspend fun deletionRequest(): IntentSender? = deleter.foregroundRequest()
+
+    fun onDeletionResult(granted: Boolean) = viewModelScope.launch {
+        if (!deleter.onRequestResult(granted)) messages.post(R.string.msg_dislike_kept)
+    }
+
     val settings: StateFlow<AppSettings?> = settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _openPlayer = MutableStateFlow(false)
@@ -278,6 +295,22 @@ private fun MainScaffold(appVm: AppViewModel) {
             if (fullScreenRoute) nav.popBackStack()
             sheet.expand()
             appVm.consumeOpenPlayer()
+        }
+    }
+
+    // «No me gusta» pulsado fuera de la app (bloqueo, Android Auto): con la app ya a la vista se
+    // borran los archivos que necesitan la confirmación del sistema
+    val pendingDeletions by appVm.pendingDeletions.collectAsStateWithLifecycle()
+    var deletionInFlight by remember { mutableStateOf(false) }
+    val deletionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        deletionInFlight = false
+        appVm.onDeletionResult(r.resultCode == Activity.RESULT_OK)
+    }
+    LaunchedEffect(pendingDeletions, deletionInFlight) {
+        if (pendingDeletions.isEmpty() || deletionInFlight) return@LaunchedEffect
+        appVm.deletionRequest()?.let {
+            deletionInFlight = true
+            deletionLauncher.launch(IntentSenderRequest.Builder(it).build())
         }
     }
 

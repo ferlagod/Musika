@@ -22,6 +22,7 @@ import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.ferlagod.musika.MainActivity
 import com.ferlagod.musika.R
+import com.ferlagod.musika.data.library.TrackDeleter
 import com.ferlagod.musika.domain.playback.PlayTracksResult
 import com.ferlagod.musika.domain.repository.FavoritesRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
@@ -49,6 +50,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var effects: AudioEffectsController
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var favorites: FavoritesRepository
+    @Inject lateinit var deleter: TrackDeleter
     @Inject lateinit var sound: SoundController
     @Inject lateinit var widgets: com.ferlagod.musika.widget.WidgetUpdater
 
@@ -132,16 +134,18 @@ class PlaybackService : MediaLibraryService() {
         player.currentMediaItem?.mediaId?.let(MediaIds::trackIdOf)
 
     /**
-     * Botones extra junto a anterior/reproducir/siguiente. La notificación del sistema muestra los
-     * dos primeros (aleatorio a la izquierda y «Me gusta» a la derecha, como YouTube Music) y
-     * Android Auto también repetir.
+     * Botones extra junto a anterior/reproducir/siguiente. La notificación y la pantalla de bloqueo
+     * muestran los dos primeros («No me gusta» a la izquierda y «Me gusta» a la derecha, como
+     * YouTube Music); Android Auto, también aleatorio y repetir.
      */
     private fun modeButtons(player: Player): List<CommandButton> = listOfNotNull(
-        CommandButton.Builder(if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
-            .setDisplayName(getString(R.string.action_shuffle))
-            .setSessionCommand(PlaybackCommands.TOGGLE_SHUFFLE)
-            .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
-            .build(),
+        currentTrackId(player)?.let {
+            CommandButton.Builder(CommandButton.ICON_THUMB_DOWN_UNFILLED)
+                .setDisplayName(getString(R.string.action_dislike))
+                .setSessionCommand(PlaybackCommands.DISLIKE)
+                .setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW)
+                .build()
+        },
         currentTrackId(player)?.let { id ->
             val liked = id in likedIds
             CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
@@ -150,6 +154,11 @@ class PlaybackService : MediaLibraryService() {
                 .setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW)
                 .build()
         },
+        CommandButton.Builder(if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF)
+            .setDisplayName(getString(R.string.action_shuffle))
+            .setSessionCommand(PlaybackCommands.TOGGLE_SHUFFLE)
+            .setSlots(CommandButton.SLOT_OVERFLOW)
+            .build(),
         CommandButton.Builder(
             when (player.repeatMode) {
                 Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
@@ -232,6 +241,21 @@ class PlaybackService : MediaLibraryService() {
                 PlaybackCommands.TOGGLE_FAVORITE.customAction -> {
                     // El botón se actualiza solo al cambiar la lista de favoritas
                     currentTrackId(session.player)?.let { favorites.toggle(it) }
+                    SessionResult(SessionResult.RESULT_SUCCESS)
+                }
+                PlaybackCommands.DISLIKE.customAction -> {
+                    val player = session.player
+                    val id = currentTrackId(player)
+                    if (id != null) {
+                        // Primero fuera del reproductor (suelta el archivo y pasa a la siguiente),
+                        // incluidas otras apariciones en la cola; después, a borrar
+                        val mediaId = player.currentMediaItem?.mediaId
+                        for (i in player.mediaItemCount - 1 downTo 0) {
+                            if (player.getMediaItemAt(i).mediaId == mediaId) player.removeMediaItem(i)
+                        }
+                        if (id in likedIds) favorites.setLiked(listOf(id), false)
+                        deleter.dislike(id)
+                    }
                     SessionResult(SessionResult.RESULT_SUCCESS)
                 }
                 PlaybackCommands.CYCLE_REPEAT.customAction -> {

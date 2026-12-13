@@ -51,6 +51,9 @@ interface PlaybackController {
     fun moveQueueItem(from: Int, to: Int)
     fun removeQueueItem(index: Int)
 
+    /** «No me gusta»: quita la pista actual de la cola y borra su archivo (lo hace el servicio). */
+    fun dislikeCurrent()
+
     /**
      * Suelta el archivo que está sonando para poder reescribirlo (editor de etiquetas) y
      * devuelve si estaba reproduciendo. Después hay que llamar a [reloadAfterFileEdit].

@@ -3,6 +3,7 @@ package com.ferlagod.musika.data.repository
 import com.ferlagod.musika.core.di.ApplicationScope
 import com.ferlagod.musika.core.di.DefaultDispatcher
 import com.ferlagod.musika.core.di.IoDispatcher
+import com.ferlagod.musika.data.library.PendingDeletions
 import com.ferlagod.musika.data.local.mediastore.LibraryGrouping
 import com.ferlagod.musika.data.local.mediastore.MediaStoreDataSource
 import com.ferlagod.musika.domain.model.Album
@@ -46,6 +47,7 @@ import javax.inject.Singleton
 class LibraryRepositoryImpl @Inject constructor(
     private val dataSource: MediaStoreDataSource,
     settings: SettingsRepository,
+    pendingDeletions: PendingDeletions,
     @ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
     @DefaultDispatcher private val cpu: CoroutineDispatcher,
@@ -55,9 +57,16 @@ class LibraryRepositoryImpl @Inject constructor(
     private val loadMutex = Mutex()
     @Volatile private var observing = false
 
-    /** Todas las pistas de MediaStore, sin filtrar. */
+    /**
+     * Todas las pistas de MediaStore sin los filtros de Ajustes, salvo las marcadas con «No me
+     * gusta» que aún esperan a que se borre su archivo: esas no aparecen en ningún sitio.
+     */
     private val allTracks: Flow<List<LocalTrack>> =
-        tracks.onStart { ensureLoaded() }.filterNotNull()
+        combine(tracks.onStart { ensureLoaded() }.filterNotNull(), pendingDeletions.ids) { all, hidden ->
+            if (hidden.isEmpty()) all else all.filterNot { it.id in hidden }
+        }
+            .distinctUntilChanged()
+            .shareIn(appScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     private val filter = settings.libraryFilter
 
@@ -88,7 +97,7 @@ class LibraryRepositoryImpl @Inject constructor(
 
     private suspend fun unfilteredTracks(): List<LocalTrack> {
         ensureLoaded()
-        return tracks.filterNotNull().first()
+        return allTracks.first()
     }
 
     /** Índice por id de la última lista cargada; se reconstruye solo cuando la lista cambia. */

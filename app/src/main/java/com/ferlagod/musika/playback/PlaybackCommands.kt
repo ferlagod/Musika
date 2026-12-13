@@ -20,7 +20,10 @@ object PlaybackCommands {
     /** Botón de la notificación y Android Auto: «Me gusta» de la pista actual. */
     val TOGGLE_FAVORITE = SessionCommand("${PREFIX}TOGGLE_FAVORITE", Bundle.EMPTY)
 
-    val ALL = listOf(ACTIVATE_QUEUE, PLAY_IN_NEW_QUEUE, TOGGLE_SHUFFLE, CYCLE_REPEAT, TOGGLE_FAVORITE)
+    /** «No me gusta»: quita la pista actual de la cola y borra su archivo. */
+    val DISLIKE = SessionCommand("${PREFIX}DISLIKE", Bundle.EMPTY)
+
+    val ALL = listOf(ACTIVATE_QUEUE, PLAY_IN_NEW_QUEUE, TOGGLE_SHUFFLE, CYCLE_REPEAT, TOGGLE_FAVORITE, DISLIKE)
 
     const val KEY_QUEUE_ID = "queue_id"
     const val KEY_PLAY = "play"

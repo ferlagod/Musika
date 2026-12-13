@@ -4,6 +4,8 @@
 
     <!-- Lectura de la biblioteca local -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Acceso especial «Gestión de multimedia»: borrar con «No me gusta» sin confirmar cada vez -->
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />

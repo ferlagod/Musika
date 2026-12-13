@@ -59,6 +59,10 @@
     <string name="action_like">Me gusta</string>
     <string name="action_unlike">Quitar Me gusta</string>
     <string name="action_liked">Te gusta</string>
+    <string name="action_dislike">No me gusta</string>
+    <string name="settings_manage_media">Borrar sin confirmar</string>
+    <string name="settings_manage_media_off">«No me gusta» pide confirmación para borrar las canciones que no descargó Musika. Toca para permitir la gestión de multimedia</string>
+    <string name="settings_manage_media_on">Permitido: «No me gusta» borra las canciones sin preguntar</string>
     <string name="action_add_to_queue">Añadir a la cola</string>
     <string name="action_play_in_new_queue">Reproducir en cola nueva</string>
     <string name="action_new_queue_short">Cola nueva</string>
@@ -118,6 +122,8 @@
     <!-- Avisos -->
     <string name="msg_play_next">%1$d a continuación</string>
     <string name="msg_liked">Añadida a Favoritas</string>
+    <string name="msg_disliked">Quitada de la cola y eliminada</string>
+    <string name="msg_dislike_kept">No se ha borrado el archivo: la canción vuelve a la biblioteca</string>
     <string name="msg_unliked">Quitada de Favoritas</string>
     <string name="msg_added_to_queue">%1$d añadidas a la cola</string>
     <string name="msg_new_queue">Reproduciendo en una cola nueva</string>
