@@ -22,7 +22,7 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Etiquetado del archivo descargado y guardado en la carpeta pública `Music/Musika`. */
+/** Etiquetado del archivo descargado y guardado en `Music/<Artista>/` (ver [ArtistFolders]). */
 @Singleton
 class DownloadStorage @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -82,21 +82,55 @@ class DownloadStorage @Inject constructor(
         }.getOrNull()
     }
 
+    @Suppress("DEPRECATION")
+    private val musicDir: File get() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+
     /**
-     * Copia [file] a `Music/Musika/` y devuelve su URI de MediaStore. En Android 10+ se usa
-     * una entrada pendiente para que ninguna app vea el archivo a medias.
+     * Subcarpeta de `Music/` para [artist]. Antes de crear una nueva se busca una existente
+     * equivalente (mismo nombre sin tildes ni mayúsculas) para no duplicarla.
      */
-    fun publish(file: File, displayName: String, mimeType: String): Uri {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) publishScoped(file, displayName, mimeType) else publishLegacy(file, displayName)
+    fun artistFolder(artist: String): String = ArtistFolders.resolve(artist, existingMusicFolders())
+
+    /**
+     * Carpetas que ya hay directamente dentro de `Music/`. Se listan en disco y, por si el sistema
+     * no deja ver alguna, también se sacan de las rutas de los audios que conoce MediaStore.
+     */
+    private fun existingMusicFolders(): Set<String> {
+        val found = linkedSetOf<String>()
+        runCatching { musicDir.listFiles()?.filter { it.isDirectory }?.forEach { found += it.name } }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                val prefix = "${Environment.DIRECTORY_MUSIC}/"
+                context.contentResolver.query(
+                    MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                    arrayOf(MediaStore.Audio.Media.RELATIVE_PATH),
+                    "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?", arrayOf("$prefix%"), null,
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        val sub = c.getString(0)?.removePrefix(prefix)?.substringBefore('/')
+                        if (!sub.isNullOrEmpty()) found += sub
+                    }
+                }
+            }
+        }
+        return found
     }
 
-    private fun publishScoped(file: File, displayName: String, mimeType: String): Uri {
+    /**
+     * Copia [file] a `Music/[folder]/` (creándola si no existe) y devuelve su URI de MediaStore.
+     * En Android 10+ se usa una entrada pendiente para que ninguna app vea el archivo a medias.
+     */
+    fun publish(file: File, displayName: String, mimeType: String, folder: String): Uri {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) publishScoped(file, displayName, mimeType, folder) else publishLegacy(file, displayName, folder)
+    }
+
+    private fun publishScoped(file: File, displayName: String, mimeType: String, folder: String): Uri {
         val resolver = context.contentResolver
         val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, displayName)
             put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
-            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$FOLDER/")
+            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$folder/")
             put(MediaStore.Audio.Media.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values) ?: throw IllegalStateException("MediaStore no creó el archivo")
@@ -113,9 +147,8 @@ class DownloadStorage @Inject constructor(
         return uri
     }
 
-    @Suppress("DEPRECATION")
-    private fun publishLegacy(file: File, displayName: String): Uri {
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), FOLDER).apply { mkdirs() }
+    private fun publishLegacy(file: File, displayName: String, folder: String): Uri {
+        val dir = File(musicDir, folder).apply { mkdirs() }
         var target = File(dir, displayName)
         var n = 1
         while (target.exists()) {
@@ -127,13 +160,8 @@ class DownloadStorage @Inject constructor(
     }
 
     /** Pide a MediaStore que lea ya las etiquetas del archivo publicado. */
-    suspend fun scan(uri: Uri, displayName: String) {
-        @Suppress("DEPRECATION")
-        val path = if (uri.scheme == "file") {
-            File(uri.path!!)
-        } else {
-            File(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), FOLDER), actualName(uri) ?: displayName)
-        }
+    suspend fun scan(uri: Uri, displayName: String, folder: String) {
+        val path = if (uri.scheme == "file") File(uri.path!!) else File(File(musicDir, folder), actualName(uri) ?: displayName)
         files.scan(listOf(path))
     }
 
@@ -145,7 +173,6 @@ class DownloadStorage @Inject constructor(
     }.getOrNull()
 
     companion object {
-        const val FOLDER = "Musika"
         private val illegal = Regex("""[\\/:*?"<>|\u0000-\u001f]""")
 
         /** `Artista - Título.ext` sin caracteres prohibidos en nombres de archivo. */

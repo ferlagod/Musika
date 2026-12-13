@@ -39,7 +39,7 @@ import java.io.IOException
 /**
  * Descarga una pista: busca la fuente en YouTube Music (si no venía dada), extrae el audio,
  * lo descarga por bloques, lo reempaqueta a MP4, lo etiqueta con carátula y lo publica en
- * `Music/Musika`. Cada etapa queda reflejada en la fila de `download_tasks`.
+ * `Music/<Artista>/`. Cada etapa queda reflejada en la fila de `download_tasks`.
  */
 @HiltWorker
 class DownloadWorker @AssistedInject constructor(
@@ -115,9 +115,10 @@ class DownloadWorker @AssistedInject constructor(
             // 4. Publicar en la biblioteca
             stage(DownloadStatus.SCANNING, R.string.download_state_saving)
             val name = DownloadStorage.fileName(task.artist, task.title, audio.extension)
-            val uri = storage.publish(final, name, mime)
+            val folder = storage.artistFolder(ArtistFolders.artistFor(task.artist, task.albumArtist))
+            val uri = storage.publish(final, name, mime, folder)
             dao.setOutputUri(id, uri.toString(), now())
-            storage.scan(uri, name)
+            storage.scan(uri, name, folder)
             runCatching { library.refresh() }
             dao.updateStatus(id, DownloadStatus.COMPLETED, null, now())
             return Result.success()
