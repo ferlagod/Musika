@@ -2,7 +2,9 @@ package com.ferlagod.musika.data.local.file
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import com.ferlagod.musika.domain.model.LocalTrack
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,6 +60,28 @@ class AudioFileAccess @Inject constructor(
         val output = context.contentResolver.openOutputStream(track.contentUri.toUri(), "wt")
             ?: throw FileNotFoundException(track.contentUri)
         output.use { dst -> source.inputStream().use { it.copyTo(dst) } }
+    }
+
+    /**
+     * Documento SAF del audio dentro de la carpeta concedida [tree], o null si el archivo queda
+     * fuera de ella. Se construye a partir de la ruta, sin listar carpetas.
+     */
+    fun documentInTree(track: LocalTrack, tree: Uri): Uri? {
+        val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(tree) }.getOrNull() ?: return null
+        val root = if (track.volumeName == VOLUME_PRIMARY) "primary" else track.volumeName.uppercase()
+        val docId = "$root:${track.relativePath}${track.displayName}"
+        val base = treeDocId.trimEnd('/')
+        // «primary:Music» abarca «primary:Music/...» pero no «primary:Musica/...»
+        if (docId != base && !docId.startsWith(if (base.endsWith(':')) base else "$base/")) return null
+        return DocumentsContract.buildDocumentUriUsingTree(tree, docId)
+    }
+
+    /** Como [writeBack], pero a través de la carpeta concedida. Devuelve false si queda fuera. */
+    fun writeBackViaTree(track: LocalTrack, source: File, tree: Uri): Boolean {
+        val doc = documentInTree(track, tree) ?: return false
+        val output = context.contentResolver.openOutputStream(doc, "wt") ?: throw FileNotFoundException(doc.toString())
+        output.use { dst -> source.inputStream().use { it.copyTo(dst) } }
+        return true
     }
 
     fun deleteTemp(file: File) {

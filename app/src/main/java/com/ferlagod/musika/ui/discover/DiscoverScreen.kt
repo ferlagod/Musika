@@ -1,5 +1,14 @@
 package com.ferlagod.musika.ui.discover
 
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.ferlagod.musika.data.discover.PreviewState
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -116,6 +125,7 @@ fun DiscoverScreen(
     // Cada vez que se vuelve a Descubrir: si han cambiado las Favoritas, se recalcula (si no, no hace nada).
     LaunchedEffect(Unit) { vm.refresh(force = false) }
 
+    ProvideTrackPreview(vm) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.tab_discover)) },
@@ -196,6 +206,7 @@ fun DiscoverScreen(
                 }
             }
         }
+    }
     }
     DownloadNotice(vm)
 }
@@ -390,28 +401,72 @@ fun LazyListScope.remoteTracks(
 @Composable
 fun RemoteTrackRow(track: RemoteTrack, status: DownloadStatus?, number: Int?, onDownload: () -> Unit, onPlayLocal: (Long) -> Unit) {
     val owned = track.localTrackId
+    val preview = LocalTrackPreview.current
+    val previewState = preview?.state?.value
+    val canPreview = preview != null && owned == null
+    val previewing = canPreview && previewState?.key == track.key()
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = owned != null) { owned?.let(onPlayLocal) }
+            .clickable(enabled = owned != null || canPreview) {
+                if (owned != null) onPlayLocal(owned) else preview?.toggle?.invoke(track)
+            }
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val showArtwork = track.artworkUrl != null || number == null
         if (number != null) {
-            Text(
-                number.toString(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(32.dp),
-            )
+            Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                // Sin carátula, el número deja sitio al indicador de la escucha
+                if (previewing && !showArtwork) {
+                    PreviewIndicator(loading = previewState?.loading == true, tint = MaterialTheme.colorScheme.primary)
+                } else {
+                    Text(
+                        number.toString(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
-        if (track.artworkUrl != null || number == null) RemoteArtwork(track.artworkUrl, Modifier.size(48.dp).padding(start = if (number != null) 4.dp else 0.dp))
+        if (showArtwork) {
+            Box(Modifier.size(48.dp).padding(start = if (number != null) 4.dp else 0.dp), contentAlignment = Alignment.Center) {
+                RemoteArtwork(track.artworkUrl, Modifier.fillMaxSize())
+                if (canPreview) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .clip(MaterialTheme.shapes.small)
+                            .background(Color.Black.copy(alpha = if (previewing) 0.55f else 0.25f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (previewing) {
+                            PreviewIndicator(loading = previewState?.loading == true, tint = Color.White)
+                        } else {
+                            Icon(Icons.Default.PlayArrow, stringResource(R.string.preview_play), tint = Color.White, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                track.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (previewing) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            )
             val sub = buildList {
                 add(track.artist)
                 if (owned != null) add(stringResource(R.string.discover_owned))
             }.joinToString(" · ")
             Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (previewing) {
+                LinearProgressIndicator(
+                    progress = { preview?.state?.value?.progress ?: 0f },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, end = 8.dp).height(2.dp),
+                    drawStopIndicator = {},
+                    gapSize = 0.dp,
+                )
+            }
         }
         track.durationMs?.let {
             Text(formatDuration(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
@@ -428,6 +483,34 @@ fun RemoteTrackRow(track: RemoteTrack, status: DownloadStatus?, number: Int?, on
             }
         }
     }
+}
+
+/** Cargando (círculo) o sonando (botón de parar) en la canción que se está escuchando. */
+@Composable
+private fun PreviewIndicator(loading: Boolean, tint: Color) {
+    if (loading) {
+        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = tint)
+    } else {
+        Icon(Icons.Default.Stop, stringResource(R.string.preview_stop), tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** Escucha previa disponible para las filas de canciones de la pantalla. */
+class TrackPreviewUi(val state: State<PreviewState>, val toggle: (RemoteTrack) -> Unit)
+
+val LocalTrackPreview = staticCompositionLocalOf<TrackPreviewUi?> { null }
+
+/**
+ * Da acceso a la escucha previa a las filas de [content]. La escucha se para al salir de la
+ * pantalla o al dejar la app en segundo plano.
+ */
+@Composable
+fun ProvideTrackPreview(vm: DownloadingViewModel, content: @Composable () -> Unit) {
+    val state = vm.preview.collectAsStateWithLifecycle()
+    val ui = remember(vm) { TrackPreviewUi(state, vm::togglePreview) }
+    DisposableEffect(vm) { onDispose { vm.stopPreview() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.stopPreview() }
+    CompositionLocalProvider(LocalTrackPreview provides ui, content = content)
 }
 
 @Composable
@@ -508,6 +591,7 @@ fun DiscoverArtistScreen(onBack: () -> Unit, vm: DiscoverArtistViewModel = hiltV
     val state by vm.state.collectAsStateWithLifecycle()
     val statuses by vm.statuses.collectAsStateWithLifecycle()
     val requestDownload = rememberDownloadRequester(vm)
+    ProvideTrackPreview(vm) {
     Column(Modifier.fillMaxSize()) {
         BackTopBar("", onBack)
         when (val s = state) {
@@ -543,6 +627,7 @@ fun DiscoverArtistScreen(onBack: () -> Unit, vm: DiscoverArtistViewModel = hiltV
             }
         }
     }
+    }
     DownloadNotice(vm)
 }
 
@@ -553,6 +638,7 @@ fun DiscoverPlaylistScreen(onBack: () -> Unit, vm: DiscoverPlaylistViewModel = h
     val statuses by vm.statuses.collectAsStateWithLifecycle()
     val requestDownload = rememberDownloadRequester(vm)
     val route = vm.route
+    ProvideTrackPreview(vm) {
     Column(Modifier.fillMaxSize()) {
         BackTopBar("", onBack)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -590,6 +676,7 @@ fun DiscoverPlaylistScreen(onBack: () -> Unit, vm: DiscoverPlaylistViewModel = h
                 }
             }
         }
+    }
     }
     DownloadNotice(vm)
 }

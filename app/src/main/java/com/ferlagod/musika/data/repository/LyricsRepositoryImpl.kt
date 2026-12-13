@@ -124,6 +124,18 @@ class LyricsRepositoryImpl @Inject constructor(
         OnlineLyricsResult.SAVED_CACHE
     }
 
+    override suspend fun moveCachedToFiles(tracks: List<LocalTrack>): Int = withContext(io) {
+        val entries = cacheDao.all()
+        if (entries.isEmpty()) return@withContext 0
+        val byKey = tracks.associateBy(::cacheKey)
+        // saveLyrics borra la copia de la caché en cuanto el .lrc queda escrito
+        entries.count { entry ->
+            val track = byKey[entry.trackKey] ?: return@count false
+            readRaw(track, settings.settings.first().lyricsTreeUri) == null &&
+                saveLyrics(track, entry.content) == LyricsSaveResult.SAVED
+        }
+    }
+
     /** Firma exacta en LRCLIB; null si no existe (404). */
     private suspend fun exact(q: LyricsQuery): LyricsCandidate? = try {
         lrclib.get(q.title, q.artist, q.album, (q.durationMs / 1000).takeIf { it > 0 }).toCandidate()

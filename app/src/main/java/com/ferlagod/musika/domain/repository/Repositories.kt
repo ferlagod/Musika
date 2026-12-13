@@ -142,6 +142,12 @@ interface LyricsRepository {
     suspend fun downloadBest(track: LocalTrack): Result<OnlineLyricsResult>
     /** Guarda una letra descargada con la misma estrategia que [downloadBest]. */
     suspend fun saveDownloaded(track: LocalTrack, content: String): OnlineLyricsResult
+
+    /**
+     * Pasa las letras guardadas dentro de la app (descargadas cuando no había carpeta elegida) a
+     * archivos `.lrc` junto a cada canción. Devuelve cuántas se han trasladado.
+     */
+    suspend fun moveCachedToFiles(tracks: List<LocalTrack>): Int
 }
 
 /** Resultado de descargar una letra. */

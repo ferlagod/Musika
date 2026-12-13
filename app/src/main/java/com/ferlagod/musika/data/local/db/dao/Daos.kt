@@ -120,6 +120,9 @@ interface LyricsCacheDao {
 
     @Query("DELETE FROM lyrics_cache WHERE track_key = :key")
     suspend fun delete(key: String)
+
+    @Query("SELECT * FROM lyrics_cache")
+    suspend fun all(): List<LyricsCacheEntity>
 }
 
 @Dao

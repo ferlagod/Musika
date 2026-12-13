@@ -8,7 +8,10 @@ import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.TagEdit
 import com.ferlagod.musika.domain.model.TagField
 import com.ferlagod.musika.domain.model.TrackTags
+import com.ferlagod.musika.domain.repository.SettingsRepository
 import com.ferlagod.musika.domain.repository.TagRepository
+import androidx.core.net.toUri
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFile
@@ -27,6 +30,7 @@ import javax.inject.Singleton
 @Singleton
 class TagRepositoryImpl @Inject constructor(
     private val files: AudioFileAccess,
+    private val settings: SettingsRepository,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : TagRepository {
 
@@ -77,7 +81,13 @@ class TagRepositoryImpl @Inject constructor(
                 }
             }
             audio.commit()
-            files.writeBack(track, temp)
+            try {
+                files.writeBack(track, temp)
+            } catch (e: SecurityException) {
+                // Sin permiso sobre el archivo: se prueba con la carpeta de música concedida (SAF)
+                val tree = settings.settings.first().lyricsTreeUri?.toUri() ?: throw e
+                if (!files.writeBackViaTree(track, temp, tree)) throw e
+            }
         } finally {
             files.deleteTemp(temp)
         }

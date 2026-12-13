@@ -44,6 +44,7 @@ class DiscoverDownloads @Inject constructor(
     private val settings: SettingsRepository,
     private val playback: PlaybackController,
     private val messages: UiMessages,
+    val preview: com.ferlagod.musika.data.discover.TrackPreview,
 ) {
     /** Último estado de descarga por canción (`artista|título` normalizados). */
     val statusByKey: Flow<Map<String, DownloadStatus>> = downloads.observeDownloads().map { list ->
@@ -115,6 +116,11 @@ abstract class DownloadingViewModel(private val dl: DiscoverDownloads) : ViewMod
     }
 
     fun playLocal(trackId: Long) = dl.playLocal(trackId)
+
+    /** Escucha previa (sin descargar) de las canciones de YouTube Music. */
+    val preview: StateFlow<com.ferlagod.musika.data.discover.PreviewState> get() = dl.preview.state
+    fun togglePreview(track: RemoteTrack) = dl.preview.toggle(track)
+    fun stopPreview() = dl.preview.stop(resume = false)
 }
 
 @StringRes

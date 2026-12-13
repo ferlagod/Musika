@@ -50,6 +50,7 @@ object NetworkModule {
                     .build(),
             )
         }
+        .addInterceptor(com.ferlagod.musika.data.remote.MusicBrainzRateLimiter())
         .build()
 
     private fun retrofit(baseUrl: String, client: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()

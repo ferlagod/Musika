@@ -142,9 +142,9 @@
     <string name="settings_sound">Sonido</string>
     <string name="settings_sound_desc">Perfiles de ecualización, graves y fundido entre canciones</string>
     <string name="settings_lyrics">Letras</string>
-    <string name="settings_lyrics_folder">Carpeta para letras .lrc</string>
+    <string name="settings_lyrics_folder">Carpeta de música</string>
     <string name="settings_lyrics_folder_none">Sin elegir</string>
-    <string name="settings_lyrics_explain">Las letras se buscan en un archivo .lrc con el mismo nombre que la canción y en su misma carpeta, dentro de la carpeta elegida. El editor de letras también guarda ahí los .lrc nuevos.</string>
+    <string name="settings_lyrics_explain">Lo normal es elegir la carpeta Music. Las letras se buscan y se guardan como archivo .lrc junto a cada canción, y también permite completar etiquetas y carátulas sin pedir permiso canción por canción.</string>
     <string name="settings_library">Biblioteca</string>
     <string name="settings_rescan">Volver a escanear</string>
     <string name="settings_rescan_desc">Normalmente no hace falta: la biblioteca se actualiza sola</string>
@@ -591,4 +591,21 @@
     <string name="lyrics_bulk_confirm_folder">Se buscarán en LRCLIB las letras de las canciones que no tienen ninguna. Se guardarán como archivos .lrc en la carpeta de letras elegida. Sigue en segundo plano aunque salgas de la app y puedes pararla desde la notificación.</string>
     <string name="lyrics_bulk_confirm_cache">Se buscarán en LRCLIB las letras de las canciones que no tienen ninguna. Como no has elegido carpeta de letras, se guardarán dentro de la app (elige una carpeta si quieres archivos .lrc). Sigue en segundo plano aunque salgas de la app y puedes pararla desde la notificación.</string>
     <string name="action_stop">Detener</string>
+    <string name="action_start">Empezar</string>
+    <string name="action_choose_folder">Elegir carpeta</string>
+    <string name="settings_tags">Etiquetas y carátulas</string>
+    <string name="tags_bulk_title">Completar información y carátulas</string>
+    <string name="tags_bulk_desc">Busca en MusicBrainz lo que les falta a tus canciones (álbum, año, género, nº de pista y carátula) y lo guarda en el propio archivo</string>
+    <string name="tags_bulk_progress">%1$d de %2$d canciones · %3$d completadas</string>
+    <string name="tags_bulk_last">Última vez: %1$d canciones completadas, %2$d sin encontrar</string>
+    <string name="tags_bulk_offline">Se detuvo por falta de conexión tras %1$d de %2$d canciones (%3$d completadas)</string>
+    <string name="tags_bulk_cancelled">Detenido. Puedes volver a lanzarlo: seguirá con las que falten</string>
+    <string name="tags_bulk_confirm_title">¿Completar información y carátulas?</string>
+    <string name="tags_bulk_confirm_text">Se buscarán en MusicBrainz y Cover Art Archive los datos que les faltan a tus canciones y se guardarán dentro de cada archivo, en su misma carpeta. Solo se rellenan los campos vacíos: nada de lo que ya tienes se cambia. Si no hay una coincidencia segura, la canción se deja como está. Va despacio (una canción por segundo, como pide MusicBrainz), sigue en segundo plano y puedes pararlo desde la notificación.</string>
+    <string name="tags_bulk_confirm_folder">Se modificarán los archivos que estén dentro de la carpeta de música elegida.</string>
+    <string name="tags_bulk_confirm_need_folder">Para poder modificar tus archivos, elige la carpeta Music en la siguiente pantalla y pulsa «Usar esta carpeta». Solo hay que hacerlo una vez.</string>
+    <string name="preview_play">Escuchar antes de descargar</string>
+    <string name="preview_stop">Parar</string>
+    <string name="preview_error">No se pudo reproducir esta canción</string>
+    <string name="msg_lyrics_moved">%1$d letras trasladadas a la carpeta elegida</string>
 </resources>

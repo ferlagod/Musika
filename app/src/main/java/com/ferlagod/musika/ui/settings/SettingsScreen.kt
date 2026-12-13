@@ -66,6 +66,9 @@ import com.ferlagod.musika.domain.backup.RestoreReport
 import com.ferlagod.musika.data.lyrics.BulkLyricsDownloader
 import com.ferlagod.musika.domain.lyrics.BulkLyricsState
 import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.ferlagod.musika.data.tags.BulkTagsDownloader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +96,28 @@ class SettingsViewModel @Inject constructor(
     private val messages: UiMessages,
     private val backup: BackupRepository,
     private val bulkLyrics: BulkLyricsDownloader,
+    private val bulkTags: BulkTagsDownloader,
+    private val lyrics: com.ferlagod.musika.domain.repository.LyricsRepository,
 ) : ViewModel() {
+    val bulkTagsState: StateFlow<BulkLyricsState> =
+        bulkTags.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BulkLyricsState.Idle)
+
+    fun startBulkTags() = bulkTags.start()
+    fun stopBulkTags() = bulkTags.cancel()
+
+    /** Elige la carpeta de música y, en cuanto está guardada, empieza a completar etiquetas. */
+    fun setFolderAndStartBulkTags(uri: String) = viewModelScope.launch {
+        settingsRepository.setLyricsTreeUri(uri)
+        bulkTags.start()
+        moveCachedLyrics()
+    }
+
+    /** Las letras que se guardaron dentro de la app pasan a `.lrc` en la carpeta recién elegida. */
+    private suspend fun moveCachedLyrics() {
+        val moved = lyrics.moveCachedToFiles(library.getAllTracks())
+        if (moved > 0) messages.post(R.string.msg_lyrics_moved, moved)
+    }
+
     val bulkLyricsState: StateFlow<BulkLyricsState> =
         bulkLyrics.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BulkLyricsState.Idle)
 
@@ -107,7 +131,10 @@ class SettingsViewModel @Inject constructor(
     fun setDynamic(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
     fun setPureBlack(enabled: Boolean) = viewModelScope.launch { settingsRepository.setPureBlack(enabled) }
     fun setArtworkAccent(enabled: Boolean) = viewModelScope.launch { settingsRepository.setArtworkAccent(enabled) }
-    fun setLyricsFolder(uri: String?) = viewModelScope.launch { settingsRepository.setLyricsTreeUri(uri) }
+    fun setLyricsFolder(uri: String?) = viewModelScope.launch {
+        settingsRepository.setLyricsTreeUri(uri)
+        if (uri != null) moveCachedLyrics()
+    }
     fun setLastFmKey(key: String?) = viewModelScope.launch { settingsRepository.setLastFmApiKey(key) }
     fun setSwipeToQueue(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSwipeToQueue(enabled) }
     fun setMinDuration(seconds: Int) = viewModelScope.launch { settingsRepository.setMinTrackDuration(seconds) }
@@ -159,6 +186,8 @@ fun SettingsScreen(
     val backupBusy by vm.backupBusy.collectAsStateWithLifecycle()
     val bulkLyricsState by vm.bulkLyricsState.collectAsStateWithLifecycle()
     var confirmBulkLyrics by remember { mutableStateOf(false) }
+    val bulkTagsState by vm.bulkTagsState.collectAsStateWithLifecycle()
+    var confirmBulkTags by remember { mutableStateOf(false) }
     val restoreReport by vm.restoreReport.collectAsStateWithLifecycle()
     var confirmRestoreUri by remember { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -169,6 +198,7 @@ fun SettingsScreen(
     }
     val context = LocalContext.current
     val pickFolder = rememberFolderPicker { vm.setLyricsFolder(it) }
+    val pickFolderForTags = rememberFolderPicker { vm.setFolderAndStartBulkTags(it) }
 
     Column(Modifier.fillMaxSize()) {
         BackTopBar(stringResource(R.string.settings_title), onBack)
@@ -263,10 +293,20 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
-            BulkLyricsRow(
+            BulkRow(
                 state = bulkLyricsState,
+                texts = LyricsBulkTexts,
                 onStart = { confirmBulkLyrics = true },
                 onStop = vm::stopBulkLyrics,
+            )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionTitle(stringResource(R.string.settings_tags))
+            BulkRow(
+                state = bulkTagsState,
+                texts = TagsBulkTexts,
+                onStart = { confirmBulkTags = true },
+                onStop = vm::stopBulkTags,
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -405,6 +445,29 @@ fun SettingsScreen(
         )
     }
     restoreReport?.let { RestoreReportDialog(it, vm::dismissRestoreReport) }
+    if (confirmBulkTags) {
+        val hasFolder = settings.lyricsTreeUri != null
+        AlertDialog(
+            onDismissRequest = { confirmBulkTags = false },
+            icon = { Icon(Icons.Default.AutoFixHigh, null) },
+            title = { Text(stringResource(R.string.tags_bulk_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(R.string.tags_bulk_confirm_text) + "\n\n" +
+                        stringResource(if (hasFolder) R.string.tags_bulk_confirm_folder else R.string.tags_bulk_confirm_need_folder),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmBulkTags = false
+                    if (hasFolder) vm.startBulkTags() else pickFolderForTags()
+                }) { Text(stringResource(if (hasFolder) R.string.action_start else R.string.action_choose_folder)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmBulkTags = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
     if (confirmBulkLyrics) {
         AlertDialog(
             onDismissRequest = { confirmBulkLyrics = false },
@@ -430,25 +493,47 @@ fun SettingsScreen(
     }
 }
 
+/** Textos de una tarea masiva (letras, etiquetas...) para [BulkRow]. */
+private class BulkTexts(
+    val icon: ImageVector,
+    val title: Int,
+    val desc: Int,
+    val progress: Int,
+    val last: Int,
+    val offline: Int,
+    val cancelled: Int,
+    val action: Int,
+)
+
+private val LyricsBulkTexts = BulkTexts(
+    Icons.Default.Lyrics, R.string.lyrics_bulk_title, R.string.lyrics_bulk_desc, R.string.lyrics_bulk_progress,
+    R.string.lyrics_bulk_last, R.string.lyrics_bulk_offline, R.string.lyrics_bulk_cancelled, R.string.action_download,
+)
+
+private val TagsBulkTexts = BulkTexts(
+    Icons.Default.AutoFixHigh, R.string.tags_bulk_title, R.string.tags_bulk_desc, R.string.tags_bulk_progress,
+    R.string.tags_bulk_last, R.string.tags_bulk_offline, R.string.tags_bulk_cancelled, R.string.action_start,
+)
+
 @Composable
-private fun BulkLyricsRow(state: BulkLyricsState, onStart: () -> Unit, onStop: () -> Unit) {
+private fun BulkRow(state: BulkLyricsState, texts: BulkTexts, onStart: () -> Unit, onStop: () -> Unit) {
     val running = state as? BulkLyricsState.Running
     ListItem(
-        headlineContent = { Text(stringResource(R.string.lyrics_bulk_title)) },
+        headlineContent = { Text(stringResource(texts.title)) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     when (state) {
-                        BulkLyricsState.Idle -> stringResource(R.string.lyrics_bulk_desc)
+                        BulkLyricsState.Idle -> stringResource(texts.desc)
                         is BulkLyricsState.Running -> state.progress.let {
                             if (it.total == 0) stringResource(R.string.lyrics_bulk_preparing)
-                            else stringResource(R.string.lyrics_bulk_progress, it.done, it.total, it.found)
+                            else stringResource(texts.progress, it.done, it.total, it.found)
                         }
                         is BulkLyricsState.Finished -> state.progress.let {
                             when {
-                                state.cancelled -> stringResource(R.string.lyrics_bulk_cancelled)
-                                state.offline -> stringResource(R.string.lyrics_bulk_offline, it.done, it.total, it.found)
-                                else -> stringResource(R.string.lyrics_bulk_last, it.found, it.notFound + it.errors)
+                                state.cancelled -> stringResource(texts.cancelled)
+                                state.offline -> stringResource(texts.offline, it.done, it.total, it.found)
+                                else -> stringResource(texts.last, it.found, it.notFound + it.errors)
                             }
                         }
                     },
@@ -462,12 +547,12 @@ private fun BulkLyricsRow(state: BulkLyricsState, onStart: () -> Unit, onStop: (
                 }
             }
         },
-        leadingContent = { Icon(Icons.Default.Lyrics, null) },
+        leadingContent = { Icon(texts.icon, null) },
         trailingContent = {
             if (running != null) {
                 TextButton(onClick = onStop) { Text(stringResource(R.string.action_stop)) }
             } else {
-                TextButton(onClick = onStart) { Text(stringResource(R.string.action_download)) }
+                TextButton(onClick = onStart) { Text(stringResource(texts.action)) }
             }
         },
     )
