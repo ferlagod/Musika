@@ -32,9 +32,13 @@ object MetadataFill {
         val hasArtwork: Boolean,
         val durationMs: Long?,
     ) {
-        /** Le falta algo de lo que se puede buscar. */
+        /**
+         * Le falta algo importante: el álbum o la carátula. Solo entonces se busca en internet;
+         * si se busca, se aprovecha para rellenar también año, género y nº de pista. Que falte
+         * solo uno de esos detalles no justifica una petición (MusicBrainz va a una por segundo).
+         */
         val incomplete: Boolean
-            get() = album == null || year == null || genre == null || track == null || !hasArtwork
+            get() = album == null || !hasArtwork
 
         /** Sin título ni artista no hay forma fiable de identificarla. */
         val searchable: Boolean get() = title.isNotBlank() && artist.isNotBlank()

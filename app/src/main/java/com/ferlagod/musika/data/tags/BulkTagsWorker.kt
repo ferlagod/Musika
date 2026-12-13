@@ -33,8 +33,11 @@ import kotlinx.coroutines.CancellationException
  * se escribe dentro del propio archivo de audio, así lo ve cualquier reproductor. Nunca sobrescribe
  * un dato que ya existe (ver [MetadataFill]).
  *
- * MusicBrainz pide como mucho una petición por segundo: va de una en una. Las canciones
- * del mismo álbum aprovechan la carátula ya descargada.
+ * Para no tardar horas en bibliotecas grandes:
+ * - Solo se busca en internet si falta lo importante, el álbum o la carátula ([MetadataFill.Current.incomplete]).
+ * - Las canciones ya revisadas se saltan sin abrir el archivo mientras no cambie ([TagScanMemory]).
+ * - Se recorren agrupadas por disco: una sola búsqueda de carátula por álbum, encontrada o no.
+ * MusicBrainz pide como mucho una petición por segundo: va de una en una.
  */
 @HiltWorker
 class BulkTagsWorker @AssistedInject constructor(
@@ -43,41 +46,65 @@ class BulkTagsWorker @AssistedInject constructor(
     private val library: LibraryRepository,
     private val tags: TagRepository,
     private val metadata: MetadataRepository,
+    private val memory: TagScanMemory,
 ) : CoroutineWorker(context, params) {
 
-    /** Carátulas ya bajadas en esta pasada, por álbum (nombre + artista normalizados). */
+    /** Carátulas ya buscadas en esta pasada, por álbum (nombre + artista normalizados); null = no hay. */
     private val covers = HashMap<String, ByteArray?>()
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(BulkLyricsProgress())
 
     override suspend fun doWork(): Result {
         DownloadNotifications.ensureChannel(applicationContext)
-        val tracks = library.getAllTracks()
+        val checked = memory.load()
+        val tracks = library.getAllTracks().sortedWith(compareBy({ albumGroup(it) }, { it.id }))
         var progress = BulkLyricsProgress(total = tracks.size)
-        publish(progress)
+        publish(progress, force = true)
         var consecutiveErrors = 0
-        for (track in tracks) {
-            val outcome = try {
-                process(track)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: SecurityException) {
-                Log.w(TAG_LOG, "Sin permiso para escribir ${track.displayName}")
-                Outcome.NO_ACCESS
-            } catch (e: Exception) {
-                Log.w(TAG_LOG, "Error con ${track.displayName}", e)
-                Outcome.ERROR
+        var unsaved = 0
+        try {
+            for (track in tracks) {
+                // Revisada antes y sin cambios desde entonces: ni se abre
+                if (checked[track.id] == track.dateModifiedEpochSec) {
+                    progress = progress.record(BulkLyricsProgress.Outcome.ALREADY)
+                    publish(progress)
+                    continue
+                }
+                val outcome = try {
+                    process(track)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SecurityException) {
+                    Log.w(TAG_LOG, "Sin permiso para escribir ${track.displayName}")
+                    Outcome.NO_ACCESS
+                } catch (e: Exception) {
+                    Log.w(TAG_LOG, "Error con ${track.displayName}", e)
+                    Outcome.ERROR
+                }
+                // Los fallos de red y de permiso se reintentan en la próxima pasada. Las rellenadas
+                // cambian de fecha al escribirlas: se vuelven a mirar una vez y quedan como completas
+                if (outcome == Outcome.COMPLETE || outcome == Outcome.NOT_FOUND) {
+                    checked[track.id] = track.dateModifiedEpochSec
+                    if (++unsaved >= SAVE_EVERY) { memory.save(checked); unsaved = 0 }
+                }
+                progress = progress.record(outcome.progress)
+                // Solo los fallos de red cuentan para detenerse; un archivo sin permiso no
+                consecutiveErrors = if (outcome == Outcome.ERROR) consecutiveErrors + 1 else 0
+                publish(progress, force = true)
+                if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+                    return Result.failure(progress.toData(stoppedOffline = true))
+                }
             }
-            progress = progress.record(outcome.progress)
-            // Solo los fallos de red cuentan para detenerse; un archivo sin permiso no
-            consecutiveErrors = if (outcome == Outcome.ERROR) consecutiveErrors + 1 else 0
-            publish(progress)
-            if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                return Result.failure(progress.toData(stoppedOffline = true))
-            }
+        } finally {
+            // También al cancelar: lo revisado hasta ahí no se repite
+            memory.save(checked)
         }
         return Result.success(progress.toData())
     }
+
+    /** Clave de disco para recorrer juntas las canciones del mismo álbum. */
+    private fun albumGroup(t: LocalTrack): String =
+        "${MusicMatching.artistKey(t.albumArtist ?: t.artist)}|${MusicMatching.baseTitle(t.album)}"
 
     private enum class Outcome(val progress: BulkLyricsProgress.Outcome) {
         FILLED(BulkLyricsProgress.Outcome.FOUND),
@@ -93,9 +120,9 @@ class BulkTagsWorker @AssistedInject constructor(
         if (!current.searchable) return Outcome.NOT_FOUND
 
         val albumKey = current.album?.let { "${MusicMatching.artistKey(current.albumArtist ?: current.artist)}|${MusicMatching.baseTitle(it)}" }
-        // Solo falta la carátula y ya se bajó la de su álbum: sin preguntar a MusicBrainz
-        val onlyArtworkMissing = current.album != null && current.year != null && current.genre != null && current.track != null
-        if (onlyArtworkMissing && albumKey != null && covers.containsKey(albumKey)) {
+        // Tiene álbum, así que solo le falta la carátula: si ya se buscó la de su disco, se reutiliza
+        // (o se da por no encontrada) sin volver a preguntar a MusicBrainz
+        if (albumKey != null && covers.containsKey(albumKey)) {
             val bytes = covers[albumKey] ?: return Outcome.NOT_FOUND
             tags.write(track, TagEdit(artwork = artwork(bytes) ?: return Outcome.NOT_FOUND))
             return Outcome.FILLED
@@ -103,9 +130,11 @@ class BulkTagsWorker @AssistedInject constructor(
 
         val suggestions = search(current)
         val plan = MetadataFill.plan(current, suggestions)
+        val cover = plan.coverFrom?.let { release -> coverFor(release, albumKey ?: keyOf(release)) }
+        // Disco sin carátula encontrable: el resto de sus canciones no vuelve a buscarla
+        if (albumKey != null && !current.hasArtwork && !covers.containsKey(albumKey)) covers[albumKey] = cover
         if (plan.isEmpty) return Outcome.NOT_FOUND
 
-        val cover = plan.coverFrom?.let { release -> coverFor(release, albumKey ?: keyOf(release)) }
         val edit = TagEdit(fields = plan.fields, artwork = cover?.let(::artwork) ?: ArtworkEdit.Keep)
         if (edit.isEmpty) return Outcome.NOT_FOUND
         tags.write(track, edit)
@@ -118,7 +147,9 @@ class BulkTagsWorker @AssistedInject constructor(
 
     private suspend fun coverFor(release: MetadataSuggestion, key: String): ByteArray? {
         if (covers.containsKey(key)) return covers[key]
-        val bytes = metadata.cover(release).getOrNull()
+        // Un fallo de red se propaga (cuenta como error y se reintenta otro día); solo se recuerda
+        // como «sin carátula» lo que Cover Art Archive no tiene de verdad
+        val bytes = metadata.cover(release).getOrThrow()
         covers[key] = bytes
         return bytes
     }
@@ -134,7 +165,9 @@ class BulkTagsWorker @AssistedInject constructor(
         return ArtworkEdit.Replace(bytes, mime, bounds.outWidth, bounds.outHeight)
     }
 
-    private suspend fun publish(progress: BulkLyricsProgress) {
+    /** Las saltadas sin abrir se publican de 100 en 100: son miles y cada aviso escribe en disco. */
+    private suspend fun publish(progress: BulkLyricsProgress, force: Boolean = false) {
+        if (!force && progress.done % 100 != 0 && progress.done != progress.total) return
         setProgress(progress.toData())
         if (progress.done % NOTIFY_EVERY == 0 || progress.done == progress.total) {
             runCatching { setForeground(foregroundInfo(progress)) }
@@ -168,6 +201,8 @@ class BulkTagsWorker @AssistedInject constructor(
         private const val NOTIFICATION_ID = 9_102
         private const val NOTIFY_EVERY = 5
         private const val MAX_CONSECUTIVE_ERRORS = 8
+        /** Cada cuántas canciones revisadas se guarda la memoria (por si el sistema mata el proceso). */
+        private const val SAVE_EVERY = 25
 
         private fun BulkLyricsProgress.toData(stoppedOffline: Boolean = false) = workDataOf(
             KEY_TOTAL to total, KEY_DONE to done, KEY_FOUND to found,

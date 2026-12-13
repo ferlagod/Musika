@@ -601,7 +601,7 @@
     <string name="action_choose_folder">Elegir carpeta</string>
     <string name="settings_tags">Etiquetas y carátulas</string>
     <string name="tags_bulk_title">Completar información y carátulas</string>
-    <string name="tags_bulk_desc">Busca en MusicBrainz lo que les falta a tus canciones (álbum, año, género, nº de pista y carátula) y lo guarda en el propio archivo</string>
+    <string name="tags_bulk_desc">Busca en MusicBrainz la carátula y el álbum de las canciones a las que les faltan (y de paso año, género y nº de pista) y lo guarda en el propio archivo. Las ya revisadas no se vuelven a mirar</string>
     <string name="tags_bulk_progress">%1$d de %2$d canciones · %3$d completadas</string>
     <string name="tags_bulk_last">Última vez: %1$d canciones completadas, %2$d sin encontrar</string>
     <string name="tags_bulk_offline">Se detuvo por falta de conexión tras %1$d de %2$d canciones (%3$d completadas)</string>

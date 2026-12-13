@@ -104,4 +104,12 @@ class MetadataFillTest {
         assertTrue(c.searchable)
         assertFalse(MetadataFill.Current.of(tags.copy(values = mapOf(TagField.TITLE to "Song")), null).searchable)
     }
+
+    @Test
+    fun `solo cuenta como incompleta si falta el album o la caratula`() {
+        // Le faltan año, género y pista, pero tiene lo importante: no se busca
+        assertFalse(current(album = "Back in Black", year = null, genre = null, track = null, hasArtwork = true).incomplete)
+        assertTrue(current(album = "Back in Black", hasArtwork = false).incomplete)
+        assertTrue(current(album = null, hasArtwork = true).incomplete)
+    }
 }
