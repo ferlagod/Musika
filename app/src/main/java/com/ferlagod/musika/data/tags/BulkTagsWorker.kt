@@ -83,7 +83,7 @@ class BulkTagsWorker @AssistedInject constructor(
                 }
                 // Los fallos de red y de permiso se reintentan en la próxima pasada. Las rellenadas
                 // cambian de fecha al escribirlas: se vuelven a mirar una vez y quedan como completas
-                if (outcome == Outcome.COMPLETE || outcome == Outcome.NOT_FOUND) {
+                if (outcome == Outcome.COMPLETE || outcome == Outcome.NOT_FOUND || outcome == Outcome.UNREADABLE) {
                     checked[track.id] = track.dateModifiedEpochSec
                     if (++unsaved >= SAVE_EVERY) { memory.save(checked); unsaved = 0 }
                 }
@@ -111,11 +111,24 @@ class BulkTagsWorker @AssistedInject constructor(
         COMPLETE(BulkLyricsProgress.Outcome.ALREADY),
         NOT_FOUND(BulkLyricsProgress.Outcome.NOT_FOUND),
         NO_ACCESS(BulkLyricsProgress.Outcome.NOT_FOUND),
+        UNREADABLE(BulkLyricsProgress.Outcome.NOT_FOUND),
         ERROR(BulkLyricsProgress.Outcome.ERROR),
     }
 
     private suspend fun process(track: LocalTrack): Outcome {
-        val current = MetadataFill.Current.of(tags.read(track), track.durationMs)
+        // Un archivo que el lector de etiquetas no entiende (cabecera rara, formato dañado...) es un
+        // problema de ese archivo, no de la conexión: se salta sin contar para detener la pasada
+        val read = try {
+            tags.read(track)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG_LOG, "No se pueden leer las etiquetas de ${track.displayName}: ${e.message}")
+            return Outcome.UNREADABLE
+        }
+        val current = MetadataFill.Current.of(read, track.durationMs)
         if (!current.incomplete) return Outcome.COMPLETE
         if (!current.searchable) return Outcome.NOT_FOUND
 
