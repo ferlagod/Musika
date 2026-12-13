@@ -67,6 +67,8 @@ class TrackDeleter @Inject constructor(
         if (ids.isEmpty()) return null
         var recoverable: IntentSender? = null
         val remaining = ids.filter { id ->
+            // Ya no existe (borrada fuera de la app o por un diálogo anterior): nada que pedir
+            if (!exists(id)) return@filter false
             when (val r = tryDirect(id)) {
                 Direct.DELETED, Direct.GONE -> false
                 Direct.DENIED -> true
@@ -80,8 +82,15 @@ class TrackDeleter @Inject constructor(
         if (remaining.isEmpty()) return null
         return when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                requested = remaining.toSet()
-                MediaStore.createDeleteRequest(context.contentResolver, remaining.map(::uriOf)).intentSender
+                try {
+                    MediaStore.createDeleteRequest(context.contentResolver, remaining.map(::uriOf)).intentSender
+                        .also { requested = remaining.toSet() }
+                } catch (e: IllegalArgumentException) {
+                    // Alguna URI dejó de ser válida entre la comprobación y la petición: se reintenta
+                    // la próxima vez que la app vuelva a primer plano
+                    Log.w(TAG, "No se pudo pedir el borrado", e)
+                    null
+                }
             }
             recoverable != null -> {
                 // Android 10: permiso archivo a archivo; tras aceptarlo se reintenta el borrado
@@ -120,6 +129,15 @@ class TrackDeleter @Inject constructor(
         data object GONE : Direct
         data object DENIED : Direct
         data class Recoverable(val sender: IntentSender) : Direct
+    }
+
+    private suspend fun exists(id: Long): Boolean = withContext(io) {
+        try {
+            context.contentResolver.query(uriOf(id), arrayOf(MediaStore.Audio.Media._ID), null, null, null)
+                ?.use { it.count > 0 } ?: false
+        } catch (e: SecurityException) {
+            true
+        }
     }
 
     private suspend fun tryDirect(id: Long): Direct = withContext(io) {

@@ -42,6 +42,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -160,7 +161,7 @@ class AppViewModel @Inject constructor(
 
     suspend fun deletionRequest(): IntentSender? = deleter.foregroundRequest()
 
-    fun onDeletionResult(granted: Boolean) = viewModelScope.launch {
+    suspend fun onDeletionResult(granted: Boolean) {
         if (!deleter.onRequestResult(granted)) messages.post(R.string.msg_dislike_kept)
     }
 
@@ -302,9 +303,14 @@ private fun MainScaffold(appVm: AppViewModel) {
     // borran los archivos que necesitan la confirmación del sistema
     val pendingDeletions by appVm.pendingDeletions.collectAsStateWithLifecycle()
     var deletionInFlight by remember { mutableStateOf(false) }
+    val deletionScope = rememberCoroutineScope()
     val deletionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        deletionInFlight = false
-        appVm.onDeletionResult(r.resultCode == Activity.RESULT_OK)
+        // Hasta procesar el resultado no se vuelve a mirar la lista: si no, se pediría otra vez
+        // el borrado de archivos que el sistema acaba de eliminar
+        deletionScope.launch {
+            appVm.onDeletionResult(r.resultCode == Activity.RESULT_OK)
+            deletionInFlight = false
+        }
     }
     LaunchedEffect(pendingDeletions, deletionInFlight) {
         if (pendingDeletions.isEmpty() || deletionInFlight) return@LaunchedEffect
