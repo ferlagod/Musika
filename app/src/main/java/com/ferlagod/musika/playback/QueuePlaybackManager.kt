@@ -18,6 +18,7 @@ import com.ferlagod.musika.domain.repository.QueueRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -189,6 +190,8 @@ class QueuePlaybackManager @Inject constructor(
                 loadedQueueId = activeId
                 player.repeatMode = queue.repeatMode.toPlayer()
                 player.shuffleModeEnabled = queue.shuffleEnabled
+                // Activa pero vacía (se vació y se cerró la app antes de cambiar): a la anterior
+                if (queue.isEmpty) fallBackFromEmptyQueueLocked()?.let { return@withLock it }
                 resolve(queue).also { loadedUnresolved = queue.trackIds.isNotEmpty() && it.mediaItems.isEmpty() }
             }
         }
@@ -262,14 +265,37 @@ class QueuePlaybackManager @Inject constructor(
         persistItemsJob?.cancel()
         persistItemsJob = scope.launch {
             delay(400)
-            mutex.withLock {
+            val fallback = mutex.withLock {
                 // Desvincula este job antes de persistir: persistAllLocked() cancela
                 // persistItemsJob y, si siguiera apuntando aquí, se cancelaría a sí mismo
                 // y Room revertiría la transacción
                 if (persistItemsJob == coroutineContext[Job]) persistItemsJob = null
                 persistAllLocked()
+                // Se quitó la última canción (p. ej. con «No me gusta»): vuelve la cola anterior
+                if (player.mediaItemCount == 0 && !loadedUnresolved) fallBackFromEmptyQueueLocked() else null
             }
+            // En la canción y el milisegundo donde se dejó; si estaba sonando, sigue sonando
+            fallback?.let(::applyToPlayer)
         }
+    }
+
+    /**
+     * La cola cargada se ha quedado vacía: se reactiva la usada más recientemente (la anterior)
+     * y se eliminan las colas vacías, que no sirven para nada y ocupan hueco. Devuelve lo que hay
+     * que cargar, o null si no queda ninguna otra cola con canciones. Con el mutex tomado.
+     */
+    private suspend fun fallBackFromEmptyQueueLocked(): MediaItemsWithStartPosition? {
+        val all = queues.observeQueues().first()
+        val previous = all.filter { !it.isEmpty && it.id != loadedQueueId }
+            .maxByOrNull { it.updatedAtEpochMs } ?: return null
+        loadedQueueId = previous.id
+        // Primero se activa la anterior y después se borran las vacías: si se borrase antes la
+        // activa, el repositorio activaría la primera cola un instante y se cargaría esa
+        queues.setActiveQueue(previous.id)
+        all.filter { it.isEmpty }.forEach { queues.deleteQueue(it.id) }
+        player.repeatMode = previous.repeatMode.toPlayer()
+        player.shuffleModeEnabled = previous.shuffleEnabled
+        return resolve(previous).also { loadedUnresolved = it.mediaItems.isEmpty() }
     }
 
     private fun savePosition() {
