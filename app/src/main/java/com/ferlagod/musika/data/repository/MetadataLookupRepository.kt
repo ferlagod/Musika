@@ -6,6 +6,8 @@ import com.ferlagod.musika.data.discover.MusicMatching
 import com.ferlagod.musika.data.remote.ItunesApi
 import com.ferlagod.musika.data.remote.ItunesGenreMapper
 import com.ferlagod.musika.data.remote.ItunesRateLimitedException
+import com.ferlagod.musika.data.remote.ItunesSong
+import com.ferlagod.musika.data.remote.ItunesSongMapper
 import com.ferlagod.musika.data.remote.MusicBrainzMapping
 import com.ferlagod.musika.data.remote.MusicBrainzRecordingsApi
 import com.ferlagod.musika.domain.model.ArtistNames
@@ -26,9 +28,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Busca etiquetas en MusicBrainz, carátulas en Cover Art Archive y géneros musicales por artista en
- * iTunes Search (todo abierto y sin clave). Solo propone: el editor de etiquetas enseña lo
- * encontrado y el usuario decide si lo aplica; el completado masivo solo rellena huecos vacíos.
+ * Busca etiquetas en MusicBrainz, carátulas en Cover Art Archive y usa iTunes Search como fuente
+ * rápida para géneros por artista y respaldo HD (600×600) de portadas, álbum y año.
  */
 @Singleton
 class MetadataLookupRepository @Inject constructor(
@@ -46,27 +47,52 @@ class MetadataLookupRepository @Inject constructor(
     private val itunesCooldownUntil = AtomicLong(0L)
 
     override suspend fun search(title: String, artist: String?, album: String?): Result<List<MetadataSuggestion>> = withContext(io) {
-        catching {
+        var mbFailure: Exception? = null
+        val mbSuggestions = try {
             var found = api.searchRecordings(MusicBrainzMapping.query(title, artist, album)).recordings
             // Con el álbum la búsqueda es muy estricta: si no hay nada, se repite sin él
             if (found.isEmpty() && !album.isNullOrBlank()) {
                 found = api.searchRecordings(MusicBrainzMapping.query(title, artist, null)).recordings
             }
-            val suggestions = MusicBrainzMapping.suggestions(found)
-            // MusicBrainz rara vez incluye tags en grabaciones: si falta género, lo completamos en 1 llamada rápida por artista
-            if (suggestions.any { it.genre == null }) {
+            MusicBrainzMapping.suggestions(found)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            mbFailure = e
+            emptyList()
+        }
+
+        if (mbSuggestions.isNotEmpty()) {
+            // MusicBrainz rara vez incluye tags en grabaciones: completamos género en 1 llamada rápida por artista
+            val enriched = if (mbSuggestions.any { it.genre == null }) {
                 val queryArtist = artist?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: suggestions.firstOrNull { it.artist.isNotBlank() }?.artist
+                    ?: mbSuggestions.firstOrNull { it.artist.isNotBlank() }?.artist
                 val fallbackGenre = queryArtist?.let { artistGenre(it).getOrNull() }
                 if (fallbackGenre != null) {
-                    suggestions.map { s -> if (s.genre == null) s.copy(genre = fallbackGenre) else s }
+                    mbSuggestions.map { s -> if (s.genre == null) s.copy(genre = fallbackGenre) else s }
                 } else {
-                    suggestions
+                    mbSuggestions
                 }
             } else {
-                suggestions
+                mbSuggestions
+            }
+            return@withContext Result.success(enriched)
+        }
+
+        // Respaldo rápido en iTunes Search cuando MusicBrainz no encontró nada o falló (503, timeout...)
+        val term = listOfNotNull(
+            artist?.trim()?.takeIf { it.isNotEmpty() },
+            title.trim().takeIf { it.isNotEmpty() },
+        ).joinToString(" ")
+        if (term.isNotEmpty()) {
+            val itunesResults = runItunes { itunes.searchSongs(term = term).results }
+            itunesResults.getOrNull()?.let { songs ->
+                val mapped = ItunesSongMapper.suggestions(songs)
+                if (mapped.isNotEmpty()) return@withContext Result.success(mapped)
             }
         }
+
+        if (mbFailure != null) Result.failure(mbFailure) else Result.success(emptyList())
     }
 
     override suspend fun artistGenre(artist: String): Result<String?> = withContext(io) {
@@ -78,31 +104,78 @@ class MetadataLookupRepository @Inject constructor(
             return@withContext Result.success(cached.ifEmpty { null })
         }
 
-        val now = System.currentTimeMillis()
-        if (now < itunesCooldownUntil.get()) {
-            return@withContext Result.failure(ItunesRateLimitedException())
+        runItunes { itunes.searchArtist(term = primary).results }.map { results ->
+            val genre = ItunesGenreMapper.pickGenre(primary, results)
+            genreCache[key] = genre.orEmpty()
+            genre
+        }
+    }
+
+    override suspend fun albumCover(artist: String, album: String): Result<ByteArray?> = withContext(io) {
+        val primary = ArtistNames.split(artist).firstOrNull()?.trim().orEmpty()
+        val cleanAlbum = album.trim()
+        if (primary.isEmpty() || cleanAlbum.isEmpty()) return@withContext Result.success(null)
+
+        val songsResult: Result<List<ItunesSong>> = runItunes { itunes.searchSongs(term = "$primary $cleanAlbum", limit = 8).results }
+        val songs = songsResult.getOrElse { return@withContext Result.failure(it) }
+        val url = ItunesSongMapper.albumCoverUrl(primary, cleanAlbum, songs) ?: return@withContext Result.success(null)
+        catching { downloadImage(url) }
+    }
+
+    /**
+     * Carátula frontal: primero URL directa si viene de iTunes, luego Cover Art Archive (edición y
+     * grupo de ediciones) y finalmente respaldo automático en iTunes por artista + álbum.
+     */
+    override suspend fun cover(suggestion: MetadataSuggestion): Result<ByteArray?> = withContext(io) {
+        catching {
+            val urls = buildList {
+                suggestion.coverUrl?.let(::add)
+                suggestion.releaseId?.let { add("$CAA/release/$it/front-500") }
+                suggestion.releaseGroupId?.let { add("$CAA/release-group/$it/front-500") }
+            }
+            val direct = urls.firstNotNullOfOrNull(::downloadImage)
+            if (direct != null) return@catching direct
+
+            // Respaldo HD en iTunes si Cover Art Archive no tiene portada para este disco
+            val artist = (suggestion.albumArtist ?: suggestion.artist).trim()
+            val album = suggestion.album?.trim()
+            if (artist.isNotEmpty() && !album.isNullOrEmpty() && suggestion.coverUrl == null) {
+                albumCover(artist, album).getOrNull()
+            } else {
+                null
+            }
+        }
+    }
+
+    private fun downloadImage(url: String): ByteArray? =
+        client.newCall(
+            Request.Builder().url(url).header("Accept", "image/*")
+                .header("User-Agent", "Musika/${BuildConfig.VERSION_NAME} (Android music player)").build(),
+        ).execute().use { r ->
+            if (r.isSuccessful) r.body.bytes().takeIf { it.size in 1..MAX_COVER_BYTES } else null
         }
 
-        try {
-            val response = itunesMutex.withLock {
+    private suspend fun <T> runItunes(call: suspend () -> T): Result<T> {
+        val now = System.currentTimeMillis()
+        if (now < itunesCooldownUntil.get()) {
+            return Result.failure(ItunesRateLimitedException())
+        }
+        return try {
+            val result = itunesMutex.withLock {
                 val currentNow = System.currentTimeMillis()
                 if (currentNow < itunesCooldownUntil.get()) throw ItunesRateLimitedException()
                 val wait = lastItunesAt.get() + ITUNES_MIN_INTERVAL_MS - currentNow
                 if (wait > 0) delay(wait)
                 lastItunesAt.set(System.currentTimeMillis())
-                itunes.searchArtist(term = primary)
+                call()
             }
-
-            val genre = ItunesGenreMapper.pickGenre(primary, response.results)
-            genreCache[key] = genre.orEmpty()
-            Result.success(genre)
+            Result.success(result)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ItunesRateLimitedException) {
             Result.failure(e)
         } catch (e: HttpException) {
             if (e.code() == 403 || e.code() == 429) {
-                // Límite temporal de iTunes: descansamos brevemente sin detener ni marcar artistas como sin género
                 itunesCooldownUntil.set(System.currentTimeMillis() + ITUNES_COOLDOWN_MS)
                 Result.failure(ItunesRateLimitedException())
             } else {
@@ -110,27 +183,6 @@ class MetadataLookupRepository @Inject constructor(
             }
         } catch (e: Exception) {
             Result.failure(e)
-        }
-    }
-
-    /**
-     * Carátula frontal (500 px) de la edición o, si no tiene, la del grupo de ediciones. null si no
-     * hay ninguna.
-     */
-    override suspend fun cover(suggestion: MetadataSuggestion): Result<ByteArray?> = withContext(io) {
-        catching {
-            val urls = listOfNotNull(
-                suggestion.releaseId?.let { "$CAA/release/$it/front-500" },
-                suggestion.releaseGroupId?.let { "$CAA/release-group/$it/front-500" },
-            )
-            urls.firstNotNullOfOrNull { url ->
-                client.newCall(
-                    Request.Builder().url(url).header("Accept", "image/*")
-                        .header("User-Agent", "Musika/${BuildConfig.VERSION_NAME} (Android music player)").build(),
-                ).execute().use { r ->
-                    if (r.isSuccessful) r.body.bytes().takeIf { it.size in 1..MAX_COVER_BYTES } else null
-                }
-            }
         }
     }
 
@@ -145,7 +197,6 @@ class MetadataLookupRepository @Inject constructor(
     private companion object {
         const val CAA = "https://coverartarchive.org"
         const val MAX_COVER_BYTES = 8 * 1024 * 1024
-        /** Pausa suave para no disparar el rate-limit de iTunes (~20-30 req/min en ráfagas largas). */
         const val ITUNES_MIN_INTERVAL_MS = 250L
         const val ITUNES_COOLDOWN_MS = 30_000L
     }

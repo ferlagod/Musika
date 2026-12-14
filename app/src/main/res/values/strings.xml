@@ -604,6 +604,28 @@
     <string name="tags_bulk_desc">Busca la carátula, el álbum y el género musical de las canciones a las que les faltan y los guarda en el propio archivo. El género se completa rápido por artista y las canciones ya revisadas no se vuelven a mirar</string>
     <string name="tags_bulk_progress">%1$d de %2$d canciones · %3$d completadas</string>
     <string name="tags_bulk_last">Última vez: %1$d canciones completadas, %2$d sin encontrar</string>
+    <string name="tags_bulk_last_rate_limited">Última vez: %1$d completadas, %2$d sin encontrar · %3$d pendientes por límite de red</string>
+    <string name="tags_bulk_retry_not_found">Reintentar no encontradas</string>
+    <plurals name="tags_bulk_retry_not_found_desc">
+        <item quantity="one">%1$d canción quedó sin encontrar; solo se revisará esa</item>
+        <item quantity="other">%1$d canciones quedaron sin encontrar; solo se revisarán esas</item>
+    </plurals>
+    <plurals name="tags_breakdown_covers">
+        <item quantity="one">%1$d carátula</item>
+        <item quantity="other">%1$d carátulas</item>
+    </plurals>
+    <plurals name="tags_breakdown_genres">
+        <item quantity="one">%1$d género</item>
+        <item quantity="other">%1$d géneros</item>
+    </plurals>
+    <plurals name="tags_breakdown_albums">
+        <item quantity="one">%1$d álbum</item>
+        <item quantity="other">%1$d álbumes</item>
+    </plurals>
+    <plurals name="tags_breakdown_years">
+        <item quantity="one">%1$d año</item>
+        <item quantity="other">%1$d años</item>
+    </plurals>
     <string name="tags_bulk_offline">Se detuvo por falta de conexión tras %1$d de %2$d canciones (%3$d completadas)</string>
     <string name="tags_bulk_cancelled">Detenido. Puedes volver a lanzarlo: seguirá con las que falten</string>
     <string name="tags_bulk_confirm_title">¿Completar información y carátulas?</string>

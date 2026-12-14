@@ -56,6 +56,15 @@ class TagRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun readArtwork(track: LocalTrack): ByteArray? = withContext(io) {
+        val (audio, temp) = readAudioFile(track)
+        try {
+            runCatching { audio.tag?.firstArtwork?.binaryData?.takeIf { it.isNotEmpty() } }.getOrNull()
+        } finally {
+            temp?.let(files::deleteTemp)
+        }
+    }
+
     override suspend fun write(track: LocalTrack, edit: TagEdit) = withContext(io) {
         if (edit.isEmpty) return@withContext
         val temp = files.copyToTemp(track)

@@ -73,6 +73,8 @@ import com.ferlagod.musika.domain.repository.BackupRepository
 import com.ferlagod.musika.domain.backup.RestoreReport
 import com.ferlagod.musika.data.lyrics.BulkLyricsDownloader
 import com.ferlagod.musika.domain.lyrics.BulkLyricsState
+import com.ferlagod.musika.domain.tags.BulkTagsProgress
+import com.ferlagod.musika.domain.tags.BulkTagsState
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,6 +84,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material3.LinearProgressIndicator
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,16 +110,24 @@ class SettingsViewModel @Inject constructor(
     private val bulkTags: BulkTagsDownloader,
     private val lyrics: com.ferlagod.musika.domain.repository.LyricsRepository,
 ) : ViewModel() {
-    val bulkTagsState: StateFlow<BulkLyricsState> =
-        bulkTags.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BulkLyricsState.Idle)
+    val bulkTagsState: StateFlow<BulkTagsState> =
+        bulkTags.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BulkTagsState.Idle)
+    val bulkTagsNotFoundCount: StateFlow<Int> = bulkTags.notFoundCount
 
     fun startBulkTags() = bulkTags.start()
+    fun retryNotFoundBulkTags() = bulkTags.retryNotFound()
     fun stopBulkTags() = bulkTags.cancel()
 
     /** Elige la carpeta de música y, en cuanto está guardada, empieza a completar etiquetas. */
     fun setFolderAndStartBulkTags(uri: String) = viewModelScope.launch {
         settingsRepository.setLyricsTreeUri(uri)
         bulkTags.start()
+        moveCachedLyrics()
+    }
+
+    fun setFolderAndRetryNotFoundBulkTags(uri: String) = viewModelScope.launch {
+        settingsRepository.setLyricsTreeUri(uri)
+        bulkTags.retryNotFound()
         moveCachedLyrics()
     }
 
@@ -197,7 +208,9 @@ fun SettingsScreen(
     val bulkLyricsState by vm.bulkLyricsState.collectAsStateWithLifecycle()
     var confirmBulkLyrics by remember { mutableStateOf(false) }
     val bulkTagsState by vm.bulkTagsState.collectAsStateWithLifecycle()
+    val bulkTagsNotFoundCount by vm.bulkTagsNotFoundCount.collectAsStateWithLifecycle()
     var confirmBulkTags by remember { mutableStateOf(false) }
+    var pendingRetryNotFound by remember { mutableStateOf(false) }
     val restoreReport by vm.restoreReport.collectAsStateWithLifecycle()
     var confirmRestoreUri by remember { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -208,7 +221,14 @@ fun SettingsScreen(
     }
     val context = LocalContext.current
     val pickFolder = rememberFolderPicker { vm.setLyricsFolder(it) }
-    val pickFolderForTags = rememberFolderPicker { vm.setFolderAndStartBulkTags(it) }
+    val pickFolderForTags = rememberFolderPicker { uri ->
+        if (pendingRetryNotFound) {
+            pendingRetryNotFound = false
+            vm.setFolderAndRetryNotFoundBulkTags(uri)
+        } else {
+            vm.setFolderAndStartBulkTags(uri)
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         BackTopBar(stringResource(R.string.settings_title), onBack)
@@ -324,12 +344,43 @@ fun SettingsScreen(
             }
 
             SettingsCard(stringResource(R.string.settings_tags)) {
-                BulkRow(
+                BulkTagsRow(
                     state = bulkTagsState,
-                    texts = TagsBulkTexts,
-                    onStart = { confirmBulkTags = true },
+                    onStart = {
+                        pendingRetryNotFound = false
+                        confirmBulkTags = true
+                    },
                     onStop = vm::stopBulkTags,
                 )
+                if (bulkTagsState !is BulkTagsState.Running && bulkTagsNotFoundCount > 0) {
+                    SettingsDivider()
+                    ListItem(
+                        colors = transparentItemColors(),
+                        headlineContent = { Text(stringResource(R.string.tags_bulk_retry_not_found)) },
+                        supportingContent = {
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.tags_bulk_retry_not_found_desc,
+                                    bulkTagsNotFoundCount,
+                                    bulkTagsNotFoundCount,
+                                ),
+                            )
+                        },
+                        leadingContent = { Icon(Icons.Default.Refresh, null) },
+                        trailingContent = {
+                            TextButton(
+                                onClick = {
+                                    if (settings.lyricsTreeUri != null) {
+                                        vm.retryNotFoundBulkTags()
+                                    } else {
+                                        pendingRetryNotFound = true
+                                        confirmBulkTags = true
+                                    }
+                                },
+                            ) { Text(stringResource(R.string.action_retry)) }
+                        },
+                    )
+                }
             }
 
             SettingsCard(stringResource(R.string.settings_discover)) {
@@ -555,11 +606,20 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmBulkTags = false
-                    if (hasFolder) vm.startBulkTags() else pickFolderForTags()
+                    if (hasFolder) {
+                        if (pendingRetryNotFound) {
+                            pendingRetryNotFound = false
+                            vm.retryNotFoundBulkTags()
+                        } else {
+                            vm.startBulkTags()
+                        }
+                    } else {
+                        pickFolderForTags()
+                    }
                 }) { Text(stringResource(if (hasFolder) R.string.action_start else R.string.action_choose_folder)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmBulkTags = false }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = { confirmBulkTags = false; pendingRetryNotFound = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -605,11 +665,6 @@ private val LyricsBulkTexts = BulkTexts(
     R.string.lyrics_bulk_last, R.string.lyrics_bulk_offline, R.string.lyrics_bulk_cancelled, R.string.action_download,
 )
 
-private val TagsBulkTexts = BulkTexts(
-    Icons.Default.AutoFixHigh, R.string.tags_bulk_title, R.string.tags_bulk_desc, R.string.tags_bulk_progress,
-    R.string.tags_bulk_last, R.string.tags_bulk_offline, R.string.tags_bulk_cancelled, R.string.action_start,
-)
-
 @Composable
 private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -641,6 +696,80 @@ private fun SettingsDivider() {
 
 @Composable
 private fun transparentItemColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+@Composable
+private fun BulkTagsRow(state: BulkTagsState, onStart: () -> Unit, onStop: () -> Unit) {
+    val running = state as? BulkTagsState.Running
+    val progress = when (state) {
+        BulkTagsState.Idle -> null
+        is BulkTagsState.Running -> state.progress
+        is BulkTagsState.Finished -> state.progress
+    }
+    val breakdown = progress?.let { formatTagsBreakdown(it) }
+    ListItem(
+        colors = transparentItemColors(),
+        headlineContent = { Text(stringResource(R.string.tags_bulk_title)) },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    when (state) {
+                        BulkTagsState.Idle -> stringResource(R.string.tags_bulk_desc)
+                        is BulkTagsState.Running -> state.progress.let {
+                            if (it.total == 0) stringResource(R.string.lyrics_bulk_preparing)
+                            else stringResource(R.string.tags_bulk_progress, it.done, it.total, it.found)
+                        }
+                        is BulkTagsState.Finished -> state.progress.let { p ->
+                            when {
+                                state.cancelled -> stringResource(R.string.tags_bulk_cancelled)
+                                state.offline -> stringResource(R.string.tags_bulk_offline, p.done, p.total, p.found)
+                                p.rateLimited > 0 -> stringResource(
+                                    R.string.tags_bulk_last_rate_limited,
+                                    p.found,
+                                    p.notFound + p.errors,
+                                    p.rateLimited,
+                                )
+                                else -> stringResource(R.string.tags_bulk_last, p.found, p.notFound + p.errors)
+                            }
+                        }
+                    },
+                )
+                if (!breakdown.isNullOrEmpty()) {
+                    Text(
+                        breakdown,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                running?.progress?.let { p ->
+                    if (p.total == 0) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(progress = { p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        },
+        leadingContent = { Icon(Icons.Default.AutoFixHigh, null) },
+        trailingContent = {
+            if (running != null) {
+                TextButton(onClick = onStop) { Text(stringResource(R.string.action_stop)) }
+            } else {
+                TextButton(onClick = onStart) { Text(stringResource(R.string.action_start)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun formatTagsBreakdown(p: BulkTagsProgress): String {
+    val parts = buildList {
+        if (p.coversFilled > 0) add(pluralStringResource(R.plurals.tags_breakdown_covers, p.coversFilled, p.coversFilled))
+        if (p.genresFilled > 0) add(pluralStringResource(R.plurals.tags_breakdown_genres, p.genresFilled, p.genresFilled))
+        if (p.albumsFilled > 0) add(pluralStringResource(R.plurals.tags_breakdown_albums, p.albumsFilled, p.albumsFilled))
+        if (p.yearsFilled > 0) add(pluralStringResource(R.plurals.tags_breakdown_years, p.yearsFilled, p.yearsFilled))
+    }
+    return parts.joinToString(" · ")
+}
 
 @Composable
 private fun BulkRow(state: BulkLyricsState, texts: BulkTexts, onStart: () -> Unit, onStop: () -> Unit) {

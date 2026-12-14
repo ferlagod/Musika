@@ -17,9 +17,13 @@ data class MetadataSuggestion(
     val discNumber: Int?,
     val genre: String?,
     val durationMs: Long?,
-    /** Puntuación de MusicBrainz (0-100). */
+    /** Puntuación de MusicBrainz o iTunes (0-100). */
     val score: Int,
+    /** URL directa de portada (p. ej. iTunes 600×600); complemento o respaldo a Cover Art Archive. */
+    val coverUrl: String? = null,
 ) {
+    val hasCoverSource: Boolean get() = releaseId != null || releaseGroupId != null || coverUrl != null
+
     /** Campos que rellenaría, para la confirmación. */
     val fields: Map<TagField, String>
         get() = buildMap {

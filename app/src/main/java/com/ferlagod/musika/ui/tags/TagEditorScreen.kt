@@ -212,7 +212,7 @@ fun TagEditorScreen(onBack: () -> Unit, vm: TagEditorViewModel = hiltViewModel()
                             Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         }
                     }
-                    if (s.releaseId != null || s.releaseGroupId != null) {
+                    if (s.hasCoverSource) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                             Checkbox(checked = includeCover, onCheckedChange = { includeCover = it })
                             Text(stringResource(R.string.metadata_include_cover), style = MaterialTheme.typography.bodyMedium)

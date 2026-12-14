@@ -131,9 +131,50 @@ class MetadataFillTest {
         val t4 = track(4, "Iron Maiden", "Piece of Mind", null)
         val t5 = track(5, "Lepoka", "Bibere Vivere", "<unknown>")
 
-        val index = MetadataFill.LocalGenreIndex(listOf(t1, t2, t3, t4, t5))
+        val index = MetadataFill.LocalLibraryIndex(listOf(t1, t2, t3, t4, t5))
         assertEquals("Heavy Metal", index.genreFor(t1.albumKey, "Iron Maiden"))
         assertEquals("Heavy Metal", index.genreFor(t4.albumKey, "Iron Maiden"))
         assertNull(index.genreFor(t5.albumKey, "Lepoka"))
+    }
+
+    @Test
+    fun `indice local hereda año del album y lista pistas compañeras`() {
+        fun track(id: Long, year: Int?) = LocalTrack(
+            id = id, contentUri = "content://t/$id", title = "Song $id", artist = "Iron Maiden", album = "Powerslave",
+            albumArtist = null, albumId = 1, artistId = 1, genre = "Heavy Metal", trackNumber = id.toInt(), discNumber = null,
+            year = year, durationMs = 180_000, sizeBytes = 1000, mimeType = "audio/mpeg",
+            displayName = "s$id.mp3", relativePath = "Music/", volumeName = "external_primary",
+            dateAddedEpochSec = 0, dateModifiedEpochSec = 0,
+        )
+        val t1 = track(1, 1984)
+        val t2 = track(2, 1984)
+        val t3 = track(3, null)
+        val index = MetadataFill.LocalLibraryIndex(listOf(t1, t2, t3))
+        assertEquals("1984", index.yearFor(t3.albumKey))
+        assertEquals(listOf(1L, 2L), index.albumPeers(t3.albumKey, excludeTrackId = 3L).map { it.id })
+    }
+
+    @Test
+    fun `normaliza generos respetando la biblioteca y descartando basura ID3v1`() {
+        val existing = mapOf("hard rock" to "Hard Rock", "rock" to "Rock")
+        assertEquals("Hard Rock", MetadataFill.GenreNormalizer.normalize("hard rock", existing))
+        assertEquals("Rock", MetadataFill.GenreNormalizer.normalize("Rock y Alternativo", existing))
+        assertEquals("Hip-Hop", MetadataFill.GenreNormalizer.normalize("Hip-Hop/Rap", existing))
+        assertEquals("Folk Metal", MetadataFill.GenreNormalizer.normalize("folk metal", existing))
+        assertNull(MetadataFill.cleanGenre("(17)"))
+        assertNull(MetadataFill.cleanGenre("255"))
+        assertNull(MetadataFill.cleanGenre("Other"))
+        assertNull(MetadataFill.cleanGenre("None"))
+    }
+
+    @Test
+    fun `plan acepta coverUrl de iTunes cuando no hay releaseId de MusicBrainz`() {
+        val itunesSuggestion = suggestion().copy(
+            releaseId = null,
+            releaseGroupId = null,
+            coverUrl = "https://cdn.example/600x600bb.jpg",
+        )
+        val plan = MetadataFill.plan(current(), listOf(itunesSuggestion))
+        assertEquals("https://cdn.example/600x600bb.jpg", plan.coverFrom?.coverUrl)
     }
 }

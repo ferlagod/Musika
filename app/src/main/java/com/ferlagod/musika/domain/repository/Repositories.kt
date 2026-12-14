@@ -163,6 +163,8 @@ enum class OnlineLyricsResult {
 /** Lectura y escritura de etiquetas (ID3, Vorbis, MP4...) con JAudioTagger. */
 interface TagRepository {
     suspend fun read(track: LocalTrack): TrackTags
+    /** Carátula incrustada en el archivo o null si no tiene (para heredarla a pistas del mismo álbum). */
+    suspend fun readArtwork(track: LocalTrack): ByteArray?
     /**
      * Aplica [edit] al archivo. Requiere permiso de escritura sobre el archivo (en Android 11+
      * lo concede el usuario con el diálogo de MediaStore antes de llamar aquí).
@@ -272,11 +274,13 @@ interface BackupRepository {
     suspend fun restore(sourceUri: String): Result<com.ferlagod.musika.domain.backup.RestoreReport>
 }
 
-/** Etiquetas y carátulas en línea (MusicBrainz + Cover Art Archive + géneros iTunes). */
+/** Etiquetas y carátulas en línea (MusicBrainz + Cover Art Archive + iTunes Search). */
 interface MetadataRepository {
     suspend fun search(title: String, artist: String?, album: String?): Result<List<com.ferlagod.musika.domain.model.MetadataSuggestion>>
     /** Carátula frontal en JPEG/PNG; null si la edición no tiene. */
     suspend fun cover(suggestion: com.ferlagod.musika.domain.model.MetadataSuggestion): Result<ByteArray?>
+    /** Carátula HD directa de un álbum por artista + nombre (rápida vía iTunes); null si no hay coincidencia. */
+    suspend fun albumCover(artist: String, album: String): Result<ByteArray?>
     /** Género musical principal del artista (rápido y con caché); null si no se encuentra. */
     suspend fun artistGenre(artist: String): Result<String?>
 }
