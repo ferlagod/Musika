@@ -73,9 +73,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.ferlagod.musika.AppShortcut
 import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.AppSettings
 import com.ferlagod.musika.domain.model.ThemeMode
+import com.ferlagod.musika.domain.playback.PlaybackController
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
 import com.ferlagod.musika.ui.common.UiMessages
@@ -166,6 +168,7 @@ import kotlin.reflect.KClass
 class AppViewModel @Inject constructor(
     settings: SettingsRepository,
     private val library: LibraryRepository,
+    private val playback: PlaybackController,
     val messages: UiMessages,
     private val deleter: TrackDeleter,
 ) : ViewModel() {
@@ -187,6 +190,19 @@ class AppViewModel @Inject constructor(
 
     fun requestOpenPlayer() { _openPlayer.value = true }
     fun consumeOpenPlayer() { _openPlayer.value = false }
+
+    private val _shortcut = MutableStateFlow<AppShortcut?>(null)
+    val shortcut: StateFlow<AppShortcut?> = _shortcut
+    fun requestShortcut(s: AppShortcut) { _shortcut.value = s }
+    fun consumeShortcut() { _shortcut.value = null }
+
+    fun shuffleAllLibrary() = viewModelScope.launch {
+        val ids = library.getAllTracks().map { it.id }.shuffled()
+        if (ids.isNotEmpty()) {
+            playback.playTracks(ids, startIndex = 0, inNewQueue = false)
+            _openPlayer.value = true
+        }
+    }
 
     /** Recarga la biblioteca al conceder el permiso (la primera lectura pudo salir vacía). */
     fun onPermissionGranted() = viewModelScope.launch { library.refresh() }
@@ -310,6 +326,24 @@ private fun MainScaffold(appVm: AppViewModel) {
             if (fullScreenRoute) nav.popBackStack()
             sheet.expand()
             appVm.consumeOpenPlayer()
+        }
+    }
+
+    // Accesos directos del icono del launcher (App Shortcuts)
+    val shortcut by appVm.shortcut.collectAsStateWithLifecycle()
+    LaunchedEffect(shortcut) {
+        val s = shortcut ?: return@LaunchedEffect
+        appVm.consumeShortcut()
+        when (s) {
+            AppShortcut.SHUFFLE_ALL -> appVm.shuffleAllLibrary()
+            AppShortcut.FAVORITES -> {
+                sheet.collapse()
+                nav.navigate(FavoritesRoute)
+            }
+            AppShortcut.SEARCH -> {
+                sheet.collapse()
+                nav.navigate(SearchRoute)
+            }
         }
     }
 

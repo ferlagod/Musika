@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import com.ferlagod.musika.core.di.ApplicationScope
+import com.ferlagod.musika.data.playback.LongTrackPositions
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.PlaybackQueue
 import com.ferlagod.musika.domain.playback.PlayTracksResult
@@ -41,6 +42,7 @@ class QueuePlaybackManager @Inject constructor(
     private val queues: QueueRepository,
     private val library: LibraryRepository,
     private val history: PlayHistoryRepository,
+    private val longTrackPositions: LongTrackPositions,
     @ApplicationScope private val appScope: CoroutineScope,
 ) {
     private lateinit var player: Player
@@ -165,7 +167,12 @@ class QueuePlaybackManager @Inject constructor(
         if (player.mediaItemCount == 0) return
         val index = player.currentMediaItemIndex
         val pos = player.currentPosition
-        appScope.launch { queues.savePlaybackState(qid, index, pos) }
+        val dur = player.duration
+        val trackId = player.currentMediaItem?.mediaId?.let(MediaIds::trackIdOf)
+        appScope.launch {
+            queues.savePlaybackState(qid, index, pos)
+            if (trackId != null && dur > 0) longTrackPositions.save(trackId, pos, dur)
+        }
     }
 
     fun release() {
@@ -303,7 +310,25 @@ class QueuePlaybackManager @Inject constructor(
         if (player.mediaItemCount == 0) return
         val index = player.currentMediaItemIndex
         val pos = player.currentPosition
-        scope.launch { queues.savePlaybackState(qid, index, pos) }
+        val dur = player.duration
+        val trackId = player.currentMediaItem?.mediaId?.let(MediaIds::trackIdOf)
+        scope.launch {
+            queues.savePlaybackState(qid, index, pos)
+            if (trackId != null && dur > 0) longTrackPositions.save(trackId, pos, dur)
+        }
+    }
+
+    private fun restoreLongTrackIfNeeded(item: MediaItem?) {
+        val trackId = item?.mediaId?.let(MediaIds::trackIdOf) ?: return
+        val duration = item.mediaMetadata.durationMs ?: player.duration
+        if (!LongTrackPositions.isLongTrack(duration)) return
+        if (player.currentPosition > 3_000L) return
+        scope.launch {
+            val saved = longTrackPositions.get(trackId) ?: return@launch
+            if (player.currentMediaItem?.mediaId == item.mediaId && player.currentPosition <= 3_000L && saved in 1L until duration) {
+                player.seekTo(saved)
+            }
+        }
     }
 
     private fun saveModes() {
@@ -332,6 +357,7 @@ class QueuePlaybackManager @Inject constructor(
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             listenTracker.onTransition(mediaItem)
             savePosition()
+            restoreLongTrackIfNeeded(mediaItem)
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {

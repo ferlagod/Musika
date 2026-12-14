@@ -34,6 +34,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.Share
 import com.ferlagod.musika.data.lyrics.LyricsOffsets
+import com.ferlagod.musika.data.playback.LongTrackPositions
 import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
 import com.ferlagod.musika.ui.common.ActionSheet
@@ -301,12 +302,23 @@ fun NowPlayingScreen(
                         abStart = abFractions?.first, abEnd = abFractions?.second, markerColor = accent,
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val isLong = LongTrackPositions.isLongTrack(state.durationMs)
+                            if (isLong) {
+                                OffsetPill("-15 s") {
+                                    vm.seekTo((position() - LongTrackPositions.JUMP_MS).coerceAtLeast(0L))
+                                }
+                            }
                             if (ab != AbRepeat.None) {
                                 AbChip(awaitingEnd = ab.awaitingEnd, onClear = vm::clearAbRepeat)
                             } else {
                                 quality?.let { Box(Modifier.weight(1f, fill = false)) { QualityBadge(it) } }
                             }
                             if (state.speed != 1f) SpeedBadge(formatSpeed(state.speed)) { showSpeed = true }
+                            if (isLong) {
+                                OffsetPill("+15 s") {
+                                    vm.seekTo((position() + LongTrackPositions.JUMP_MS).coerceAtMost(state.durationMs))
+                                }
+                            }
                         }
                     }
                     TransportControls(

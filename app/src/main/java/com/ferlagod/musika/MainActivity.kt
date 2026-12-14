@@ -31,11 +31,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == ACTION_OPEN_PLAYER) appViewModel.requestOpenPlayer()
+        when (intent?.action) {
+            ACTION_OPEN_PLAYER -> appViewModel.requestOpenPlayer()
+            ACTION_SHUFFLE_ALL -> appViewModel.requestShortcut(AppShortcut.SHUFFLE_ALL)
+            ACTION_OPEN_FAVORITES -> appViewModel.requestShortcut(AppShortcut.FAVORITES)
+            ACTION_OPEN_SEARCH -> appViewModel.requestShortcut(AppShortcut.SEARCH)
+        }
     }
 
     companion object {
         /** Lo usa la notificación multimedia: abre la app con el reproductor desplegado. */
         const val ACTION_OPEN_PLAYER = "com.ferlagod.musika.action.OPEN_PLAYER"
+        const val ACTION_SHUFFLE_ALL = "com.ferlagod.musika.action.SHUFFLE_ALL"
+        const val ACTION_OPEN_FAVORITES = "com.ferlagod.musika.action.OPEN_FAVORITES"
+        const val ACTION_OPEN_SEARCH = "com.ferlagod.musika.action.OPEN_SEARCH"
     }
 }
+
+enum class AppShortcut { SHUFFLE_ALL, FAVORITES, SEARCH }

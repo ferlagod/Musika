@@ -649,4 +649,10 @@
     <string name="eq_preamp">Preamplificador</string>
     <string name="smooth_play_pause">Fundido suave al pausar</string>
     <string name="smooth_play_pause_desc">Baja y sube el volumen suavemente al pausar o reanudar en lugar de cortar en seco</string>
+
+    <!-- Accesos directos del launcher -->
+    <string name="shortcut_shuffle_short">Aleatorio</string>
+    <string name="shortcut_shuffle_long">Mezcla aleatoria total</string>
+    <string name="shortcut_favorites_long">Abrir Favoritas</string>
+    <string name="shortcut_search_long">Buscar en la biblioteca</string>
 </resources>

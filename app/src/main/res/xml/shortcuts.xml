@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shuffle_all"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_shuffle"
+        android:shortcutShortLabel="@string/shortcut_shuffle_short"
+        android:shortcutLongLabel="@string/shortcut_shuffle_long">
+        <intent
+            android:action="com.ferlagod.musika.action.SHUFFLE_ALL"
+            android:targetPackage="com.ferlagod.musika"
+            android:targetClass="com.ferlagod.musika.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="favorites"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_favorites"
+        android:shortcutShortLabel="@string/favorites_title"
+        android:shortcutLongLabel="@string/shortcut_favorites_long">
+        <intent
+            android:action="com.ferlagod.musika.action.OPEN_FAVORITES"
+            android:targetPackage="com.ferlagod.musika"
+            android:targetClass="com.ferlagod.musika.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/search_title"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="com.ferlagod.musika.action.OPEN_SEARCH"
+            android:targetPackage="com.ferlagod.musika"
+            android:targetClass="com.ferlagod.musika.MainActivity" />
+    </shortcut>
+</shortcuts>
