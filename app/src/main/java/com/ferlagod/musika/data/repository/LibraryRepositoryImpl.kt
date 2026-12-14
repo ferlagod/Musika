@@ -46,7 +46,7 @@ import javax.inject.Singleton
 @Singleton
 class LibraryRepositoryImpl @Inject constructor(
     private val dataSource: MediaStoreDataSource,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     pendingDeletions: PendingDeletions,
     @ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -112,7 +112,8 @@ class LibraryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun refresh() {
-        val fresh = withContext(io) { dataSource.queryTracks() }.let { withContext(cpu) { LibraryGrouping.byTitle(it) } }
+        val onlyMusic = settings.settings.first().onlyMusicFolder
+        val fresh = withContext(io) { dataSource.queryTracks(onlyMusic) }.let { withContext(cpu) { LibraryGrouping.byTitle(it) } }
         // MediaStore avisa de cambios a menudo (escaneos de otras apps, descargas...). Si la lista es
         // idéntica no se publica: así no se recalculan álbumes/carpetas ni se recompone la UI.
         if (fresh != tracks.value) tracks.value = fresh
@@ -130,6 +131,11 @@ class LibraryRepositoryImpl @Inject constructor(
         observing = true
         dataSource.changes()
             .debounce(1_000)
+            .onEach { refresh() }
+            .launchIn(appScope)
+        settings.settings
+            .map { it.onlyMusicFolder }
+            .distinctUntilChanged()
             .onEach { refresh() }
             .launchIn(appScope)
     }

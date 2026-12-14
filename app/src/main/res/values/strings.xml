@@ -624,4 +624,15 @@
     <string name="dislike_confirm_text">Se quitará de la cola y «%1$s» se enviará a la papelera del dispositivo.</string>
     <string name="action_dislike_confirm">Enviar a la papelera</string>
     <string name="msg_disliked_skipped">Quitada de la cola</string>
+
+    <!-- Carpeta Music configurable y listas inteligentes -->
+    <string name="settings_only_music_folder">Leer solo la carpeta Music</string>
+    <string name="settings_only_music_folder_desc">Ignora audios de otras carpetas como WhatsApp o grabaciones. Desactívalo si tienes música en Descargas o en otra carpeta de la tarjeta SD</string>
+    <string name="smart_playlists_title">Listas inteligentes</string>
+    <string name="your_playlists_title">Tus listas</string>
+    <string name="smart_recently_added">Añadidas este mes</string>
+    <string name="smart_most_played">Más escuchadas</string>
+    <string name="smart_never_played">Nunca escuchadas</string>
+    <string name="smart_lossless">Alta calidad</string>
+    <string name="smart_playlist_empty">Todavía no hay canciones que cumplan este criterio.</string>
 </resources>

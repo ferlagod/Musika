@@ -72,6 +72,7 @@ import com.ferlagod.musika.ui.library.AlbumScreen
 import com.ferlagod.musika.ui.library.ArtistScreen
 import com.ferlagod.musika.ui.library.GenreScreen
 import com.ferlagod.musika.ui.library.FavoritesScreen
+import com.ferlagod.musika.ui.library.SmartPlaylistScreen
 import com.ferlagod.musika.ui.library.PlaylistScreen
 import com.ferlagod.musika.ui.library.LibraryNav
 import com.ferlagod.musika.ui.library.LibraryScreen
@@ -85,6 +86,7 @@ import com.ferlagod.musika.ui.tags.TagEditorScreen
 import com.ferlagod.musika.ui.navigation.ArtistRoute
 import com.ferlagod.musika.ui.navigation.FolderRoute
 import com.ferlagod.musika.ui.navigation.FavoritesRoute
+import com.ferlagod.musika.ui.navigation.SmartPlaylistRoute
 import com.ferlagod.musika.ui.navigation.PlaylistRoute
 import com.ferlagod.musika.ui.navigation.GenreRoute
 import com.ferlagod.musika.ui.navigation.LibraryRoute
@@ -346,6 +348,7 @@ private fun MainScaffold(appVm: AppViewModel) {
         toArtist = { nav.navigate(ArtistRoute(it)) },
         toGenre = { nav.navigate(GenreRoute(it)) },
         toFavorites = { nav.navigate(FavoritesRoute) },
+        toSmartPlaylist = { nav.navigate(SmartPlaylistRoute(it.name)) },
         toPlaylist = { nav.navigate(PlaylistRoute(it)) },
         toSettings = { nav.navigate(SettingsRoute) },
         toEditTags = { nav.navigate(TagEditorRoute(it)) },
@@ -488,6 +491,7 @@ private fun MainScaffold(appVm: AppViewModel) {
                 screen<ArtistRoute> { ArtistScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<GenreRoute> { GenreScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<FavoritesRoute> { FavoritesScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<SmartPlaylistRoute> { SmartPlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<PlaylistRoute> { PlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<SettingsRoute> {
                     SettingsScreen(

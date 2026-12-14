@@ -57,6 +57,7 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.AppSettings
 import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.model.LibraryFilter
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.SwipeRight
 import androidx.compose.material.icons.filled.Timer
@@ -140,6 +141,7 @@ class SettingsViewModel @Inject constructor(
     fun setLastFmKey(key: String?) = viewModelScope.launch { settingsRepository.setLastFmApiKey(key) }
     fun setSwipeToQueue(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSwipeToQueue(enabled) }
     fun setDislikeAction(action: DislikeAction) = viewModelScope.launch { settingsRepository.setDislikeAction(action) }
+    fun setOnlyMusicFolder(onlyMusic: Boolean) = viewModelScope.launch { settingsRepository.setOnlyMusicFolder(onlyMusic) }
     fun setMinDuration(seconds: Int) = viewModelScope.launch { settingsRepository.setMinTrackDuration(seconds) }
 
     private val _backupBusy = MutableStateFlow(false)
@@ -361,6 +363,12 @@ fun SettingsScreen(
                     }
                 }
             }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_only_music_folder)) },
+                supportingContent = { Text(stringResource(R.string.settings_only_music_folder_desc)) },
+                leadingContent = { Icon(Icons.Default.Folder, null) },
+                trailingContent = { Switch(checked = settings.onlyMusicFolder, onCheckedChange = vm::setOnlyMusicFolder) },
+            )
             val excluded = settings.excludedFolders.size
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_excluded_folders)) },

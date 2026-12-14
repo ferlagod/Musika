@@ -18,13 +18,19 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.AlbumSort
 import com.ferlagod.musika.domain.model.ArtistSort
 import com.ferlagod.musika.domain.model.LibrarySortSettings
+import com.ferlagod.musika.domain.model.SmartPlaylistKind
+import com.ferlagod.musika.domain.model.SmartPlaylists
 import com.ferlagod.musika.domain.model.TrackSort
+import com.ferlagod.musika.domain.repository.PlayHistoryRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
 import com.ferlagod.musika.domain.usecase.LibrarySorting
 import com.ferlagod.musika.ui.common.UiMessages
+import com.ferlagod.musika.ui.navigation.SmartPlaylistRoute
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import com.ferlagod.musika.ui.common.TrackActions
 import com.ferlagod.musika.ui.common.TrackListViewModel
@@ -42,10 +48,12 @@ import javax.inject.Inject
 
 private val sharing = SharingStarted.WhileSubscribed(5_000)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     library: LibraryRepository,
     favorites: FavoritesRepository,
+    history: PlayHistoryRepository,
     private val playlistRepository: PlaylistRepository,
     private val settings: SettingsRepository,
     private val messages: UiMessages,
@@ -57,6 +65,10 @@ class LibraryViewModel @Inject constructor(
 
     val playlists: StateFlow<List<Playlist>> = playlistRepository.observePlaylists().stateIn(viewModelScope, sharing, emptyList())
     val favoriteTracks: StateFlow<List<LocalTrack>> = favorites.observeFavorites().stateIn(viewModelScope, sharing, emptyList())
+    private val playCounts = history.observeRecentTrackIds(1).mapLatest { history.playCountsSince(0) }
+    val smartCounts: StateFlow<Map<SmartPlaylistKind, Int>> = combine(library.observeTracks(), playCounts) { list, counts ->
+        SmartPlaylistKind.entries.associateWith { kind -> SmartPlaylists.tracksFor(kind, list, counts).size }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, emptyMap())
     /** `null` mientras se carga la primera vez. Ya en el orden elegido. */
     val tracks: StateFlow<List<LocalTrack>?> = combine(library.observeTracks(), sort.map { it.tracks }.distinctUntilChanged()) { t, s ->
         LibrarySorting.tracks(t, s)
@@ -203,4 +215,26 @@ class PlaylistViewModel @Inject constructor(
             .onSuccess { messages.post(R.string.msg_playlist_exported, it) }
             .onFailure { messages.post(R.string.msg_playlist_export_failed) }
     }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class SmartPlaylistViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    library: LibraryRepository,
+    history: PlayHistoryRepository,
+    playback: PlaybackController,
+    actions: TrackActions,
+) : TrackListViewModel(actions) {
+    val kind: SmartPlaylistKind = runCatching {
+        SmartPlaylistKind.valueOf(savedStateHandle.toRoute<SmartPlaylistRoute>().kind)
+    }.getOrDefault(SmartPlaylistKind.RECENTLY_ADDED)
+
+    private val playCounts = history.observeRecentTrackIds(1).mapLatest { history.playCountsSince(0) }
+
+    val tracks: StateFlow<List<LocalTrack>?> = combine(library.observeTracks(), playCounts) { list, counts ->
+        SmartPlaylists.tracksFor(kind, list, counts)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, null)
+
+    val currentTrackId = playback.state.map { it.currentTrackId }.distinctUntilChanged().stateIn(viewModelScope, sharing, null)
 }

@@ -47,10 +47,10 @@ class MediaStoreDataSource @Inject constructor(
         awaitClose { resolver.unregisterContentObserver(observer) }
     }
 
-    fun queryTracks(): List<LocalTrack> = try {
+    fun queryTracks(onlyMusicFolder: Boolean = true): List<LocalTrack> = try {
         val genresById = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) queryLegacyGenres() else emptyMap()
-        resolver.query(collection, projection(), selection(), null, SORT)?.use { c ->
-            readTracks(c, genresById)
+        resolver.query(collection, projection(), selection(onlyMusicFolder), null, SORT)?.use { c ->
+            readTracks(c, genresById, onlyMusicFolder)
         } ?: emptyList()
     } catch (e: SecurityException) {
         Log.w(TAG, "Sin permiso para leer MediaStore", e)
@@ -58,11 +58,12 @@ class MediaStoreDataSource @Inject constructor(
     }
 
     /**
-     * Solo música de la carpeta `Music/` de cada volumen: nada de audios de WhatsApp, grabaciones,
-     * tonos... En Android 8-9 no hay RELATIVE_PATH y se filtra al leer ([isInMusicFolder]).
+     * Con [onlyMusicFolder] activo, solo música de la carpeta `Music/` de cada volumen (evita
+     * audios de WhatsApp, grabaciones, tonos...). Si el usuario lo desactiva, lee todas las
+     * carpetas de audio y puede ocultar las que quiera desde Carpetas excluidas.
      */
-    private fun selection(): String =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    private fun selection(onlyMusicFolder: Boolean): String =
+        if (onlyMusicFolder && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "$SELECTION AND ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE '$MUSIC_DIR/%'"
         } else {
             SELECTION
@@ -99,7 +100,7 @@ class MediaStoreDataSource @Inject constructor(
         }
     }.toTypedArray()
 
-    private fun readTracks(c: Cursor, legacyGenres: Map<Long, String>): List<LocalTrack> {
+    private fun readTracks(c: Cursor, legacyGenres: Map<Long, String>, onlyMusicFolder: Boolean): List<LocalTrack> {
         val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
         val iTitle = c.getColumnIndex(MediaStore.Audio.Media.TITLE)
         val iArtist = c.getColumnIndex(MediaStore.Audio.Media.ARTIST)
@@ -130,7 +131,7 @@ class MediaStoreDataSource @Inject constructor(
             } else {
                 MediaPaths.fromAbsolutePath(c.str(iData).orEmpty())
             }
-            if (!isInMusicFolder(relPath)) continue
+            if (onlyMusicFolder && !isInMusicFolder(relPath)) continue
             // TRACK codifica disco*1000 + pista en muchos dispositivos
             val rawTrack = c.intOrNull(iTrack)
             val discFromTrack = rawTrack?.takeIf { it >= 1000 }?.div(1000)

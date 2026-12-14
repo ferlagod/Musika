@@ -590,3 +590,58 @@ fun PlaylistScreen(nav: LibraryNav, onBack: () -> Unit, vm: PlaylistViewModel = 
 /** Nombre de archivo válido en cualquier sistema (sin `/ \\ : * ? " < > |`). */
 private fun safeFileName(name: String): String =
     name.replace(Regex("""[\\/:*?"<>|]"""), "_").trim().ifEmpty { "Lista" }
+
+@Composable
+fun SmartPlaylistScreen(nav: LibraryNav, onBack: () -> Unit, vm: SmartPlaylistViewModel = hiltViewModel()) {
+    val loaded by vm.tracks.collectAsStateWithLifecycle()
+    val current by vm.currentTrackId.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val (titleRes, icon, tint) = smartPlaylistMeta(vm.kind)
+    val title = stringResource(titleRes)
+    val menu = trackMenu(vm, nav, loaded.orEmpty())
+    CollapsingDetailScaffold(title = title, onBack = onBack, listState = listState) {
+        val tracks = loaded
+        if (tracks == null) {
+            item { StatusBarSpacer(); ShimmerTrackList() }
+            return@CollapsingDetailScaffold
+        }
+        item(key = "header") {
+            CollectionHeader(
+                tint = tint,
+                overline = stringResource(R.string.playlist_auto),
+                title = title,
+                meta = pluralStringResource(R.plurals.songs_count, tracks.size, tracks.size) +
+                    (if (tracks.isNotEmpty()) " · " + formatTotal(tracks.sumOf { it.durationMs }) else ""),
+                cover = {
+                    val uris = mosaicUris(tracks)
+                    if (uris.size >= 4) {
+                        MosaicArtwork(uris, CoverModifier.shadow(20.dp, MaterialTheme.shapes.large))
+                    } else {
+                        Box(
+                            CoverModifier.shadow(20.dp, MaterialTheme.shapes.large).background(
+                                Brush.linearGradient(listOf(tint, tint.copy(alpha = 0.55f).compositeOver(Color.Black))),
+                                MaterialTheme.shapes.large,
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(84.dp)) }
+                    }
+                },
+                buttons = if (tracks.isEmpty()) null else {
+                    {
+                        PlayButtonsRow(
+                            onPlay = { vm.play(tracks) },
+                            onShuffle = { vm.shuffle(tracks) },
+                            onNewQueue = { vm.playInNewQueue(tracks) },
+                        )
+                    }
+                },
+            )
+        }
+        if (tracks.isEmpty()) {
+            item { EmptyState(stringResource(R.string.smart_playlist_empty), icon = icon, modifier = Modifier.height(240.dp)) }
+        }
+        itemsIndexed(tracks, key = { _, t -> t.id }, contentType = { _, _ -> "track" }) { index, track ->
+            TrackRow(track, onClick = { vm.play(tracks, index) }, menu = menu, isCurrent = track.id == current)
+        }
+    }
+}

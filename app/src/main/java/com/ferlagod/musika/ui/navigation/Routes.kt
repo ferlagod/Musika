@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ArtistRoute(val name: String)
 @Serializable data class GenreRoute(val name: String)
 @Serializable data object FavoritesRoute
+@Serializable data class SmartPlaylistRoute(val kind: String)
 @Serializable data class PlaylistRoute(val playlistId: Long)
 @Serializable data class QueueDetailRoute(val queueId: Long)
 @Serializable data object SettingsRoute

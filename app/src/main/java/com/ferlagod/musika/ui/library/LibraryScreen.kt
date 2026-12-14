@@ -80,6 +80,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Whatshot
+import com.ferlagod.musika.domain.model.SmartPlaylistKind
 import com.ferlagod.musika.domain.model.TrackSort
 import com.ferlagod.musika.ui.common.SelectionBar
 import com.ferlagod.musika.ui.common.SelectionState
@@ -105,6 +111,7 @@ data class LibraryNav(
     val toArtist: (String) -> Unit,
     val toGenre: (String) -> Unit,
     val toFavorites: () -> Unit = {},
+    val toSmartPlaylist: (SmartPlaylistKind) -> Unit = {},
     val toPlaylist: (Long) -> Unit = {},
     val toSettings: () -> Unit,
     val toEditTags: (List<Long>) -> Unit = {},
@@ -273,6 +280,7 @@ private fun scrollLabel(t: LocalTrack, sort: TrackSort): String? = when (sort) {
 private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
     val favorites by vm.favoriteTracks.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
+    val smartCounts by vm.smartCounts.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "new") {
@@ -301,6 +309,20 @@ private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
                 modifier = Modifier.clickable(onClick = nav.toFavorites),
             )
         }
+        item(key = "smart_header") { SectionTitle(stringResource(R.string.smart_playlists_title)) }
+        item(key = "smart_row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(SmartPlaylistKind.entries, key = { it.name }) { kind ->
+                    SmartPlaylistChip(kind, smartCounts[kind] ?: 0) { nav.toSmartPlaylist(kind) }
+                }
+            }
+        }
+        if (playlists.isNotEmpty()) {
+            item(key = "user_header") { SectionTitle(stringResource(R.string.your_playlists_title)) }
+        }
         items(playlists, key = { it.id }) { p ->
             ListItem(
                 headlineContent = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -320,6 +342,44 @@ private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
             onDismiss = { creating = false },
         )
     }
+}
+
+@Composable
+private fun SmartPlaylistChip(kind: SmartPlaylistKind, count: Int, onClick: () -> Unit) {
+    val (titleRes, icon, tint) = smartPlaylistMeta(kind)
+    Row(
+        Modifier
+            .width(172.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(tint.copy(alpha = 0.20f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(titleRes), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                pluralStringResource(R.plurals.songs_count, count, count),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+internal fun smartPlaylistMeta(kind: SmartPlaylistKind) = when (kind) {
+    SmartPlaylistKind.RECENTLY_ADDED -> Triple(R.string.smart_recently_added, Icons.Default.NewReleases, Color(0xFF43A047))
+    SmartPlaylistKind.MOST_PLAYED -> Triple(R.string.smart_most_played, Icons.Default.Whatshot, Color(0xFFFB8C00))
+    SmartPlaylistKind.NEVER_PLAYED -> Triple(R.string.smart_never_played, Icons.Default.Explore, Color(0xFF1E88E5))
+    SmartPlaylistKind.LOSSLESS -> Triple(R.string.smart_lossless, Icons.Default.HighQuality, Color(0xFF8E24AA))
 }
 
 @Composable

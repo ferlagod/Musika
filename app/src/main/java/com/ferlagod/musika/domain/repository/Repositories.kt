@@ -202,6 +202,7 @@ interface SettingsRepository {
 
     suspend fun setSwipeToQueue(enabled: Boolean)
     suspend fun setDislikeAction(action: DislikeAction)
+    suspend fun setOnlyMusicFolder(onlyMusic: Boolean)
     suspend fun setMinTrackDuration(seconds: Int)
     suspend fun setFolderExcluded(folderKey: String, excluded: Boolean)
     suspend fun updateSort(transform: (LibrarySortSettings) -> LibrarySortSettings)

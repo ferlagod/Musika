@@ -23,6 +23,8 @@ data class AppSettings(
     val sort: LibrarySortSettings = LibrarySortSettings(),
     /** Qué hace el botón «No me gusta»: enviar el archivo a la papelera o solo quitarlo de la cola. */
     val dislikeAction: DislikeAction = DislikeAction.DELETE,
+    /** Si está activo, la biblioteca solo lee la carpeta Music/ de cada volumen (evita audios de WhatsApp). */
+    val onlyMusicFolder: Boolean = true,
 ) {
     val libraryFilter: LibraryFilter get() = LibraryFilter(minTrackDurationSec * 1000L, excludedFolders)
 }
