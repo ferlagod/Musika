@@ -147,6 +147,7 @@ class SettingsRepositoryImpl @Inject constructor(
             p[EQ_ENABLED] = eq.enabled
             p[EQ_LEVELS] = eq.bandLevels.joinToString(",")
             p[EQ_BASS] = eq.bassBoost
+            p[EQ_PREAMP] = eq.preamp
             if (eq.profileName == null) p.remove(EQ_PROFILE) else p[EQ_PROFILE] = eq.profileName
         }
     }
@@ -158,6 +159,7 @@ class SettingsRepositoryImpl @Inject constructor(
             val t = transform(p.toTransitions())
             p[CROSSFADE_MS] = t.crossfadeMs.coerceIn(0, TransitionSettings.MAX_CROSSFADE_MS)
             p[GAPLESS_ALBUMS] = t.gaplessAlbums
+            p[SMOOTH_PLAY_PAUSE] = t.smoothPlayPause
         }
     }
 
@@ -191,21 +193,25 @@ class SettingsRepositoryImpl @Inject constructor(
         enabled = this[EQ_ENABLED] ?: false,
         bandLevels = this[EQ_LEVELS].orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() },
         bassBoost = this[EQ_BASS] ?: 0,
+        preamp = this[EQ_PREAMP] ?: 0,
         profileName = this[EQ_PROFILE],
     )
 
     private fun Preferences.toTransitions() = TransitionSettings(
         crossfadeMs = this[CROSSFADE_MS] ?: 0,
         gaplessAlbums = this[GAPLESS_ALBUMS] ?: true,
+        smoothPlayPause = this[SMOOTH_PLAY_PAUSE] ?: true,
     )
 
     private companion object {
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         val EQ_LEVELS = stringPreferencesKey("eq_levels")
         val EQ_BASS = intPreferencesKey("eq_bass_boost")
+        val EQ_PREAMP = intPreferencesKey("eq_preamp")
         val EQ_PROFILE = stringPreferencesKey("eq_profile")
         val CROSSFADE_MS = intPreferencesKey("crossfade_ms")
         val GAPLESS_ALBUMS = booleanPreferencesKey("gapless_albums")
+        val SMOOTH_PLAY_PAUSE = booleanPreferencesKey("smooth_play_pause")
         val THEME = stringPreferencesKey("theme_mode")
         val DYNAMIC = booleanPreferencesKey("dynamic_color")
         val PURE_BLACK = booleanPreferencesKey("pure_black")

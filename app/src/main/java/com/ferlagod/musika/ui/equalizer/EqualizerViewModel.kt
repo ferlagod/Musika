@@ -100,13 +100,17 @@ class EqualizerViewModel @Inject constructor(
 
     fun setBassBoost(strength: Int) = edit { it.copy(bassBoost = strength.coerceIn(0, 1000), profileName = null, enabled = true) }
 
+    fun setPreamp(preampMb: Int) = edit {
+        it.copy(preamp = preampMb.coerceIn(EqCapabilities.MIN_PREAMP_MB, EqCapabilities.MAX_PREAMP_MB), profileName = null, enabled = true)
+    }
+
     fun applyProfile(profile: EqProfile) = edit { s ->
         val levels = capabilities?.fit(profile.bandLevels) ?: profile.bandLevels
         s.copy(enabled = true, bandLevels = levels, bassBoost = profile.bassBoost, profileName = profile.name)
     }
 
     fun reset() = edit { s ->
-        s.copy(bandLevels = capabilities?.fit(emptyList()).orEmpty(), bassBoost = 0, profileName = null)
+        s.copy(bandLevels = capabilities?.fit(emptyList()).orEmpty(), bassBoost = 0, preamp = 0, profileName = null)
     }
 
     fun saveProfile(name: String) {
@@ -130,6 +134,10 @@ class EqualizerViewModel @Inject constructor(
 
     fun setGaplessAlbums(enabled: Boolean) = viewModelScope.launch {
         settings.updateTransitions { it.copy(gaplessAlbums = enabled) }
+    }
+
+    fun setSmoothPlayPause(enabled: Boolean) = viewModelScope.launch {
+        settings.updateTransitions { it.copy(smoothPlayPause = enabled) }
     }
 
     fun setSpeedAndPitch(speed: Float, pitch: Float) = playback.setSpeedAndPitch(speed, pitch)

@@ -644,4 +644,9 @@
     <string name="lyrics_offset_zero">0,0 s</string>
     <string name="action_share_card">Compartir tarjeta</string>
     <string name="lyrics_share_verses">Compartir (%1$d)</string>
+
+    <!-- EQ 10 bandas y fundido al pausar -->
+    <string name="eq_preamp">Preamplificador</string>
+    <string name="smooth_play_pause">Fundido suave al pausar</string>
+    <string name="smooth_play_pause_desc">Baja y sube el volumen suavemente al pausar o reanudar en lugar de cortar en seco</string>
 </resources>

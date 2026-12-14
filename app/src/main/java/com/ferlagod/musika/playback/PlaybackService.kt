@@ -59,6 +59,7 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: MediaLibrarySession? = null
     private var crossfade: CrossfadeController? = null
+    private var smoothPlayer: SmoothFadePlayer? = null
     private var likedIds: Set<Long> = emptySet()
 
     @OptIn(UnstableApi::class)
@@ -103,7 +104,15 @@ class PlaybackService : MediaLibraryService() {
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback())
+        val cf = crossfade!!
+        val sessionPlayer = SmoothFadePlayer(
+            exo = player,
+            scope = scope,
+            isEnabled = { cf.smoothPlayPause },
+            targetGain = { cf.trackGain },
+            isCrossfading = { cf.isCrossfading },
+        ).also { smoothPlayer = it }
+        session = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback())
             .setSessionActivity(openPlayer)
             .build()
             .also { it.setMediaButtonPreferences(modeButtons(player)) }
@@ -185,12 +194,14 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         widgets.release()
         sound.release()
+        smoothPlayer?.cancelFade()
+        smoothPlayer = null
         crossfade?.release()
         crossfade = null
         effects.release()
         session?.run {
             queueManager.release()
-            player.release()
+            (player as? SmoothFadePlayer)?.wrappedPlayer?.release() ?: player.release()
             release()
         }
         session = null

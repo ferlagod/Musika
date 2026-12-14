@@ -1,6 +1,15 @@
 package com.ferlagod.musika.ui.equalizer
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -166,25 +175,46 @@ private fun EqualizerCard(s: EqualizerSettings, caps: EqCapabilities, profiles: 
                 }
             }
 
-            // Bandas, con la curva de respuesta dibujada detrás
+            // Bandas, con la curva de respuesta dibujada detrás (desplazable si hay 10 bandas)
             val levels = caps.fit(s.bandLevels)
             val curveColor = MaterialTheme.colorScheme.primary
             val zeroColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .alpha(if (s.enabled) 1f else 0.5f)
-                    .drawBehind { drawEqCurve(levels, caps.minLevel, caps.maxLevel, curveColor, zeroColor) },
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                levels.forEachIndexed { band, level ->
-                    BandSlider(
-                        level = level,
-                        min = caps.minLevel,
-                        max = caps.maxLevel,
-                        frequencyHz = caps.bandFrequenciesHz[band],
-                        onChange = { vm.setBand(band, it) },
-                        modifier = Modifier.weight(1f),
+            val bandScroll = rememberScrollState()
+            val rowModifier = if (levels.size > 6) {
+                Modifier.fillMaxWidth().horizontalScroll(bandScroll)
+            } else {
+                Modifier.fillMaxWidth()
+            }
+            Box(rowModifier.alpha(if (s.enabled) 1f else 0.5f)) {
+                Row(
+                    Modifier
+                        .then(if (levels.size <= 6) Modifier.fillMaxWidth() else Modifier)
+                        .drawBehind { drawEqCurve(levels, caps.minLevel, caps.maxLevel, curveColor, zeroColor) },
+                    horizontalArrangement = if (levels.size <= 6) Arrangement.SpaceEvenly else Arrangement.Start,
+                ) {
+                    levels.forEachIndexed { band, level ->
+                        BandSlider(
+                            level = level,
+                            min = caps.minLevel,
+                            max = caps.maxLevel,
+                            frequencyHz = caps.bandFrequenciesHz[band],
+                            onChange = { vm.setBand(band, it) },
+                            modifier = if (levels.size <= 6) Modifier.weight(1f) else Modifier.width(52.dp),
+                        )
+                    }
+                }
+            }
+
+            if (caps.preampSupported) {
+                Column(Modifier.alpha(if (s.enabled) 1f else 0.5f)) {
+                    Row {
+                        Text(stringResource(R.string.eq_preamp), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.eq_db, s.preamp / 100f), style = MaterialTheme.typography.labelLarge.tabular)
+                    }
+                    Slider(
+                        value = s.preamp.toFloat(),
+                        onValueChange = { vm.setPreamp(it.roundToInt()) },
+                        valueRange = EqCapabilities.MIN_PREAMP_MB.toFloat()..EqCapabilities.MAX_PREAMP_MB.toFloat(),
                     )
                 }
             }
@@ -237,9 +267,29 @@ private fun EqualizerCard(s: EqualizerSettings, caps: EqCapabilities, profiles: 
     }
 }
 
-/** Deslizador vertical de una banda: dB arriba, frecuencia abajo. */
+/** Deslizador vertical táctil propio en Canvas: no compite con el scroll vertical y vibra al cruzar 0 dB. */
 @Composable
 private fun BandSlider(level: Int, min: Int, max: Int, frequencyHz: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
+    val activeColor = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+    val thumbColor = MaterialTheme.colorScheme.onPrimary
+    var lastLevel by remember { mutableStateOf(level) }
+    lastLevel = level
+
+    fun updateFromY(y: Float, height: Float) {
+        val inset = (height * 0.05f).coerceAtLeast(8f)
+        val travel = (height - 2 * inset).coerceAtLeast(1f)
+        val frac = (1f - ((y - inset) / travel)).coerceIn(0f, 1f)
+        var raw = (min + frac * (max - min)).roundToInt()
+        // Imán suave en 0 dB para dejar una banda plana con facilidad
+        if (kotlin.math.abs(raw) < 45) raw = 0
+        if ((lastLevel < 0 && raw >= 0) || (lastLevel > 0 && raw <= 0) || (lastLevel != 0 && raw == 0)) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        onChange(raw)
+    }
+
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.height(BandLabelHeight), contentAlignment = Alignment.Center) {
             Text(
@@ -248,13 +298,48 @@ private fun BandSlider(level: Int, min: Int, max: Int, frequencyHz: Int, onChang
                 textAlign = TextAlign.Center,
             )
         }
-        Box(Modifier.height(BandSliderHeight), contentAlignment = Alignment.Center) {
-            Slider(
-                value = level.toFloat(),
-                onValueChange = { onChange(it.roundToInt()) },
-                valueRange = min.toFloat()..max.toFloat(),
-                modifier = Modifier.verticalSlider().width(200.dp),
+        Canvas(
+            Modifier
+                .width(44.dp)
+                .height(BandSliderHeight)
+                .pointerInput(min, max) {
+                    detectTapGestures { offset -> updateFromY(offset.y, size.height.toFloat()) }
+                }
+                .pointerInput(min, max) {
+                    detectVerticalDragGestures { change, _ ->
+                        change.consume()
+                        updateFromY(change.position.y, size.height.toFloat())
+                    }
+                },
+        ) {
+            val inset = BandSliderInset.toPx()
+            val travel = (size.height - 2 * inset).coerceAtLeast(1f)
+            fun yFor(v: Int): Float = inset + (1f - (v - min).toFloat() / (max - min).coerceAtLeast(1)) * travel
+            val cx = size.width / 2f
+            val trackW = 5.dp.toPx()
+            val zeroY = yFor(0.coerceIn(min, max))
+            val curY = yFor(level)
+
+            // Raíl completo
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(cx - trackW / 2f, inset),
+                size = Size(trackW, travel),
+                cornerRadius = CornerRadius(trackW / 2f),
             )
+            // Tramo activo desde 0 dB hasta el nivel actual
+            val fillTop = minOf(zeroY, curY)
+            val fillHeight = kotlin.math.abs(curY - zeroY).coerceAtLeast(2f)
+            drawRoundRect(
+                color = activeColor,
+                topLeft = Offset(cx - trackW / 2f, fillTop),
+                size = Size(trackW, fillHeight),
+                cornerRadius = CornerRadius(trackW / 2f),
+            )
+            // Tirador circular nítido
+            val thumbR = 9.dp.toPx()
+            drawCircle(activeColor, radius = thumbR, center = Offset(cx, curY))
+            drawCircle(thumbColor, radius = thumbR * 0.42f, center = Offset(cx, curY))
         }
         Text(
             formatFrequency(frequencyHz),
@@ -376,6 +461,7 @@ private fun TransitionsCard(t: TransitionSettings, sound: SoundSettings, vm: Equ
                     onCheckedChange = vm::setGaplessAlbums,
                 )
             }
+            SwitchRow(stringResource(R.string.smooth_play_pause), stringResource(R.string.smooth_play_pause_desc), t.smoothPlayPause, vm::setSmoothPlayPause)
             SwitchRow(stringResource(R.string.skip_silence), stringResource(R.string.skip_silence_desc), sound.skipSilence, vm::setSkipSilence)
         }
     }

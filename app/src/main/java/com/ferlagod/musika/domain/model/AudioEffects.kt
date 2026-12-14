@@ -12,6 +12,7 @@ data class EqualizerSettings(
     val enabled: Boolean = false,
     val bandLevels: List<Int> = emptyList(),
     val bassBoost: Int = 0,
+    val preamp: Int = 0,
     val profileName: String? = null,
 )
 
@@ -31,10 +32,16 @@ data class EqCapabilities(
     val maxLevel: Int,
     val presets: List<EqProfile>,
     val bassBoostSupported: Boolean,
+    val preampSupported: Boolean = false,
 ) {
     /** Ajusta unos niveles guardados al número de bandas y al rango de este dispositivo. */
     fun fit(levels: List<Int>): List<Int> = bandFrequenciesHz.indices.map { i ->
         (levels.getOrNull(i) ?: 0).coerceIn(minLevel, maxLevel)
+    }
+
+    companion object {
+        const val MIN_PREAMP_MB = -1200
+        const val MAX_PREAMP_MB = 1200
     }
 }
 
@@ -48,6 +55,8 @@ data class EqCapabilities(
 data class TransitionSettings(
     val crossfadeMs: Int = 0,
     val gaplessAlbums: Boolean = true,
+    /** Micro-fundido de ~160 ms al pausar y reanudar para evitar cortes secos. */
+    val smoothPlayPause: Boolean = true,
 ) {
     companion object {
         const val MAX_CROSSFADE_MS = 12_000

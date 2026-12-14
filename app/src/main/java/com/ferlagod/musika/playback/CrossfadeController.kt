@@ -65,6 +65,12 @@ class CrossfadeController(
     /** Volumen de la pista que se despide durante el fundido (la que sonaba antes). */
     private var tailGain = 1f
 
+    /** `true` mientras hay un fundido entre pistas en marcha. */
+    val isCrossfading: Boolean get() = fadeJob != null
+
+    /** Micro-fundido al pausar/reanudar configurado por el usuario. */
+    val smoothPlayPause: Boolean get() = config.smoothPlayPause
+
     /** Velocidad/tono y saltar silencios: la cola del fundido debe sonar igual que el principal. */
     var playbackParameters: PlaybackParameters = PlaybackParameters.DEFAULT
     var skipSilence: Boolean = false
