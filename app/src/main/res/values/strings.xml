@@ -614,4 +614,14 @@
     <string name="preview_stop">Parar</string>
     <string name="preview_error">No se pudo reproducir esta canción</string>
     <string name="msg_lyrics_moved">%1$d letras trasladadas a la carpeta elegida</string>
+
+    <!-- Protección de No me gusta -->
+    <string name="settings_dislike_action">Botón «No me gusta»</string>
+    <string name="settings_dislike_action_desc">Elige si envía el archivo a la papelera (recuperable 30 días) o solo lo quita de la cola</string>
+    <string name="settings_dislike_trash">Papelera</string>
+    <string name="settings_dislike_skip">Solo quitar</string>
+    <string name="dislike_confirm_title">¿No te gusta esta canción?</string>
+    <string name="dislike_confirm_text">Se quitará de la cola y «%1$s» se enviará a la papelera del dispositivo.</string>
+    <string name="action_dislike_confirm">Enviar a la papelera</string>
+    <string name="msg_disliked_skipped">Quitada de la cola</string>
 </resources>

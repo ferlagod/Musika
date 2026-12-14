@@ -2,6 +2,7 @@ package com.ferlagod.musika.data.library
 
 import android.app.RecoverableSecurityException
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.IntentSender
 import android.net.Uri
@@ -83,13 +84,17 @@ class TrackDeleter @Inject constructor(
         return when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
                 try {
-                    MediaStore.createDeleteRequest(context.contentResolver, remaining.map(::uriOf)).intentSender
+                    // En Android 11+ se envía a la papelera (recuperable durante 30 días) en vez de borrar sin vuelta atrás
+                    MediaStore.createTrashRequest(context.contentResolver, remaining.map(::uriOf), true).intentSender
                         .also { requested = remaining.toSet() }
-                } catch (e: IllegalArgumentException) {
-                    // Alguna URI dejó de ser válida entre la comprobación y la petición: se reintenta
-                    // la próxima vez que la app vuelva a primer plano
-                    Log.w(TAG, "No se pudo pedir el borrado", e)
-                    null
+                } catch (e: Exception) {
+                    try {
+                        MediaStore.createDeleteRequest(context.contentResolver, remaining.map(::uriOf)).intentSender
+                            .also { requested = remaining.toSet() }
+                    } catch (e2: IllegalArgumentException) {
+                        Log.w(TAG, "No se pudo pedir el borrado", e2)
+                        null
+                    }
                 }
             }
             recoverable != null -> {
@@ -142,6 +147,10 @@ class TrackDeleter @Inject constructor(
 
     private suspend fun tryDirect(id: Long): Direct = withContext(io) {
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, 1) }
+                if (context.contentResolver.update(uriOf(id), values, null, null) > 0) return@withContext Direct.DELETED
+            }
             if (context.contentResolver.delete(uriOf(id), null, null) > 0) Direct.DELETED else Direct.GONE
         } catch (e: SecurityException) {
             if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && e is RecoverableSecurityException) {
@@ -149,6 +158,8 @@ class TrackDeleter @Inject constructor(
             } else {
                 Direct.DENIED
             }
+        } catch (e: IllegalArgumentException) {
+            Direct.GONE
         }
     }
 

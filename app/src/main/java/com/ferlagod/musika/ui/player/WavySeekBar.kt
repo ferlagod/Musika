@@ -27,6 +27,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -86,12 +89,16 @@ fun WavySeekBar(
     val amplitude = animateFloatAsState(if (isPlaying && dragFraction == null) 1f else 0f, tween(450), label = "waveAmp")
     val thumbHeight by animateDpAsState(if (dragFraction != null) 22.dp else 16.dp, label = "thumbH")
     val phase = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying) {
-        var last = 0L
-        while (isPlaying) {
-            withFrameNanos { now ->
-                if (last != 0L) phase.floatValue = (phase.floatValue + (now - last) / 1e9f * WaveSpeed) % 1f
-                last = now
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(isPlaying, lifecycle) {
+        if (!isPlaying) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (last != 0L) phase.floatValue = (phase.floatValue + (now - last) / 1e9f * WaveSpeed) % 1f
+                    last = now
+                }
             }
         }
     }

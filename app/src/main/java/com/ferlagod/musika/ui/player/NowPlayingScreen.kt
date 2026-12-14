@@ -95,6 +95,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.LibraryAdd
@@ -144,6 +145,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ferlagod.musika.R
+import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.model.Lyrics
 import com.ferlagod.musika.domain.model.RepeatMode
 import com.ferlagod.musika.domain.playback.SleepTimerState
@@ -169,6 +171,7 @@ private val SleepOptionsMinutes = listOf(15, 30, 45, 60, 90)
 fun NowPlayingScreen(
     vm: PlayerViewModel,
     palette: ArtworkPalette,
+    isVisible: Boolean = true,
     onCollapse: () -> Unit,
     onOpenAllQueues: () -> Unit,
     onOpenAlbum: (Long) -> Unit,
@@ -191,6 +194,8 @@ fun NowPlayingScreen(
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
+    var confirmDislike by remember { mutableStateOf(false) }
+    val dislikeAction by vm.dislikeAction.collectAsStateWithLifecycle()
     val ab by vm.abRepeat.collectAsStateWithLifecycle()
     val lyricsSearching by vm.lyricsSearching.collectAsStateWithLifecycle()
     val appScheme = MaterialTheme.colorScheme
@@ -198,11 +203,15 @@ fun NowPlayingScreen(
     // Acento de la carátula para los estados activos, aclarado u oscurecido hasta que contraste
     val accent = readableAccent(palette.accent, dark)
     val picker = com.ferlagod.musika.ui.playlists.LocalPlaylistPicker.current
+    val animationsActive = isVisible && !showQueue && !showSpeed
+    val onRequestDislike = {
+        if (dislikeAction == DislikeAction.DELETE) confirmDislike = true else vm.dislike()
+    }
 
     PlayerColors(palette) {
         CompositionLocalProvider(LocalPlayerAccent provides accent) {
         Box(Modifier.fillMaxSize()) {
-            ImmersiveBackground(track?.contentUri, palette, isPlaying = state.showPause, dark = dark)
+            ImmersiveBackground(track?.contentUri, palette, isPlaying = state.showPause, dark = dark, animate = animationsActive)
 
             val topBar: @Composable () -> Unit = {
                 TopBar(
@@ -233,7 +242,7 @@ fun NowPlayingScreen(
                         liked = liked,
                         likeEnabled = track != null,
                         onToggleLike = vm::toggleLike,
-                        onDislike = vm::dislike,
+                        onDislike = onRequestDislike,
                     )
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         LyricsPanel(
@@ -252,7 +261,7 @@ fun NowPlayingScreen(
                     liked = liked,
                     likeEnabled = track != null,
                     onToggleLike = vm::toggleLike,
-                    onDislike = vm::dislike,
+                    onDislike = onRequestDislike,
                     onArtist = { track?.let { onOpenArtist(it.artistNames.first()) } },
                     onAlbum = { track?.let { onOpenAlbum(it.albumKey) } },
                 )
@@ -261,7 +270,7 @@ fun NowPlayingScreen(
                 Column {
                     val abFractions = ab.fractions(state.durationMs)
                     WavySeekBar(
-                        position, state.durationMs, isPlaying = state.showPause, onSeek = vm::seekTo,
+                        position, state.durationMs, isPlaying = state.showPause && animationsActive, onSeek = vm::seekTo,
                         abStart = abFractions?.first, abEnd = abFractions?.second, markerColor = accent,
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -343,6 +352,25 @@ fun NowPlayingScreen(
         }
     }
 
+    if (confirmDislike) {
+        MaterialTheme(colorScheme = appScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            AlertDialog(
+                onDismissRequest = { confirmDislike = false },
+                icon = { Icon(Icons.Outlined.ThumbDown, null) },
+                title = { Text(stringResource(R.string.dislike_confirm_title)) },
+                text = { Text(stringResource(R.string.dislike_confirm_text, track?.title ?: state.title.orEmpty())) },
+                confirmButton = {
+                    TextButton(onClick = { confirmDislike = false; vm.dislike() }) {
+                        Text(stringResource(R.string.action_dislike_confirm), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmDislike = false }) { Text(stringResource(R.string.action_cancel)) }
+                },
+            )
+        }
+    }
+
     if (showSpeed) {
         MaterialTheme(colorScheme = appScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
             SpeedPitchSheet(state.speed, state.pitch, onChange = vm::setSpeedAndPitch, onDismiss = { showSpeed = false })
@@ -401,7 +429,8 @@ private fun TitleRow(
                 }
             }
         }
-        DislikeButton(likeEnabled, onDislike, size = 28.dp)
+        DislikeButton(likeEnabled, onDislike, size = 24.dp)
+        Spacer(Modifier.width(4.dp))
         LikeButton(liked, likeEnabled, onToggleLike, size = 28.dp)
     }
 }
@@ -435,7 +464,7 @@ private fun CompactHeader(
     }
 }
 
-/** «No me gusta»: quita la canción de la cola y borra el archivo. */
+/** «No me gusta»: quita la canción de la cola y (según ajustes) envía el archivo a la papelera. */
 @Composable
 private fun DislikeButton(enabled: Boolean, onDislike: () -> Unit, size: Dp) {
     val pop = rememberPopState()
@@ -443,7 +472,7 @@ private fun DislikeButton(enabled: Boolean, onDislike: () -> Unit, size: Dp) {
         Icon(
             Icons.Outlined.ThumbDown,
             stringResource(R.string.action_dislike),
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(size).popScale(pop),
         )
     }

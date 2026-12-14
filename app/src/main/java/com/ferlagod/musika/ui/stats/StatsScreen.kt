@@ -29,8 +29,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +67,8 @@ import com.ferlagod.musika.ui.common.Artwork
 import com.ferlagod.musika.ui.common.EmptyState
 import com.ferlagod.musika.ui.common.PillChip
 import com.ferlagod.musika.ui.common.ShimmerTrackList
+import com.ferlagod.musika.ui.common.TrackActions
+import com.ferlagod.musika.ui.common.TrackListViewModel
 import com.ferlagod.musika.ui.library.BackTopBar
 import com.ferlagod.musika.ui.library.genreColor
 import com.ferlagod.musika.ui.theme.tabular
@@ -87,7 +92,8 @@ class StatsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     history: PlayHistoryRepository,
     library: LibraryRepository,
-) : ViewModel() {
+    actions: TrackActions,
+) : TrackListViewModel(actions) {
 
     val period: StateFlow<StatsPeriod> = savedState.getStateFlow(KEY_PERIOD, StatsPeriod.MONTH)
 
@@ -134,7 +140,13 @@ fun StatsScreen(
             s == null -> ShimmerTrackList(Modifier.fillMaxSize())
             s.isEmpty -> EmptyState(stringResource(R.string.stats_empty), Modifier.fillMaxSize(), icon = Icons.Default.Insights)
             else -> AnimatedContent(s to period, transitionSpec = { fadeIn() togetherWith fadeOut() }, contentKey = { it.second }, label = "stats") { (data, _) ->
-                StatsContent(data, onOpenAlbum, onOpenArtist, onOpenGenre)
+                StatsContent(
+                    s = data,
+                    onPlayTopTracks = { index -> vm.play(data.topTracks.map { it.track }, index) },
+                    onOpenAlbum = onOpenAlbum,
+                    onOpenArtist = onOpenArtist,
+                    onOpenGenre = onOpenGenre,
+                )
             }
         }
     }
@@ -151,6 +163,7 @@ private val StatsPeriod.label: Int
 @Composable
 private fun StatsContent(
     s: ListeningSummary,
+    onPlayTopTracks: (Int) -> Unit,
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenGenre: (String) -> Unit,
@@ -162,8 +175,27 @@ private fun StatsContent(
     ) {
         item { HeroCard(s) }
         if (s.topTracks.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.stats_top_tracks)) }
-            itemsIndexed(s.topTracks, key = { _, t -> "t" + t.track.id }) { i, t -> TopTrackRow(i + 1, t) }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.stats_top_tracks),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { onPlayTopTracks(0) }) {
+                        Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_play))
+                    }
+                }
+            }
+            itemsIndexed(s.topTracks, key = { _, t -> "t" + t.track.id }) { i, t ->
+                TopTrackRow(i + 1, t) { onPlayTopTracks(i) }
+            }
         }
         if (s.topArtists.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.stats_top_artists)) }
@@ -237,8 +269,14 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun TopTrackRow(rank: Int, t: TrackStat) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TopTrackRow(rank: Int, t: TrackStat, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             rank.toString(), style = MaterialTheme.typography.titleLarge.tabular, fontWeight = FontWeight.Bold,
             color = if (rank == 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

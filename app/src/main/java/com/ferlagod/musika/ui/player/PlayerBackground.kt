@@ -11,6 +11,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -54,6 +57,7 @@ fun ImmersiveBackground(
     isPlaying: Boolean,
     dark: Boolean,
     modifier: Modifier = Modifier,
+    animate: Boolean = true,
 ) {
     Box(modifier.fillMaxSize()) {
         Box(
@@ -64,7 +68,7 @@ fun ImmersiveBackground(
         if (BlurSupported && artworkUri != null) {
             BlurredArtwork(artworkUri, dark)
         }
-        MeshOrbs(palette, isPlaying, strength = if (BlurSupported && artworkUri != null) 0.35f else 0.75f)
+        MeshOrbs(palette, isPlaying = isPlaying && animate, strength = if (BlurSupported && artworkUri != null) 0.35f else 0.75f)
         // Velo de contraste: más denso abajo, donde están los controles y la letra
         val veil = if (dark) Color.Black else Color.White
         Box(
@@ -119,13 +123,16 @@ private fun BlurredArtwork(artworkUri: String, dark: Boolean) {
 private fun MeshOrbs(palette: ArtworkPalette, isPlaying: Boolean, strength: Float) {
     val energy = animateFloatAsState(if (isPlaying) 1f else 0f, tween(1_200), label = "orbEnergy")
     val time = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying) {
-        var last = 0L
-        // Sigue avanzando mientras frena; parado no pide fotogramas
-        while (isPlaying || energy.value > 0.01f) {
-            withFrameNanos { now ->
-                if (last != 0L) time.floatValue += (now - last) / 1_000_000_000f * energy.value
-                last = now
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(isPlaying, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = 0L
+            // Sigue avanzando mientras frena; parado o en segundo plano no pide fotogramas
+            while (isPlaying || energy.value > 0.01f) {
+                withFrameNanos { now ->
+                    if (last != 0L) time.floatValue += (now - last) / 1_000_000_000f * energy.value
+                    last = now
+                }
             }
         }
     }

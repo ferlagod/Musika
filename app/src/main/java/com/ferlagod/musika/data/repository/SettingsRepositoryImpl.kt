@@ -15,6 +15,7 @@ import com.ferlagod.musika.domain.model.LibrarySortSettings
 import com.ferlagod.musika.domain.model.TrackSort
 import com.ferlagod.musika.domain.usecase.RecentSearches
 import com.ferlagod.musika.domain.model.AppSettings
+import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.model.EqualizerSettings
 import com.ferlagod.musika.domain.model.ThemeMode
 import com.ferlagod.musika.domain.model.TransitionSettings
@@ -46,6 +47,7 @@ class SettingsRepositoryImpl @Inject constructor(
             minTrackDurationSec = p[MIN_DURATION_SEC] ?: 0,
             excludedFolders = p[EXCLUDED_FOLDERS].orEmpty(),
             sort = p.toSort(),
+            dislikeAction = enumOr(p[DISLIKE_ACTION], DislikeAction.DELETE),
         )
     }.distinctUntilChanged()
 
@@ -53,6 +55,10 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setSwipeToQueue(enabled: Boolean) {
         dataStore.edit { it[SWIPE_TO_QUEUE] = enabled }
+    }
+
+    override suspend fun setDislikeAction(action: DislikeAction) {
+        dataStore.edit { it[DISLIKE_ACTION] = action.name }
     }
 
     override suspend fun setMinTrackDuration(seconds: Int) {
@@ -203,6 +209,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val LASTFM_KEY = stringPreferencesKey("lastfm_api_key")
         val DOWNLOAD_NOTICE = booleanPreferencesKey("download_notice_accepted")
         val SWIPE_TO_QUEUE = booleanPreferencesKey("swipe_to_queue")
+        val DISLIKE_ACTION = stringPreferencesKey("dislike_action")
         val MIN_DURATION_SEC = intPreferencesKey("min_track_duration_sec")
         val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
         val SORT_TRACKS = stringPreferencesKey("sort_tracks")

@@ -23,9 +23,11 @@ import androidx.media3.session.SessionResult
 import com.ferlagod.musika.MainActivity
 import com.ferlagod.musika.R
 import com.ferlagod.musika.data.library.TrackDeleter
+import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.playback.PlayTracksResult
 import com.ferlagod.musika.domain.repository.FavoritesRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.first
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -254,7 +256,9 @@ class PlaybackService : MediaLibraryService() {
                             if (player.getMediaItemAt(i).mediaId == mediaId) player.removeMediaItem(i)
                         }
                         if (id in likedIds) favorites.setLiked(listOf(id), false)
-                        deleter.dislike(id)
+                        if (settings.settings.first().dislikeAction == DislikeAction.DELETE) {
+                            deleter.dislike(id)
+                        }
                     }
                     SessionResult(SessionResult.RESULT_SUCCESS)
                 }

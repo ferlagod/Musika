@@ -21,8 +21,12 @@ data class AppSettings(
     /** Carpetas ocultas de toda la biblioteca (claves de [FolderKey]). */
     val excludedFolders: Set<String> = emptySet(),
     val sort: LibrarySortSettings = LibrarySortSettings(),
+    /** Qué hace el botón «No me gusta»: enviar el archivo a la papelera o solo quitarlo de la cola. */
+    val dislikeAction: DislikeAction = DislikeAction.DELETE,
 ) {
     val libraryFilter: LibraryFilter get() = LibraryFilter(minTrackDurationSec * 1000L, excludedFolders)
 }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+enum class DislikeAction { DELETE, SKIP_ONLY }

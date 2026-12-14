@@ -55,6 +55,7 @@ import androidx.lifecycle.viewModelScope
 import com.ferlagod.musika.BuildConfig
 import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.AppSettings
+import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.model.LibraryFilter
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.SwipeRight
@@ -138,6 +139,7 @@ class SettingsViewModel @Inject constructor(
     }
     fun setLastFmKey(key: String?) = viewModelScope.launch { settingsRepository.setLastFmApiKey(key) }
     fun setSwipeToQueue(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSwipeToQueue(enabled) }
+    fun setDislikeAction(action: DislikeAction) = viewModelScope.launch { settingsRepository.setDislikeAction(action) }
     fun setMinDuration(seconds: Int) = viewModelScope.launch { settingsRepository.setMinTrackDuration(seconds) }
 
     private val _backupBusy = MutableStateFlow(false)
@@ -371,7 +373,25 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Default.FolderOff, null) },
                 modifier = Modifier.clickable(onClick = onOpenExcludedFolders),
             )
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_dislike_action)) },
+                supportingContent = { Text(stringResource(R.string.settings_dislike_action_desc)) },
+                leadingContent = { Icon(Icons.Outlined.ThumbDown, null) },
+            )
+            val dislikeOptions = listOf(
+                DislikeAction.DELETE to R.string.settings_dislike_trash,
+                DislikeAction.SKIP_ONLY to R.string.settings_dislike_skip,
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 8.dp)) {
+                dislikeOptions.forEachIndexed { i, (action, label) ->
+                    SegmentedButton(
+                        selected = settings.dislikeAction == action,
+                        onClick = { vm.setDislikeAction(action) },
+                        shape = SegmentedButtonDefaults.itemShape(i, dislikeOptions.size),
+                    ) { Text(stringResource(label)) }
+                }
+            }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && settings.dislikeAction == DislikeAction.DELETE) {
                 // «No me gusta» borra el archivo: con este acceso especial, sin confirmar cada vez
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 var canManage by remember { mutableStateOf(android.provider.MediaStore.canManageMedia(ctx)) }

@@ -2,6 +2,7 @@ package com.ferlagod.musika.ui.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.Lyrics
 import com.ferlagod.musika.domain.model.PlaybackQueue
@@ -117,10 +118,18 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    val dislikeAction: StateFlow<DislikeAction> = settings.settings
+        .map { it.dislikeAction }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DislikeAction.DELETE)
+
     fun dislike() {
         if (currentTrack.value == null) return
         playback.dislikeCurrent()
-        messages.post(com.ferlagod.musika.R.string.msg_disliked)
+        messages.post(
+            if (dislikeAction.value == DislikeAction.DELETE) com.ferlagod.musika.R.string.msg_disliked
+            else com.ferlagod.musika.R.string.msg_disliked_skipped,
+        )
     }
 
     val activeQueue: StateFlow<PlaybackQueue?> = combine(queues.observeQueues(), queues.observeActiveQueueId()) { list, id ->

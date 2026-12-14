@@ -4,6 +4,7 @@ import com.ferlagod.musika.domain.model.Album
 import com.ferlagod.musika.domain.model.LibraryFilter
 import com.ferlagod.musika.domain.model.LibrarySortSettings
 import com.ferlagod.musika.domain.model.AppSettings
+import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.model.Artist
 import com.ferlagod.musika.domain.model.DiscoveredItem
 import com.ferlagod.musika.domain.model.DiscoverySource
@@ -200,6 +201,7 @@ interface SettingsRepository {
     suspend fun setDownloadNoticeAccepted()
 
     suspend fun setSwipeToQueue(enabled: Boolean)
+    suspend fun setDislikeAction(action: DislikeAction)
     suspend fun setMinTrackDuration(seconds: Int)
     suspend fun setFolderExcluded(folderKey: String, excluded: Boolean)
     suspend fun updateSort(transform: (LibrarySortSettings) -> LibrarySortSettings)

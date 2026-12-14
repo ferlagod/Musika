@@ -372,11 +372,14 @@ private fun MainScaffold(appVm: AppViewModel) {
     val appSettings by appVm.settings.collectAsStateWithLifecycle()
     val accentSeed = if (appSettings?.artworkAccent == true) palette.vibrant else Color.Unspecified
 
-    // Iconos de la barra de estado según el fondo real: el de la app o, desplegado, el del reproductor.
-    // derivedStateOf: solo recompone al cruzar la mitad, no en cada fotograma del gesto.
+    // Iconos de la barra de estado según el fondo real en la zona superior (primary + velo del reproductor).
+    // derivedStateOf: solo recompone al cruzar el umbral, no en cada fotograma del gesto.
     val playerOnTop by remember { derivedStateOf { sheet.fraction > 0.5f } }
+    val playerVisible by remember { derivedStateOf { sheet.fraction > 0.01f } }
+    val topVeil = if (dark) Color.Black else Color.White
+    val playerTopColor = lerp(palette.primary, topVeil, if (dark) 0.30f else 0.40f)
     SystemBarsAppearance(
-        lightBackground = if (playerOnTop && playerState.queueSize > 0) palette.secondary.luminance() > 0.5f else colors.background.luminance() > 0.5f,
+        lightBackground = if (playerOnTop && playerState.queueSize > 0) playerTopColor.luminance() > 0.5f else colors.background.luminance() > 0.5f,
     )
 
 
@@ -433,6 +436,7 @@ private fun MainScaffold(appVm: AppViewModel) {
                 NowPlayingScreen(
                     vm = player,
                     palette = palette,
+                    isVisible = playerVisible,
                     onCollapse = sheet::collapse,
                     onOpenAllQueues = { fromPlayer { navigateTopLevel(QueuesRoute) } },
                     onOpenAlbum = { id -> fromPlayer { nav.navigate(AlbumRoute(id)) } },
