@@ -83,3 +83,10 @@ sealed interface RecommendationReason {
     data class PopularInGenre(override val seed: String) : RecommendationReason
     data class FromImportedPlaylist(override val seed: String) : RecommendationReason
 }
+
+/** Contenido explorado bajo demanda para un género musical concreto en «Descubrir». */
+data class GenreDiscovery(
+    val genre: String,
+    val playlists: List<DiscoveredItem.Playlist>,
+    val tracks: List<RemoteTrack>,
+)

@@ -14,6 +14,7 @@ import org.schabi.newpipe.extractor.StreamingService.LinkType
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -37,6 +38,15 @@ data class ResolvedAudio(
     /** Álbum y año, si la descripción es la automática de un sello. */
     val album: String? = null,
     val year: Int? = null,
+)
+
+/** Playlist pública encontrada en YouTube Music (para explorar géneros). */
+data class RemotePlaylist(
+    val title: String,
+    val owner: String?,
+    val url: String,
+    val artworkUrl: String?,
+    val trackCount: Int?,
 )
 
 /** Búsqueda en YouTube Music y extracción de audio mediante NewPipeExtractor. */
@@ -67,6 +77,32 @@ class YouTubeMusicSource @Inject constructor(
         val songs = search(query, YoutubeSearchQueryHandlerFactory.MUSIC_SONGS)
         val items = songs.ifEmpty { search(query, YoutubeSearchQueryHandlerFactory.VIDEOS) }
         items.take(limit).map { it.toRemote() }
+    }
+
+    /** Playlists públicas de YouTube Music (p. ej. para explorar por género musical). */
+    suspend fun searchPlaylists(query: String, limit: Int = 8): List<RemotePlaylist> = withContext(io) {
+        ensureInit()
+        val items = searchPlaylistItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_PLAYLISTS)
+            .ifEmpty { searchPlaylistItems(query, YoutubeSearchQueryHandlerFactory.PLAYLISTS) }
+        items
+            .filter { it.url.isNotBlank() && it.name.isNotBlank() }
+            .distinctBy { it.url }
+            .take(limit)
+            .map { item ->
+                RemotePlaylist(
+                    title = item.name.trim(),
+                    owner = item.uploaderName?.trim()?.takeIf { it.isNotEmpty() },
+                    url = item.url,
+                    artworkUrl = bestImage(item.thumbnails),
+                    trackCount = item.streamCount.takeIf { it > 0 }?.toInt(),
+                )
+            }
+    }
+
+    private fun searchPlaylistItems(query: String, filter: String): List<PlaylistInfoItem> {
+        val extractor = ServiceList.YouTube.getSearchExtractor(query, listOf(filter), "")
+        extractor.fetchPage()
+        return extractor.initialPage.items.filterIsInstance<PlaylistInfoItem>()
     }
 
     private fun search(query: String, filter: String): List<StreamInfoItem> {

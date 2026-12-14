@@ -9,6 +9,7 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.data.discover.MusicMatching
 import com.ferlagod.musika.data.remote.LastFmException
 import com.ferlagod.musika.domain.model.DiscoveredItem
+import com.ferlagod.musika.domain.model.GenreDiscovery
 import com.ferlagod.musika.domain.model.RecommendationReason
 import com.ferlagod.musika.domain.model.DiscoverySource
 import com.ferlagod.musika.domain.model.DownloadStatus
@@ -132,6 +133,15 @@ fun discoverErrorRes(e: Throwable?): Int = when {
 
 data class RecommendationGroup(val seed: String, val artists: List<DiscoveredItem.Artist>, val fromLikes: Boolean)
 
+data class GenrePlaylistGroup(val genre: String, val playlists: List<DiscoveredItem.Playlist>)
+
+sealed interface GenreExploreState {
+    data object Idle : GenreExploreState
+    data object Loading : GenreExploreState
+    data class Loaded(val discovery: GenreDiscovery) : GenreExploreState
+    data class Error(@StringRes val message: Int) : GenreExploreState
+}
+
 sealed interface SearchState {
     data object Idle : SearchState
     data object Loading : SearchState
@@ -174,8 +184,32 @@ class DiscoverViewModel @Inject constructor(
 
     /** «Mixes para ti», a partir de canciones de Favoritas (o de los artistas que más escuchas). */
     val mixes: StateFlow<List<DiscoveredItem.Playlist>> = discover.observeRecommendations()
-        .map { items -> items.filterIsInstance<DiscoveredItem.Playlist>() }
+        .map { items ->
+            items.filterIsInstance<DiscoveredItem.Playlist>()
+                .filterNot { it.reason is RecommendationReason.PopularInGenre }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Playlists recomendadas automáticamente para tus géneros más escuchados. */
+    val genrePlaylists: StateFlow<List<GenrePlaylistGroup>> = discover.observeRecommendations()
+        .map { items ->
+            items.filterIsInstance<DiscoveredItem.Playlist>()
+                .filter { it.reason is RecommendationReason.PopularInGenre }
+                .groupBy { it.reason.seed }
+                .map { (genre, list) -> GenrePlaylistGroup(genre, list) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Géneros más escuchados del usuario para la barra de exploración rápida. */
+    val topGenres: StateFlow<List<String>> = discover.observeTopGenres(TOP_GENRES_LIMIT)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _selectedGenre = MutableStateFlow<String?>(null)
+    val selectedGenre: StateFlow<String?> = _selectedGenre.asStateFlow()
+
+    private val _genreState = MutableStateFlow<GenreExploreState>(GenreExploreState.Idle)
+    val genreState: StateFlow<GenreExploreState> = _genreState.asStateFlow()
+    private var genreJob: Job? = null
 
     val usingLastFm: StateFlow<Boolean> = settings.settings.map { it.lastFmApiKey != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -234,6 +268,32 @@ class DiscoverViewModel @Inject constructor(
         }
     }
 
+    fun selectGenre(genre: String?) {
+        val next = if (genre == null || genre == _selectedGenre.value) null else genre
+        _selectedGenre.value = next
+        genreJob?.cancel()
+        if (next == null) {
+            _genreState.value = GenreExploreState.Idle
+            return
+        }
+        loadGenre(next)
+    }
+
+    fun retryGenre() {
+        _selectedGenre.value?.let(::loadGenre)
+    }
+
+    private fun loadGenre(genre: String) {
+        genreJob?.cancel()
+        genreJob = viewModelScope.launch {
+            _genreState.value = GenreExploreState.Loading
+            _genreState.value = discover.exploreGenre(genre).fold(
+                onSuccess = { GenreExploreState.Loaded(it) },
+                onFailure = { GenreExploreState.Error(discoverErrorRes(it)) },
+            )
+        }
+    }
+
     fun clearSearch() {
         searchJob?.cancel()
         _query.value = ""
@@ -242,6 +302,7 @@ class DiscoverViewModel @Inject constructor(
 
     private companion object {
         const val MAX_PER_GROUP = 12
+        const val TOP_GENRES_LIMIT = 8
     }
 }
 

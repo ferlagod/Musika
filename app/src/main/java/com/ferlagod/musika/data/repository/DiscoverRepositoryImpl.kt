@@ -21,6 +21,7 @@ import com.ferlagod.musika.data.remote.MusicBrainzApi
 import com.ferlagod.musika.data.remote.youtube.YouTubeMusicSource
 import com.ferlagod.musika.domain.model.DiscoveredItem
 import com.ferlagod.musika.domain.model.DiscoverySource
+import com.ferlagod.musika.domain.model.GenreDiscovery
 import com.ferlagod.musika.domain.model.RecommendationReason
 import com.ferlagod.musika.domain.model.RemoteResults
 import com.ferlagod.musika.domain.model.RemoteTrack
@@ -35,12 +36,15 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -63,22 +67,34 @@ class DiscoverRepositoryImpl @Inject constructor(
     private val mbLock = Mutex()
     private var lastMbCall = 0L
     private val mbidCache = HashMap<String, String?>()
+    private val genreCache = ConcurrentHashMap<String, GenreDiscovery>()
 
     override fun observeRecommendations(): Flow<List<DiscoveredItem>> =
         dao.observeAll().map { rows -> rows.sortedByDescending { it.score }.map { it.toDomain() } }
+
+    override fun observeTopGenres(limit: Int): Flow<List<String>> {
+        val since = System.currentTimeMillis() - PLAYS_WINDOW_MS
+        return combine(library.observeTracks(), history.observeEventsSince(since)) { tracks, events ->
+            val counts = events.groupingBy { it.trackId }.eachCount()
+            LibraryAnalyzer.profile(tracks, counts, System.currentTimeMillis(), topN = limit)
+                .topGenres.map { it.name }
+        }.distinctUntilChanged()
+    }
 
     override suspend fun refreshRecommendations(force: Boolean): Result<Int> = withContext(io) {
         refreshLock.withLock {
             val now = System.currentTimeMillis()
             val liked = favorites.observeFavorites().first()
-            // Si cambian las Favoritas, las recomendaciones se recalculan aunque la caché sea reciente.
-            val signature = liked.map { it.id }.sorted().hashCode().toString()
+            val tracks = library.getAllTracks()
+            val profile = LibraryAnalyzer.profile(tracks, history.playCountsSince(now - PLAYS_WINDOW_MS), now)
+            val topGenres = profile.topGenres.take(GENRE_SEEDS).map { it.name }
+            // Si cambian las Favoritas o tus géneros principales, se recalculan aunque la caché sea reciente.
+            val signature = "${liked.map { it.id }.sorted().hashCode()}|${topGenres.joinToString(",")}"
             val newest = dao.newestFetchedAt()
             if (!force && newest != null && now - newest < MAX_AGE_MS && signature == storedSignature()) {
                 return@withLock Result.success(-1)
             }
             runCatchingNonCancel {
-                val tracks = library.getAllTracks()
                 val index = MusicMatching.LibraryIndex(tracks)
                 val key = settings.settings.first().lastFmApiKey
                 val source = if (key != null) DiscoverySource.LASTFM else DiscoverySource.MUSICBRAINZ
@@ -89,7 +105,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                 val seeds = if (fromLikes) {
                     FavoritesTaste.seedArtists(liked, SEEDS)
                 } else {
-                    LibraryAnalyzer.profile(tracks, history.playCountsSince(now - PLAYS_WINDOW_MS), now).topArtists.take(SEEDS)
+                    profile.topArtists.take(SEEDS)
                 }
 
                 val perSeed = seeds.mapNotNull { seed ->
@@ -166,13 +182,83 @@ class DiscoverRepositoryImpl @Inject constructor(
                     )
                 }
 
-                val rows = artistRows + mixRows + trackRows
-                if (rows.isEmpty() && seeds.isNotEmpty()) throw java.io.IOException("Sin respuesta del servicio de recomendaciones")
+                val genreRows = genrePlaylists(topGenres, now)
+                val rows = artistRows + mixRows + trackRows + genreRows
+                if (rows.isEmpty() && (seeds.isNotEmpty() || topGenres.isNotEmpty())) {
+                    throw java.io.IOException("Sin respuesta del servicio de recomendaciones")
+                }
                 dao.replaceAll(rows, now)
                 saveSignature(signature)
                 rows.size
             }
         }
+    }
+
+    override suspend fun exploreGenre(genre: String): Result<GenreDiscovery> = withContext(io) {
+        val clean = genre.trim()
+        val key = MusicMatching.normalize(clean)
+        if (key.isEmpty()) return@withContext Result.success(GenreDiscovery(clean, emptyList(), emptyList()))
+
+        runCatchingNonCancel {
+            val index = MusicMatching.LibraryIndex(library.getAllTracks())
+            genreCache[key]?.let { cached ->
+                return@runCatchingNonCancel cached.copy(tracks = cached.tracks.map(index::mark))
+            }
+            val (playlists, songs) = coroutineScope {
+                val pl = async { runCatchingNonCancel { youtube.searchPlaylists("$clean music", limit = 8) }.getOrDefault(emptyList()) }
+                val tr = async { runCatchingNonCancel { youtube.searchSongs("$clean music", limit = 25) }.getOrDefault(emptyList()) }
+                pl.await() to tr.await()
+            }
+            val mappedPlaylists = playlists.mapIndexed { i, p ->
+                DiscoveredItem.Playlist(
+                    key = "youtube_music:genre_pl:$key:${p.url.hashCode()}",
+                    source = DiscoverySource.YOUTUBE_MUSIC,
+                    reason = RecommendationReason.PopularInGenre(clean),
+                    artworkUrl = p.artworkUrl,
+                    score = 1f - i * 0.01f,
+                    title = p.title,
+                    owner = p.owner,
+                    url = p.url,
+                    trackCount = p.trackCount,
+                )
+            }
+            val marked = songs
+                .distinctBy { MusicMatching.trackKey(it.title, it.artist) }
+                .map(index::mark)
+                .sortedBy { it.isOwned } // primero las canciones nuevas que no tienes en tu biblioteca
+            val result = GenreDiscovery(clean, mappedPlaylists, marked)
+            if (mappedPlaylists.isNotEmpty() || marked.isNotEmpty()) {
+                genreCache[key] = result
+            }
+            result
+        }
+    }
+
+    /** Playlists destacadas de los géneros más escuchados para la sección del feed principal. */
+    private suspend fun genrePlaylists(genres: List<String>, now: Long): List<DiscoveredItemEntity> = coroutineScope {
+        genres.mapIndexed { gi, genre ->
+            async {
+                val key = MusicMatching.normalize(genre)
+                runCatchingNonCancel { youtube.searchPlaylists("$genre music", limit = PLAYLISTS_PER_GENRE) }
+                    .getOrDefault(emptyList())
+                    .mapIndexed { pi, p ->
+                        DiscoveredItemEntity(
+                            key = "youtube_music:genre:$key:${p.url.hashCode()}",
+                            type = DiscoveredItemType.PLAYLIST,
+                            source = DiscoverySource.YOUTUBE_MUSIC,
+                            reasonType = ReasonType.POPULAR_IN_GENRE,
+                            reasonSeed = genre,
+                            title = p.title,
+                            subtitle = p.owner,
+                            album = null, year = null, trackCount = p.trackCount, durationMs = null,
+                            artworkUrl = p.artworkUrl, externalId = null, isrc = null, url = p.url, tags = null,
+                            localTrackId = null,
+                            score = 0.85f - gi * 0.05f - pi * 0.01f,
+                            fetchedAtEpochMs = now,
+                        )
+                    }
+            }
+        }.awaitAll().flatten()
     }
 
     /** Radio de YouTube Music ya cargada: [label] es la canción (o el artista) de la que parte. */
@@ -311,8 +397,11 @@ class DiscoverRepositoryImpl @Inject constructor(
     }
 
     private fun DiscoveredItemEntity.toDomain(): DiscoveredItem {
-        val reason = if (reasonType == ReasonType.SIMILAR_TO_LIKED) RecommendationReason.SimilarToLiked(reasonSeed)
-        else RecommendationReason.SimilarToArtist(reasonSeed)
+        val reason = when (reasonType) {
+            ReasonType.SIMILAR_TO_LIKED -> RecommendationReason.SimilarToLiked(reasonSeed)
+            ReasonType.POPULAR_IN_GENRE -> RecommendationReason.PopularInGenre(reasonSeed)
+            else -> RecommendationReason.SimilarToArtist(reasonSeed)
+        }
         return when (type) {
             DiscoveredItemType.PLAYLIST -> DiscoveredItem.Playlist(
                 key = key, source = source, reason = reason, artworkUrl = artworkUrl, score = score,
@@ -332,6 +421,8 @@ class DiscoverRepositoryImpl @Inject constructor(
 
     private companion object {
         const val SEEDS = 6
+        const val GENRE_SEEDS = 2
+        const val PLAYLISTS_PER_GENRE = 4
         const val MAX_AGE_MS = 24L * 60 * 60 * 1000
         const val PLAYS_WINDOW_MS = 90L * 24 * 60 * 60 * 1000
         const val MB_INTERVAL_MS = 1_100L

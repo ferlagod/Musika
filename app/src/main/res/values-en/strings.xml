@@ -244,6 +244,10 @@
     <string name="discover_show_less">Show less</string>
     <string name="discover_like_hint">Like some songs and recommendations will tailor to your Favorites.</string>
     <string name="discover_mixes">Mixes for you</string>
+    <string name="discover_for_you">For you</string>
+    <string name="discover_genre_overline">From your top genres</string>
+    <string name="discover_genre_playlists">%1$s playlists</string>
+    <string name="discover_genre_tracks">%1$s songs</string>
     <string name="discover_mix_of">%1$s Mix</string>
     <plurals name="discover_mix_songs">
         <item quantity="one">%d song</item>

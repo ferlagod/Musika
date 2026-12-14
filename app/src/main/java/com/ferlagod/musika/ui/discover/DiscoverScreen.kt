@@ -99,6 +99,7 @@ import com.ferlagod.musika.ui.common.EmptyState
 import com.ferlagod.musika.ui.common.SectionHeader
 import com.ferlagod.musika.ui.common.formatDuration
 import com.ferlagod.musika.ui.library.BackTopBar
+import com.ferlagod.musika.ui.library.genreColor
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,6 +113,10 @@ fun DiscoverScreen(
 ) {
     val groups by vm.groups.collectAsStateWithLifecycle()
     val mixes by vm.mixes.collectAsStateWithLifecycle()
+    val genrePlaylists by vm.genrePlaylists.collectAsStateWithLifecycle()
+    val topGenres by vm.topGenres.collectAsStateWithLifecycle()
+    val selectedGenre by vm.selectedGenre.collectAsStateWithLifecycle()
+    val genreState by vm.genreState.collectAsStateWithLifecycle()
     val newTracks by vm.newTracks.collectAsStateWithLifecycle()
     val fromLikes by vm.fromLikes.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
@@ -164,28 +169,50 @@ fun DiscoverScreen(
         )
 
         when (val s = search) {
-            SearchState.Idle -> PullToRefreshBox(
-                isRefreshing = refreshing && (groups.isNotEmpty() || mixes.isNotEmpty() || newTracks.isNotEmpty()),
-                onRefresh = { vm.refresh(force = true) },
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Recommendations(
-                    groups = groups,
-                    mixes = mixes,
-                    newTracks = newTracks,
-                    fromLikes = fromLikes,
-                    statuses = statuses,
-                    pendingNew = vm.downloadable(newTracks).size,
-                    onDownload = { requestDownload(it, null) },
-                    onPlayLocal = vm::playLocal,
-                    refreshing = refreshing,
-                    error = error,
-                    usingLastFm = usingLastFm,
-                    hasLibrary = hasLibrary,
-                    onRetry = { vm.refresh(force = true) },
-                    onOpenArtist = onOpenArtist,
-                    onOpenMix = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
-                )
+            SearchState.Idle -> {
+                if (topGenres.isNotEmpty()) {
+                    GenreChipBar(
+                        genres = topGenres,
+                        selected = selectedGenre,
+                        onSelect = vm::selectGenre,
+                    )
+                }
+                if (selectedGenre != null) {
+                    GenreExploreContent(
+                        state = genreState,
+                        statuses = statuses,
+                        pendingCount = { vm.downloadable(it).size },
+                        onDownload = { requestDownload(it, null) },
+                        onPlayLocal = vm::playLocal,
+                        onOpenPlaylist = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
+                        onRetry = vm::retryGenre,
+                    )
+                } else {
+                    PullToRefreshBox(
+                        isRefreshing = refreshing && (groups.isNotEmpty() || mixes.isNotEmpty() || newTracks.isNotEmpty() || genrePlaylists.isNotEmpty()),
+                        onRefresh = { vm.refresh(force = true) },
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Recommendations(
+                            groups = groups,
+                            mixes = mixes,
+                            genrePlaylists = genrePlaylists,
+                            newTracks = newTracks,
+                            fromLikes = fromLikes,
+                            statuses = statuses,
+                            pendingNew = vm.downloadable(newTracks).size,
+                            onDownload = { requestDownload(it, null) },
+                            onPlayLocal = vm::playLocal,
+                            refreshing = refreshing,
+                            error = error,
+                            usingLastFm = usingLastFm,
+                            hasLibrary = hasLibrary,
+                            onRetry = { vm.refresh(force = true) },
+                            onOpenArtist = onOpenArtist,
+                            onOpenMix = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
+                        )
+                    }
+                }
             }
             SearchState.Loading -> ShimmerTrackList(rows = 8)
             is SearchState.Error -> ErrorState(s.message, onRetry = vm::search)
@@ -215,9 +242,128 @@ fun DiscoverScreen(
 }
 
 @Composable
+private fun GenreChipBar(
+    genres: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        item(key = "for_you") {
+            DiscoverGenreChip(
+                label = stringResource(R.string.discover_for_you),
+                accent = null,
+                selected = selected == null,
+                onClick = { onSelect(null) },
+            )
+        }
+        items(genres, key = { it.lowercase() }) { genre ->
+            DiscoverGenreChip(
+                label = genre,
+                accent = genreColor(genre),
+                selected = selected == genre,
+                onClick = { onSelect(genre) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiscoverGenreChip(
+    label: String,
+    accent: Color?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh
+    val fg = if (selected) scheme.onPrimaryContainer else scheme.onSurface
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (accent != null) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun GenreExploreContent(
+    state: GenreExploreState,
+    statuses: Map<String, DownloadStatus>,
+    pendingCount: (List<RemoteTrack>) -> Int,
+    onDownload: (List<RemoteTrack>) -> Unit,
+    onPlayLocal: (Long) -> Unit,
+    onOpenPlaylist: (DiscoveredItem.Playlist) -> Unit,
+    onRetry: () -> Unit,
+) {
+    when (state) {
+        GenreExploreState.Idle, GenreExploreState.Loading -> ShimmerTrackList(rows = 7)
+        is GenreExploreState.Error -> ErrorState(state.message, onRetry = onRetry)
+        is GenreExploreState.Loaded -> {
+            val d = state.discovery
+            if (d.playlists.isEmpty() && d.tracks.isEmpty()) {
+                EmptyState(stringResource(R.string.discover_no_results), icon = Icons.Default.Explore)
+            } else {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    if (d.playlists.isNotEmpty()) {
+                        item(key = "genre_playlists") {
+                            SectionHeader(
+                                stringResource(R.string.discover_genre_playlists, d.genre),
+                                Modifier.padding(top = 8.dp),
+                            )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                items(d.playlists, key = { it.key }) { pl -> MixCard(pl) { onOpenPlaylist(pl) } }
+                            }
+                        }
+                    }
+                    if (d.tracks.isNotEmpty()) {
+                        item(key = "genre_tracks_header") {
+                            Column(Modifier.padding(top = 16.dp)) {
+                                DownloadAllHeader(
+                                    title = stringResource(R.string.discover_genre_tracks, d.genre),
+                                    pending = pendingCount(d.tracks),
+                                    onDownloadAll = { onDownload(d.tracks) },
+                                )
+                            }
+                        }
+                        remoteTracks(
+                            d.tracks,
+                            statuses,
+                            onDownload = { onDownload(listOf(it)) },
+                            onPlayLocal = onPlayLocal,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun Recommendations(
     groups: List<RecommendationGroup>,
     mixes: List<DiscoveredItem.Playlist>,
+    genrePlaylists: List<GenrePlaylistGroup>,
     newTracks: List<RemoteTrack>,
     fromLikes: Boolean,
     statuses: Map<String, DownloadStatus>,
@@ -232,7 +378,7 @@ private fun Recommendations(
     onOpenArtist: (String, String?) -> Unit,
     onOpenMix: (DiscoveredItem.Playlist) -> Unit,
 ) {
-    val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty()
+    val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty() && genrePlaylists.isEmpty()
     var showAllNew by rememberSaveable { mutableStateOf(false) }
     when {
         empty && refreshing -> Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
@@ -286,6 +432,16 @@ private fun Recommendations(
                             )
                         }
                     }
+                }
+            }
+            items(genrePlaylists, key = { "genre_${it.genre}" }) { gp ->
+                SectionHeader(
+                    title = gp.genre,
+                    overline = stringResource(R.string.discover_genre_overline),
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(gp.playlists, key = { it.key }) { pl -> MixCard(pl) { onOpenMix(pl) } }
                 }
             }
             items(groups, key = { it.seed }) { g ->

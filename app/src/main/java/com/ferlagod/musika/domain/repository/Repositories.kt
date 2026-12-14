@@ -240,11 +240,15 @@ interface PlayHistoryRepository {
 interface DiscoverRepository {
     /** Artistas recomendados en caché, ordenados por relevancia. */
     fun observeRecommendations(): Flow<List<DiscoveredItem>>
+    /** Géneros más escuchados/presentes en la biblioteca, ordenados por peso. */
+    fun observeTopGenres(limit: Int = 8): Flow<List<String>>
     /**
      * Recalcula las recomendaciones. Sin [force], solo si la caché está vacía o tiene más de un día.
      * Devuelve cuántos artistas se encontraron.
      */
     suspend fun refreshRecommendations(force: Boolean): Result<Int>
+    /** Playlists y canciones recomendadas para [genre] (bajo demanda y con caché en memoria). */
+    suspend fun exploreGenre(genre: String): Result<com.ferlagod.musika.domain.model.GenreDiscovery>
     /** Canciones de una lista o mix de YouTube Music, marcando las que ya están en local. */
     suspend fun playlist(url: String): Result<RemoteResults>
     /** Canciones más escuchadas de [artist], marcando las que ya están en local. */

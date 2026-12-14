@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.discover
 
+import com.ferlagod.musika.data.tags.MetadataFill
 import com.ferlagod.musika.domain.model.LibraryProfile
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.WeightedName
@@ -29,7 +30,7 @@ object LibraryAnalyzer {
                 artistWeight[key] = (artistWeight[key] ?: 0f) + w
                 artistName.putIfAbsent(key, primary)
             }
-            t.genre?.split(';', '/', ',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.forEach { g ->
+            t.genre?.split(';', '/', ',')?.mapNotNull { MetadataFill.cleanGenre(it) }?.forEach { g ->
                 val gk = MusicMatching.normalize(g)
                 if (gk.isNotEmpty() && gk !in unknown) {
                     genreWeight[gk] = (genreWeight[gk] ?: 0f) + w
