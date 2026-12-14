@@ -2,6 +2,7 @@ package com.ferlagod.musika.ui.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ferlagod.musika.data.lyrics.LyricsOffsets
 import com.ferlagod.musika.domain.model.DislikeAction
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.Lyrics
@@ -58,6 +59,7 @@ class PlayerViewModel @Inject constructor(
     library: LibraryRepository,
     queues: QueueRepository,
     private val lyricsRepository: LyricsRepository,
+    private val lyricsOffsets: LyricsOffsets,
     private val settings: SettingsRepository,
     private val favorites: FavoritesRepository,
     private val messages: com.ferlagod.musika.ui.common.UiMessages,
@@ -149,6 +151,24 @@ class PlayerViewModel @Inject constructor(
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LyricsState.Loading)
+
+    /** Desfase manual de la letra sincronizada para la pista actual (en ms). */
+    val lyricsOffsetMs: StateFlow<Long> = currentTrack
+        .flatMapLatest { track ->
+            if (track == null) flow { emit(0L) }
+            else lyricsOffsets.observe(track.relativePath + track.displayName)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    fun adjustLyricsOffset(deltaMs: Long) {
+        val track = currentTrack.value ?: return
+        viewModelScope.launch { lyricsOffsets.adjust(track.relativePath + track.displayName, deltaMs) }
+    }
+
+    fun resetLyricsOffset() {
+        val track = currentTrack.value ?: return
+        viewModelScope.launch { lyricsOffsets.reset(track.relativePath + track.displayName) }
+    }
 
     fun positionUpdates(): Flow<Long> = playback.positionUpdates()
 

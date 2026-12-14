@@ -30,6 +30,11 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.Share
+import com.ferlagod.musika.data.lyrics.LyricsOffsets
+import java.util.Locale
 import androidx.compose.ui.platform.LocalContext
 import com.ferlagod.musika.ui.common.ActionSheet
 import com.ferlagod.musika.ui.common.ActionSheetHeader
@@ -206,6 +211,8 @@ fun NowPlayingScreen(
     val dislikeAction by vm.dislikeAction.collectAsStateWithLifecycle()
     val ab by vm.abRepeat.collectAsStateWithLifecycle()
     val lyricsSearching by vm.lyricsSearching.collectAsStateWithLifecycle()
+    val lyricsOffsetMs by vm.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val shareScope = rememberCoroutineScope()
     val appScheme = MaterialTheme.colorScheme
     val dark = appScheme.background.luminance() < 0.5f
     // Acento de la carátula para los estados activos, aclarado u oscurecido hasta que contraste
@@ -247,9 +254,28 @@ fun NowPlayingScreen(
                     )
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         LyricsPanel(
-                            lyrics, position, onSeek = vm::seekTo, onPickFolder = vm::setLyricsFolder,
+                            state = lyrics,
+                            position = position,
+                            offsetMs = lyricsOffsetMs,
+                            onAdjustOffset = vm::adjustLyricsOffset,
+                            onResetOffset = vm::resetLyricsOffset,
+                            onSeek = vm::seekTo,
+                            onPickFolder = vm::setLyricsFolder,
                             onWrite = { track?.let { onEditLyrics(it.id) } },
-                            searching = lyricsSearching, onDownload = vm::downloadLyrics,
+                            searching = lyricsSearching,
+                            onDownload = vm::downloadLyrics,
+                            onShareLines = { lines ->
+                                shareScope.launch {
+                                    ShareCard.share(
+                                        context = context,
+                                        title = track?.title ?: state.title.orEmpty(),
+                                        artist = track?.artist ?: state.artist.orEmpty(),
+                                        artworkUri = track?.contentUri,
+                                        palette = palette,
+                                        lines = lines,
+                                    )
+                                }
+                            },
                         )
                     }
                 }
@@ -374,6 +400,18 @@ fun NowPlayingScreen(
                 }
                 SheetAction(Icons.Default.Cast, stringResource(R.string.action_output_switcher), onClick = {
                     showMenu = false; openMediaOutputSwitcher(context)
+                })
+                SheetAction(Icons.Default.Share, stringResource(R.string.action_share_card), onClick = {
+                    showMenu = false
+                    shareScope.launch {
+                        ShareCard.share(
+                            context = context,
+                            title = track?.title ?: state.title.orEmpty(),
+                            artist = track?.artist ?: state.artist.orEmpty(),
+                            artworkUri = track?.contentUri,
+                            palette = palette,
+                        )
+                    }
                 })
                 SheetAction(
                     Icons.Default.Speed,
@@ -968,11 +1006,15 @@ private fun ToggleIcon(icon: ImageVector, label: String, active: Boolean, onClic
 private fun LyricsPanel(
     state: LyricsState,
     position: () -> Long,
+    offsetMs: Long,
+    onAdjustOffset: (Long) -> Unit,
+    onResetOffset: () -> Unit,
     onSeek: (Long) -> Unit,
     onPickFolder: (String) -> Unit,
     onWrite: () -> Unit,
     searching: Boolean,
     onDownload: () -> Unit,
+    onShareLines: (List<String>) -> Unit,
 ) {
     val pickFolder = rememberFolderPicker(onPickFolder)
     when (state) {
@@ -1013,7 +1055,7 @@ private fun LyricsPanel(
                 l.text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             )
-            is Lyrics.Synced -> SyncedLyrics(l, position, onSeek)
+            is Lyrics.Synced -> SyncedLyrics(l, position, offsetMs, onAdjustOffset, onResetOffset, onSeek, onShareLines)
         }
     }
 }
@@ -1021,71 +1063,170 @@ private fun LyricsPanel(
 
 /**
  * Letra sincronizada al estilo Apple Music: la línea activa grande y nítida, las demás atenuadas y
- * (Android 12+) desenfocadas según su distancia. Los bordes superior e inferior se funden con el
- * fondo. Al desplazar a mano todo se ve nítido y la letra deja de seguir la canción unos segundos.
+ * (Android 12+) desenfocadas según su distancia. Incluye ajuste fino de desfase (±0,5 s) y
+ * selección de hasta 4 versos para compartir tarjeta.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics.Synced, position: () -> Long, onSeek: (Long) -> Unit) {
+private fun SyncedLyrics(
+    lyrics: Lyrics.Synced,
+    position: () -> Long,
+    offsetMs: Long,
+    onAdjustOffset: (Long) -> Unit,
+    onResetOffset: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onShareLines: (List<String>) -> Unit,
+) {
     // Solo cambia (y recompone) al pasar de línea, no con cada tic de posición
-    val current by remember(lyrics) { derivedStateOf { lyrics.indexAt(position()) } }
+    val current by remember(lyrics, offsetMs) {
+        derivedStateOf { lyrics.indexAt((position() + offsetMs).coerceAtLeast(0L)) }
+    }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
-    // Modo manual: mientras arrastra y 3 s después
+    // Selección de hasta 4 versos para tarjeta compartible
+    var selectedIndices by remember(lyrics) { mutableStateOf<Set<Int>>(emptySet()) }
+    val selecting = selectedIndices.isNotEmpty()
+    // Modo manual: mientras arrastra y 3 s después (o mientras selecciona versos)
     var manual by remember { mutableStateOf(false) }
-    LaunchedEffect(dragged) {
-        if (dragged) manual = true else if (manual) { delay(3_000); manual = false }
+    LaunchedEffect(dragged, selecting) {
+        if (dragged || selecting) manual = true else if (manual) { delay(3_000); manual = false }
     }
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Transparent, 0.14f to Color.Black, 0.86f to Color.Black, 1f to Color.Transparent),
-                    blendMode = BlendMode.DstIn,
-                )
-            },
-    ) {
-        // Con el relleno superior de 1/3, desplazarse a la línea la deja a esa altura
-        LaunchedEffect(current, manual) {
-            if (!manual && current >= 0) listState.animateScrollToItem(current)
-        }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = maxHeight / 3),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+    Column(Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Transparent, 0.14f to Color.Black, 0.86f to Color.Black, 1f to Color.Transparent),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
         ) {
-            itemsIndexed(lyrics.lines) { i, line ->
-                val active = i == current
-                val distance = if (current < 0) 0 else abs(i - current)
-                val alpha by animateFloatAsState(if (active || manual) 1f else (0.42f - 0.06f * distance).coerceAtLeast(0.18f), label = "alpha")
-                val scale by animateFloatAsState(if (active) 1.04f else 1f, label = "scale")
-                val blur by animateDpAsState(
-                    if (!BlurLyrics || active || manual) 0.dp else (1.2f * distance.coerceAtMost(4)).dp,
-                    label = "blur",
-                )
-                Text(
-                    line.text.ifBlank { "♪" },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            this.alpha = if (manual && !active) 0.75f * alpha else alpha
-                            scaleX = scale
-                            scaleY = scale
-                            transformOrigin = TransformOrigin(0f, 0.5f)
+            // Con el relleno superior de 1/3, desplazarse a la línea la deja a esa altura
+            LaunchedEffect(current, manual) {
+                if (!manual && current >= 0) listState.animateScrollToItem(current)
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = maxHeight / 3),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                itemsIndexed(lyrics.lines) { i, line ->
+                    val active = i == current
+                    val picked = i in selectedIndices
+                    val distance = if (current < 0) 0 else abs(i - current)
+                    val alpha by animateFloatAsState(
+                        if (active || manual || picked) 1f else (0.42f - 0.06f * distance).coerceAtLeast(0.18f),
+                        label = "alpha",
+                    )
+                    val scale by animateFloatAsState(if (active && !selecting) 1.04f else 1f, label = "scale")
+                    val blur by animateDpAsState(
+                        if (!BlurLyrics || active || manual || selecting) 0.dp else (1.2f * distance.coerceAtMost(4)).dp,
+                        label = "blur",
+                    )
+                    val accent = LocalPlayerAccent.current
+                    fun togglePick() {
+                        if (line.text.isBlank()) return
+                        selectedIndices = when {
+                            i in selectedIndices -> selectedIndices - i
+                            selectedIndices.size < 4 -> selectedIndices + i
+                            else -> selectedIndices
                         }
-                        .then(if (blur > 0.dp) Modifier.blur(blur, BlurredEdgeTreatment.Unbounded) else Modifier)
-                        .clickable { onSeek(line.timeMs) },
-                )
+                    }
+                    Text(
+                        line.text.ifBlank { "♪" },
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (picked) accent else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (picked) accent.copy(alpha = 0.16f) else Color.Transparent)
+                            .padding(horizontal = if (picked) 8.dp else 0.dp, vertical = if (picked) 4.dp else 0.dp)
+                            .graphicsLayer {
+                                this.alpha = if ((manual || selecting) && !active && !picked) 0.65f else alpha
+                                scaleX = scale
+                                scaleY = scale
+                                transformOrigin = TransformOrigin(0f, 0.5f)
+                            }
+                            .then(if (blur > 0.dp) Modifier.blur(blur, BlurredEdgeTreatment.Unbounded) else Modifier)
+                            .combinedClickable(
+                                onClick = {
+                                    if (selecting) togglePick()
+                                    else onSeek((line.timeMs - offsetMs).coerceAtLeast(0L))
+                                },
+                                onLongClick = ::togglePick,
+                            ),
+                    )
+                }
+            }
+        }
+        // Barra discreta inferior: ajuste de desfase ±0,5 s o confirmar tarjeta compartida
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (selecting) {
+                TextButton(onClick = { selectedIndices = emptySet() }) {
+                    Text(stringResource(R.string.action_cancel), color = MaterialTheme.colorScheme.onSurface)
+                }
+                FilledTonalButton(
+                    onClick = {
+                        val chosen = selectedIndices.sorted().mapNotNull { lyrics.lines.getOrNull(it)?.text?.takeIf(String::isNotBlank) }
+                        selectedIndices = emptySet()
+                        if (chosen.isNotEmpty()) onShareLines(chosen)
+                    },
+                ) {
+                    Icon(Icons.Default.Share, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.lyrics_share_verses, selectedIndices.size))
+                }
+            } else {
+                OffsetPill("-0,5 s") { onAdjustOffset(-LyricsOffsets.STEP_MS) }
+                val offsetLabel = if (offsetMs == 0L) {
+                    stringResource(R.string.lyrics_offset_zero)
+                } else {
+                    String.format(Locale.getDefault(), "%+.1f s", offsetMs / 1000f)
+                }
+                OffsetPill(offsetLabel, active = offsetMs != 0L, onClick = onResetOffset)
+                OffsetPill("+0,5 s") { onAdjustOffset(LyricsOffsets.STEP_MS) }
+                IconButton(
+                    onClick = {
+                        val seed = current.takeIf { it in lyrics.lines.indices && lyrics.lines[it].text.isNotBlank() }
+                            ?: lyrics.lines.indexOfFirst { it.text.isNotBlank() }
+                        if (seed >= 0) selectedIndices = setOf(seed)
+                    },
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(Icons.Default.Share, stringResource(R.string.action_share_card), modifier = Modifier.size(18.dp))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun OffsetPill(label: String, active: Boolean = false, onClick: () -> Unit) {
+    val accent = LocalPlayerAccent.current
+    val fg = if (active) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+    val bg = if (active) accent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    Text(
+        label,
+        style = MaterialTheme.typography.labelSmall.tabular,
+        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+        color = fg,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }
 
 /** El desenfoque de las líneas inactivas necesita RenderEffect (Android 12+). */

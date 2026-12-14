@@ -639,4 +639,9 @@
     <!-- Selector de salida de audio -->
     <string name="action_output_switcher">Salida de audio</string>
     <string name="home_rediscover">Redescubre</string>
+
+    <!-- Desfase de letras y tarjetas compartibles -->
+    <string name="lyrics_offset_zero">0,0 s</string>
+    <string name="action_share_card">Compartir tarjeta</string>
+    <string name="lyrics_share_verses">Compartir (%1$d)</string>
 </resources>
