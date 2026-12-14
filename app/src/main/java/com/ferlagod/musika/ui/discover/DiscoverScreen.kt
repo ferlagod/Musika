@@ -500,8 +500,13 @@ private fun MixCard(mix: DiscoveredItem.Playlist, onClick: () -> Unit) {
                     Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)),
                 ),
             )
+            val label = if (mix.reason is com.ferlagod.musika.domain.model.RecommendationReason.PopularInGenre) {
+                mix.title
+            } else {
+                stringResource(R.string.discover_mix_of, mix.title)
+            }
             Text(
-                stringResource(R.string.discover_mix_of, mix.title), color = Color.White,
+                label, color = Color.White,
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
             )
