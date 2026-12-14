@@ -28,6 +28,7 @@ private const val RECENT_LIMIT = 30
 private const val RECENT_ALBUMS = 12
 private const val RECENTLY_ADDED = 20
 private const val MOST_PLAYED = 20
+private const val REDISCOVER = 16
 private const val FAVORITE_ARTISTS = 12
 /** Mínimo de escuchas para entrar en «Más escuchadas» y «Tus artistas favoritos». */
 private const val MIN_PLAYS = 2
@@ -60,6 +61,7 @@ data class HomeState(
     val libraryTrackCount: Int = 0,
     val recentlyAdded: List<LocalTrack> = emptyList(),
     val mostPlayed: List<LocalTrack> = emptyList(),
+    val rediscover: List<LocalTrack> = emptyList(),
     val favoriteArtists: List<HomeArtist> = emptyList(),
     val counts: HomeCounts = HomeCounts(),
 )
@@ -140,8 +142,16 @@ class HomeViewModel @Inject constructor(
             val name = byId[id]?.artistNames?.firstOrNull() ?: continue
             artistPlays[name] = (artistPlays[name] ?: 0) + n
         }
+        // Redescubre: canciones de la biblioteca que no han sonado últimamente (barajado estable por día)
+        val recentSet = s.recentTracks.mapTo(HashSet()) { it.id }
+        val daySeed = java.time.LocalDate.now().toEpochDay()
+        val rediscoverPool = tracks.filter { it.id !in recentSet && (plays[it.id] ?: 0) <= 1 }
+            .ifEmpty { tracks.filter { it.id !in recentSet } }
+        val rediscover = rediscoverPool.shuffled(kotlin.random.Random(daySeed)).take(REDISCOVER)
+
         s.copy(
             mostPlayed = top.mapNotNull { byId[it.key] }.take(MOST_PLAYED),
+            rediscover = rediscover,
             favoriteArtists = artistPlays.entries.filter { it.value >= MIN_PLAYS }
                 .sortedByDescending { it.value }.take(FAVORITE_ARTISTS).map { HomeArtist(it.key, it.value) },
             counts = c,

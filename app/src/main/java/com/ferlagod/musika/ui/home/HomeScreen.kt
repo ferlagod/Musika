@@ -127,12 +127,12 @@ fun HomeScreen(nav: HomeNav, vm: HomeViewModel = hiltViewModel()) {
         item {
             QuickGrid(
                 listOf(
-                    QuickTile(R.string.favorites_title, Icons.Default.Favorite, pluralStringResource(R.plurals.songs_count, c.favorites, c.favorites), nav.toFavorites),
-                    QuickTile(R.string.tab_folders, Icons.Default.Folder, pluralStringResource(R.plurals.folders_count, c.folders, c.folders), nav.toFolders),
-                    QuickTile(R.string.tab_albums, Icons.Default.Album, pluralStringResource(R.plurals.albums_count, c.albums, c.albums)) { nav.toLibraryPage(LibraryPage.ALBUMS) },
-                    QuickTile(R.string.tab_artists, Icons.Default.Person, pluralStringResource(R.plurals.artists_count, c.artists, c.artists)) { nav.toLibraryPage(LibraryPage.ARTISTS) },
-                    QuickTile(R.string.tab_playlists, Icons.AutoMirrored.Filled.PlaylistPlay, pluralStringResource(R.plurals.playlists_count, c.playlists, c.playlists)) { nav.toLibraryPage(LibraryPage.PLAYLISTS) },
-                    QuickTile(R.string.home_shuffle_all, Icons.Default.Shuffle, pluralStringResource(R.plurals.songs_count, s.libraryTrackCount, s.libraryTrackCount), vm::shuffleAll),
+                    QuickTile(R.string.favorites_title, Icons.Default.Favorite, pluralStringResource(R.plurals.songs_count, c.favorites, c.favorites), Color(0xFFE0457B), nav.toFavorites),
+                    QuickTile(R.string.tab_folders, Icons.Default.Folder, pluralStringResource(R.plurals.folders_count, c.folders, c.folders), Color(0xFFFB8C00), nav.toFolders),
+                    QuickTile(R.string.tab_albums, Icons.Default.Album, pluralStringResource(R.plurals.albums_count, c.albums, c.albums), Color(0xFF00ACC1)) { nav.toLibraryPage(LibraryPage.ALBUMS) },
+                    QuickTile(R.string.tab_artists, Icons.Default.Person, pluralStringResource(R.plurals.artists_count, c.artists, c.artists), Color(0xFF5C6BC0)) { nav.toLibraryPage(LibraryPage.ARTISTS) },
+                    QuickTile(R.string.tab_playlists, Icons.AutoMirrored.Filled.PlaylistPlay, pluralStringResource(R.plurals.playlists_count, c.playlists, c.playlists), Color(0xFF8E24AA)) { nav.toLibraryPage(LibraryPage.PLAYLISTS) },
+                    QuickTile(R.string.home_shuffle_all, Icons.Default.Shuffle, pluralStringResource(R.plurals.songs_count, s.libraryTrackCount, s.libraryTrackCount), MaterialTheme.colorScheme.primary, vm::shuffleAll),
                 ),
             )
         }
@@ -192,6 +192,15 @@ fun HomeScreen(nav: HomeNav, vm: HomeViewModel = hiltViewModel()) {
             }
         }
 
+        if (s.rediscover.isNotEmpty()) {
+            item { HomeSection(stringResource(R.string.home_rediscover), action = stringResource(R.string.action_shuffle), onAction = { vm.shuffle(s.rediscover) }) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    itemsIndexed(s.rediscover, key = { _, t -> "rd-${t.id}" }) { i, t -> TrackCard(t) { vm.play(s.rediscover, i) } }
+                }
+            }
+        }
+
         if (state != null && s.recentTracks.isEmpty() && s.queues.isEmpty()) {
             item { EmptyHome(s.libraryTrackCount > 0, onShuffle = vm::shuffleAll) }
         }
@@ -219,9 +228,9 @@ private fun Header(onSettings: () -> Unit, onSearch: () -> Unit) {
     }
 }
 
-private data class QuickTile(val label: Int, val icon: ImageVector, val count: String, val onClick: () -> Unit)
+private data class QuickTile(val label: Int, val icon: ImageVector, val count: String, val accent: Color, val onClick: () -> Unit)
 
-/** Rejilla 2×3 de accesos directos (estilo Musicolet/YouTube Music). */
+/** Rejilla 2×3 de accesos directos con acentos propios por categoría. */
 @Composable
 private fun QuickGrid(tiles: List<QuickTile>) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -232,13 +241,13 @@ private fun QuickGrid(tiles: List<QuickTile>) {
                         onClick = tile.onClick,
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.weight(1f).height(58.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                Modifier.padding(8.dp).size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small),
+                                Modifier.padding(8.dp).size(40.dp).background(tile.accent.copy(alpha = 0.18f), MaterialTheme.shapes.small),
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(tile.icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp)) }
+                            ) { Icon(tile.icon, null, tint = tile.accent, modifier = Modifier.size(22.dp)) }
                             Column(Modifier.padding(end = 8.dp)) {
                                 Text(
                                     stringResource(tile.label), style = MaterialTheme.typography.titleSmall,

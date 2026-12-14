@@ -638,4 +638,5 @@
 
     <!-- Selector de salida de audio -->
     <string name="action_output_switcher">Salida de audio</string>
+    <string name="home_rediscover">Redescubre</string>
 </resources>

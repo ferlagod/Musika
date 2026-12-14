@@ -16,12 +16,17 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
@@ -207,279 +212,318 @@ fun SettingsScreen(
 
     Column(Modifier.fillMaxSize()) {
         BackTopBar(stringResource(R.string.settings_title), onBack)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            SectionTitle(stringResource(R.string.settings_appearance))
-            val modes = listOf(
-                ThemeMode.SYSTEM to R.string.theme_system,
-                ThemeMode.LIGHT to R.string.theme_light,
-                ThemeMode.DARK to R.string.theme_dark,
-            )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                modes.forEachIndexed { i, (mode, label) ->
-                    SegmentedButton(
-                        selected = settings.themeMode == mode,
-                        onClick = { vm.setTheme(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                    ) { Text(stringResource(label)) }
-                }
-            }
-            val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_dynamic_color)) },
-                supportingContent = {
-                    Text(stringResource(if (dynamicAvailable) R.string.settings_dynamic_color_desc else R.string.settings_dynamic_color_unavailable))
-                },
-                trailingContent = {
-                    Switch(checked = settings.dynamicColor && dynamicAvailable, onCheckedChange = vm::setDynamic, enabled = dynamicAvailable)
-                },
-            )
-            // Solo tiene efecto con el tema oscuro (o el del sistema cuando está en oscuro)
-            val canBeDark = settings.themeMode != ThemeMode.LIGHT
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_pure_black)) },
-                supportingContent = { Text(stringResource(R.string.settings_pure_black_desc)) },
-                trailingContent = {
-                    Switch(checked = settings.pureBlack && canBeDark, onCheckedChange = vm::setPureBlack, enabled = canBeDark)
-                },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_artwork_accent)) },
-                supportingContent = { Text(stringResource(R.string.settings_artwork_accent_desc)) },
-                trailingContent = { Switch(checked = settings.artworkAccent, onCheckedChange = vm::setArtworkAccent) },
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_gestures))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_swipe_to_queue)) },
-                supportingContent = { Text(stringResource(R.string.settings_swipe_to_queue_desc)) },
-                leadingContent = { Icon(Icons.Default.SwipeRight, null) },
-                trailingContent = { Switch(checked = settings.swipeToQueue, onCheckedChange = vm::setSwipeToQueue) },
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_sound))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.eq_title)) },
-                supportingContent = { Text(stringResource(R.string.settings_sound_desc)) },
-                leadingContent = { Icon(Icons.Default.GraphicEq, null) },
-                modifier = Modifier.clickable(onClick = onOpenEqualizer),
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_lyrics))
-            val tree = settings.lyricsTreeUri
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_lyrics_folder)) },
-                supportingContent = {
-                    Text(tree?.let { describeTree(it) } ?: stringResource(R.string.settings_lyrics_folder_none))
-                },
-                trailingContent = {
-                    if (tree == null) {
-                        TextButton(onClick = pickFolder) { Text(stringResource(R.string.action_choose)) }
-                    } else {
-                        TextButton(onClick = {
-                            runCatching {
-                                context.contentResolver.releasePersistableUriPermission(
-                                    tree.toUri(),
-                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                                )
-                            }.recoverCatching {
-                                context.contentResolver.releasePersistableUriPermission(tree.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            vm.setLyricsFolder(null)
-                        }) { Text(stringResource(R.string.action_remove)) }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SettingsCard(stringResource(R.string.settings_appearance)) {
+                val modes = listOf(
+                    ThemeMode.SYSTEM to R.string.theme_system,
+                    ThemeMode.LIGHT to R.string.theme_light,
+                    ThemeMode.DARK to R.string.theme_dark,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    modes.forEachIndexed { i, (mode, label) ->
+                        SegmentedButton(
+                            selected = settings.themeMode == mode,
+                            onClick = { vm.setTheme(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                        ) { Text(stringResource(label)) }
                     }
-                },
-            )
-            Text(
-                stringResource(R.string.settings_lyrics_explain),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            BulkRow(
-                state = bulkLyricsState,
-                texts = LyricsBulkTexts,
-                onStart = { confirmBulkLyrics = true },
-                onStop = vm::stopBulkLyrics,
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_tags))
-            BulkRow(
-                state = bulkTagsState,
-                texts = TagsBulkTexts,
-                onStart = { confirmBulkTags = true },
-                onStop = vm::stopBulkTags,
-            )
-
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_discover))
-            var editingKey by remember { mutableStateOf(false) }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_lastfm_key)) },
-                supportingContent = {
-                    Text(stringResource(if (settings.lastFmApiKey != null) R.string.settings_lastfm_key_set else R.string.settings_lastfm_key_none))
-                },
-                leadingContent = { Icon(Icons.Default.Key, null) },
-                modifier = Modifier.clickable { editingKey = true },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.downloads_title)) },
-                supportingContent = { Text(stringResource(R.string.settings_downloads_desc)) },
-                leadingContent = { Icon(Icons.Default.Download, null) },
-                modifier = Modifier.clickable(onClick = onOpenDownloads),
-            )
-            if (editingKey) {
-                LastFmKeyDialog(
-                    current = settings.lastFmApiKey,
-                    onSave = { vm.setLastFmKey(it); editingKey = false },
-                    onDismiss = { editingKey = false },
+                }
+                val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_dynamic_color)) },
+                    supportingContent = {
+                        Text(stringResource(if (dynamicAvailable) R.string.settings_dynamic_color_desc else R.string.settings_dynamic_color_unavailable))
+                    },
+                    trailingContent = {
+                        Switch(checked = settings.dynamicColor && dynamicAvailable, onCheckedChange = vm::setDynamic, enabled = dynamicAvailable)
+                    },
+                    colors = transparentItemColors(),
+                )
+                val canBeDark = settings.themeMode != ThemeMode.LIGHT
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_pure_black)) },
+                    supportingContent = { Text(stringResource(R.string.settings_pure_black_desc)) },
+                    trailingContent = {
+                        Switch(checked = settings.pureBlack && canBeDark, onCheckedChange = vm::setPureBlack, enabled = canBeDark)
+                    },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_artwork_accent)) },
+                    supportingContent = { Text(stringResource(R.string.settings_artwork_accent_desc)) },
+                    trailingContent = { Switch(checked = settings.artworkAccent, onCheckedChange = vm::setArtworkAccent) },
+                    colors = transparentItemColors(),
                 )
             }
 
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_library))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_rescan)) },
-                supportingContent = { Text(stringResource(R.string.settings_rescan_desc)) },
-                trailingContent = { TextButton(onClick = vm::rescan) { Text(stringResource(R.string.action_rescan)) } },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_min_duration)) },
-                supportingContent = { Text(stringResource(R.string.settings_min_duration_desc)) },
-                leadingContent = { Icon(Icons.Default.Timer, null) },
-            )
-            val durations = LibraryFilter.MIN_DURATION_OPTIONS_SEC
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 8.dp)) {
-                durations.forEachIndexed { i, sec ->
-                    SegmentedButton(
-                        selected = settings.minTrackDurationSec == sec,
-                        onClick = { vm.setMinDuration(sec) },
-                        shape = SegmentedButtonDefaults.itemShape(i, durations.size),
-                    ) {
-                        Text(if (sec == 0) stringResource(R.string.settings_min_duration_off) else stringResource(R.string.duration_seconds_short, sec))
+            SettingsCard(stringResource(R.string.settings_gestures)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_swipe_to_queue)) },
+                    supportingContent = { Text(stringResource(R.string.settings_swipe_to_queue_desc)) },
+                    leadingContent = { Icon(Icons.Default.SwipeRight, null) },
+                    trailingContent = { Switch(checked = settings.swipeToQueue, onCheckedChange = vm::setSwipeToQueue) },
+                    colors = transparentItemColors(),
+                )
+            }
+
+            SettingsCard(stringResource(R.string.settings_sound)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.eq_title)) },
+                    supportingContent = { Text(stringResource(R.string.settings_sound_desc)) },
+                    leadingContent = { Icon(Icons.Default.GraphicEq, null) },
+                    modifier = Modifier.clickable(onClick = onOpenEqualizer),
+                    colors = transparentItemColors(),
+                )
+            }
+
+            SettingsCard(stringResource(R.string.settings_lyrics)) {
+                val tree = settings.lyricsTreeUri
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_lyrics_folder)) },
+                    supportingContent = {
+                        Text(tree?.let { describeTree(it) } ?: stringResource(R.string.settings_lyrics_folder_none))
+                    },
+                    trailingContent = {
+                        if (tree == null) {
+                            TextButton(onClick = pickFolder) { Text(stringResource(R.string.action_choose)) }
+                        } else {
+                            TextButton(onClick = {
+                                runCatching {
+                                    context.contentResolver.releasePersistableUriPermission(
+                                        tree.toUri(),
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                                    )
+                                }.recoverCatching {
+                                    context.contentResolver.releasePersistableUriPermission(tree.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                vm.setLyricsFolder(null)
+                            }) { Text(stringResource(R.string.action_remove)) }
+                        }
+                    },
+                    colors = transparentItemColors(),
+                )
+                Text(
+                    stringResource(R.string.settings_lyrics_explain),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
+                SettingsDivider()
+                BulkRow(
+                    state = bulkLyricsState,
+                    texts = LyricsBulkTexts,
+                    onStart = { confirmBulkLyrics = true },
+                    onStop = vm::stopBulkLyrics,
+                )
+            }
+
+            SettingsCard(stringResource(R.string.settings_tags)) {
+                BulkRow(
+                    state = bulkTagsState,
+                    texts = TagsBulkTexts,
+                    onStart = { confirmBulkTags = true },
+                    onStop = vm::stopBulkTags,
+                )
+            }
+
+            SettingsCard(stringResource(R.string.settings_discover)) {
+                var editingKey by remember { mutableStateOf(false) }
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_lastfm_key)) },
+                    supportingContent = {
+                        Text(stringResource(if (settings.lastFmApiKey != null) R.string.settings_lastfm_key_set else R.string.settings_lastfm_key_none))
+                    },
+                    leadingContent = { Icon(Icons.Default.Key, null) },
+                    modifier = Modifier.clickable { editingKey = true },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.downloads_title)) },
+                    supportingContent = { Text(stringResource(R.string.settings_downloads_desc)) },
+                    leadingContent = { Icon(Icons.Default.Download, null) },
+                    modifier = Modifier.clickable(onClick = onOpenDownloads),
+                    colors = transparentItemColors(),
+                )
+                if (editingKey) {
+                    LastFmKeyDialog(
+                        current = settings.lastFmApiKey,
+                        onSave = { vm.setLastFmKey(it); editingKey = false },
+                        onDismiss = { editingKey = false },
+                    )
+                }
+            }
+
+            SettingsCard(stringResource(R.string.settings_library)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_rescan)) },
+                    supportingContent = { Text(stringResource(R.string.settings_rescan_desc)) },
+                    trailingContent = { TextButton(onClick = vm::rescan) { Text(stringResource(R.string.action_rescan)) } },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_min_duration)) },
+                    supportingContent = { Text(stringResource(R.string.settings_min_duration_desc)) },
+                    leadingContent = { Icon(Icons.Default.Timer, null) },
+                    colors = transparentItemColors(),
+                )
+                val durations = LibraryFilter.MIN_DURATION_OPTIONS_SEC
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+                    durations.forEachIndexed { i, sec ->
+                        SegmentedButton(
+                            selected = settings.minTrackDurationSec == sec,
+                            onClick = { vm.setMinDuration(sec) },
+                            shape = SegmentedButtonDefaults.itemShape(i, durations.size),
+                        ) {
+                            Text(if (sec == 0) stringResource(R.string.settings_min_duration_off) else stringResource(R.string.duration_seconds_short, sec))
+                        }
                     }
                 }
-            }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_only_music_folder)) },
-                supportingContent = { Text(stringResource(R.string.settings_only_music_folder_desc)) },
-                leadingContent = { Icon(Icons.Default.Folder, null) },
-                trailingContent = { Switch(checked = settings.onlyMusicFolder, onCheckedChange = vm::setOnlyMusicFolder) },
-            )
-            val excluded = settings.excludedFolders.size
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_excluded_folders)) },
-                supportingContent = {
-                    Text(
-                        if (excluded == 0) stringResource(R.string.settings_excluded_folders_none)
-                        else pluralStringResource(R.plurals.excluded_folders_count, excluded, excluded),
-                    )
-                },
-                leadingContent = { Icon(Icons.Default.FolderOff, null) },
-                modifier = Modifier.clickable(onClick = onOpenExcludedFolders),
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_dislike_action)) },
-                supportingContent = { Text(stringResource(R.string.settings_dislike_action_desc)) },
-                leadingContent = { Icon(Icons.Outlined.ThumbDown, null) },
-            )
-            val dislikeOptions = listOf(
-                DislikeAction.DELETE to R.string.settings_dislike_trash,
-                DislikeAction.SKIP_ONLY to R.string.settings_dislike_skip,
-            )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 8.dp)) {
-                dislikeOptions.forEachIndexed { i, (action, label) ->
-                    SegmentedButton(
-                        selected = settings.dislikeAction == action,
-                        onClick = { vm.setDislikeAction(action) },
-                        shape = SegmentedButtonDefaults.itemShape(i, dislikeOptions.size),
-                    ) { Text(stringResource(label)) }
-                }
-            }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && settings.dislikeAction == DislikeAction.DELETE) {
-                // «No me gusta» borra el archivo: con este acceso especial, sin confirmar cada vez
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                var canManage by remember { mutableStateOf(android.provider.MediaStore.canManageMedia(ctx)) }
-                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-                    canManage = android.provider.MediaStore.canManageMedia(ctx)
-                    onPauseOrDispose {}
-                }
+                SettingsDivider()
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_manage_media)) },
+                    headlineContent = { Text(stringResource(R.string.settings_only_music_folder)) },
+                    supportingContent = { Text(stringResource(R.string.settings_only_music_folder_desc)) },
+                    leadingContent = { Icon(Icons.Default.Folder, null) },
+                    trailingContent = { Switch(checked = settings.onlyMusicFolder, onCheckedChange = vm::setOnlyMusicFolder) },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                val excluded = settings.excludedFolders.size
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_excluded_folders)) },
                     supportingContent = {
-                        Text(stringResource(if (canManage) R.string.settings_manage_media_on else R.string.settings_manage_media_off))
-                    },
-                    leadingContent = { Icon(Icons.Outlined.ThumbDown, null) },
-                    modifier = Modifier.clickable {
-                        ctx.startActivity(
-                            Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA)
-                                .setData(android.net.Uri.fromParts("package", ctx.packageName, null)),
+                        Text(
+                            if (excluded == 0) stringResource(R.string.settings_excluded_folders_none)
+                            else pluralStringResource(R.plurals.excluded_folders_count, excluded, excluded),
                         )
                     },
+                    leadingContent = { Icon(Icons.Default.FolderOff, null) },
+                    modifier = Modifier.clickable(onClick = onOpenExcludedFolders),
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_dislike_action)) },
+                    supportingContent = { Text(stringResource(R.string.settings_dislike_action_desc)) },
+                    leadingContent = { Icon(Icons.Outlined.ThumbDown, null) },
+                    colors = transparentItemColors(),
+                )
+                val dislikeOptions = listOf(
+                    DislikeAction.DELETE to R.string.settings_dislike_trash,
+                    DislikeAction.SKIP_ONLY to R.string.settings_dislike_skip,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+                    dislikeOptions.forEachIndexed { i, (action, label) ->
+                        SegmentedButton(
+                            selected = settings.dislikeAction == action,
+                            onClick = { vm.setDislikeAction(action) },
+                            shape = SegmentedButtonDefaults.itemShape(i, dislikeOptions.size),
+                        ) { Text(stringResource(label)) }
+                    }
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && settings.dislikeAction == DislikeAction.DELETE) {
+                    SettingsDivider()
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    var canManage by remember { mutableStateOf(android.provider.MediaStore.canManageMedia(ctx)) }
+                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                        canManage = android.provider.MediaStore.canManageMedia(ctx)
+                        onPauseOrDispose {}
+                    }
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_manage_media)) },
+                        supportingContent = {
+                            Text(stringResource(if (canManage) R.string.settings_manage_media_on else R.string.settings_manage_media_off))
+                        },
+                        leadingContent = { Icon(Icons.Outlined.ThumbDown, null) },
+                        modifier = Modifier.clickable {
+                            ctx.startActivity(
+                                Intent(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA)
+                                    .setData(android.net.Uri.fromParts("package", ctx.packageName, null)),
+                            )
+                        },
+                        colors = transparentItemColors(),
+                    )
+                }
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.stats_title)) },
+                    supportingContent = { Text(stringResource(R.string.stats_subtitle)) },
+                    leadingContent = { Icon(Icons.Default.Insights, null) },
+                    modifier = Modifier.clickable(onClick = onOpenStats),
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.duplicates_title)) },
+                    supportingContent = { Text(stringResource(R.string.settings_duplicates_desc)) },
+                    leadingContent = { Icon(Icons.Default.ContentCopy, null) },
+                    modifier = Modifier.clickable(onClick = onOpenDuplicates),
+                    colors = transparentItemColors(),
                 )
             }
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.stats_title)) },
-                supportingContent = { Text(stringResource(R.string.stats_subtitle)) },
-                leadingContent = { Icon(Icons.Default.Insights, null) },
-                modifier = Modifier.clickable(onClick = onOpenStats),
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.duplicates_title)) },
-                supportingContent = { Text(stringResource(R.string.settings_duplicates_desc)) },
-                leadingContent = { Icon(Icons.Default.ContentCopy, null) },
-                modifier = Modifier.clickable(onClick = onOpenDuplicates),
-            )
 
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_backup))
-            if (backupBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.backup_export)) },
-                supportingContent = { Text(stringResource(R.string.backup_export_desc)) },
-                leadingContent = { Icon(Icons.Default.Backup, null) },
-                modifier = Modifier.clickable(enabled = !backupBusy) {
-                    exportLauncher.launch("musika-copia-" + java.time.LocalDate.now() + ".json")
-                },
-            )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.backup_restore)) },
-                supportingContent = { Text(stringResource(R.string.backup_restore_desc)) },
-                leadingContent = { Icon(Icons.Default.SettingsBackupRestore, null) },
-                modifier = Modifier.clickable(enabled = !backupBusy) {
-                    // Algunos gestores de archivos marcan los .json como binarios o texto
-                    restoreLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
-                },
-            )
+            SettingsCard(stringResource(R.string.settings_backup)) {
+                if (backupBusy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.backup_export)) },
+                    supportingContent = { Text(stringResource(R.string.backup_export_desc)) },
+                    leadingContent = { Icon(Icons.Default.Backup, null) },
+                    modifier = Modifier.clickable(enabled = !backupBusy) {
+                        exportLauncher.launch("musika-copia-" + java.time.LocalDate.now() + ".json")
+                    },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.backup_restore)) },
+                    supportingContent = { Text(stringResource(R.string.backup_restore_desc)) },
+                    leadingContent = { Icon(Icons.Default.SettingsBackupRestore, null) },
+                    modifier = Modifier.clickable(enabled = !backupBusy) {
+                        restoreLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+                    },
+                    colors = transparentItemColors(),
+                )
+            }
 
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionTitle(stringResource(R.string.settings_about))
-            val uriHandler = LocalUriHandler.current
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.app_name)) },
-                supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
-                leadingContent = { Icon(painterResource(R.drawable.ic_stat_musika), null) },
-            )
-            ListItem(
-                overlineContent = { Text(stringResource(R.string.developer_title)) },
-                headlineContent = { Text(stringResource(R.string.developer_name)) },
-                leadingContent = { Icon(Icons.Default.Person, null) },
-            )
-            val web = stringResource(R.string.developer_web)
-            ListItem(
-                headlineContent = { Text(web.removePrefix("https://")) },
-                leadingContent = { Icon(Icons.Default.Language, null) },
-                modifier = Modifier.clickable { runCatching { uriHandler.openUri(web) } },
-            )
-            val email = stringResource(R.string.developer_email)
-            ListItem(
-                headlineContent = { Text(email) },
-                leadingContent = { Icon(Icons.Default.Email, null) },
-                modifier = Modifier.clickable { runCatching { uriHandler.openUri("mailto:$email") } },
-            )
+            SettingsCard(stringResource(R.string.settings_about)) {
+                val uriHandler = LocalUriHandler.current
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.app_name)) },
+                    supportingContent = { Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME)) },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_stat_musika), null) },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                ListItem(
+                    overlineContent = { Text(stringResource(R.string.developer_title)) },
+                    headlineContent = { Text(stringResource(R.string.developer_name)) },
+                    leadingContent = { Icon(Icons.Default.Person, null) },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                val web = stringResource(R.string.developer_web)
+                ListItem(
+                    headlineContent = { Text(web.removePrefix("https://")) },
+                    leadingContent = { Icon(Icons.Default.Language, null) },
+                    modifier = Modifier.clickable { runCatching { uriHandler.openUri(web) } },
+                    colors = transparentItemColors(),
+                )
+                SettingsDivider()
+                val email = stringResource(R.string.developer_email)
+                ListItem(
+                    headlineContent = { Text(email) },
+                    leadingContent = { Icon(Icons.Default.Email, null) },
+                    modifier = Modifier.clickable { runCatching { uriHandler.openUri("mailto:$email") } },
+                    colors = transparentItemColors(),
+                )
+            }
         }
     }
 
@@ -567,9 +611,42 @@ private val TagsBulkTexts = BulkTexts(
 )
 
 @Composable
+private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
+        )
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.fillMaxWidth(), content = content)
+        }
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        Modifier.padding(horizontal = 16.dp),
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+    )
+}
+
+@Composable
+private fun transparentItemColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+@Composable
 private fun BulkRow(state: BulkLyricsState, texts: BulkTexts, onStart: () -> Unit, onStop: () -> Unit) {
     val running = state as? BulkLyricsState.Running
     ListItem(
+        colors = transparentItemColors(),
         headlineContent = { Text(stringResource(texts.title)) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
