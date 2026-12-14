@@ -635,4 +635,7 @@
     <string name="smart_never_played">Nunca escuchadas</string>
     <string name="smart_lossless">Alta calidad</string>
     <string name="smart_playlist_empty">Todavía no hay canciones que cumplan este criterio.</string>
+
+    <!-- Selector de salida de audio -->
+    <string name="action_output_switcher">Salida de audio</string>
 </resources>

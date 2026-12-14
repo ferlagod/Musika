@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -86,13 +88,24 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QueuesScreen(onOpenQueue: (Long) -> Unit, vm: QueuesViewModel = hiltViewModel()) {
+fun QueuesScreen(
+    onOpenQueue: (Long) -> Unit,
+    onSearch: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    vm: QueuesViewModel = hiltViewModel(),
+) {
     val cards by vm.cards.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf<PlaybackQueue?>(null) }
     var deleting by remember { mutableStateOf<PlaybackQueue?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.tab_queues)) })
+        TopAppBar(
+            title = { Text(stringResource(R.string.tab_queues), fontWeight = FontWeight.Bold) },
+            actions = {
+                IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(R.string.search_title)) }
+                IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings_title)) }
+            },
+        )
         val list = cards ?: return@Column ShimmerTrackList(rows = 4)
         if (list.isEmpty()) return@Column EmptyState(stringResource(R.string.queues_empty), icon = Icons.AutoMirrored.Filled.QueueMusic)
         LazyColumn(

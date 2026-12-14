@@ -159,11 +159,7 @@ fun LibraryScreen(nav: LibraryNav, initialPage: Int = 0, vm: LibraryViewModel = 
             else -> {
                 TopAppBar(
                     title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(painterResource(R.drawable.logo_musika), null, Modifier.size(36.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold)
-                        }
+                        Text(stringResource(R.string.tab_library), fontWeight = FontWeight.Bold)
                     },
                     actions = {
                         IconButton(onClick = nav.toSearch) { Icon(Icons.Default.Search, stringResource(R.string.search_title)) }

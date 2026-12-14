@@ -85,6 +85,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import com.ferlagod.musika.ui.common.ActionSheet
+import com.ferlagod.musika.ui.common.SheetAction
 import com.ferlagod.musika.ui.library.BackTopBar
 import kotlin.math.roundToInt
 
@@ -501,23 +503,41 @@ private fun OutputRow(
             overline?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box {
-            TextButton(onClick = { open = true }) {
-                Text(profile ?: stringResource(R.string.output_profile_none), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
-                Icon(Icons.Default.ArrowDropDown, stringResource(R.string.output_assign))
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.output_profile_none)) },
-                    onClick = { open = false; onAssign(label, null) },
-                )
-                profiles.forEach { p ->
-                    DropdownMenuItem(
-                        text = { Text(p.name) },
-                        trailingIcon = if (p.name == profile) ({ Icon(Icons.Default.Check, null) }) else null,
-                        onClick = { open = false; onAssign(label, p.name) },
-                    )
+        TextButton(onClick = { open = true }) {
+            Text(profile ?: stringResource(R.string.output_profile_none), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
+            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.output_assign))
+        }
+    }
+    if (open) {
+        ActionSheet(
+            onDismiss = { open = false },
+            header = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(outputIcon(device.kind), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(label, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.output_assign), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
+            },
+        ) {
+            SheetAction(
+                icon = if (profile == null) Icons.Default.Check else null,
+                indent = profile != null,
+                label = stringResource(R.string.output_profile_none),
+                selected = profile == null,
+                onClick = { open = false; onAssign(label, null) },
+            )
+            profiles.forEach { p ->
+                val isSelected = p.name == profile
+                SheetAction(
+                    icon = if (isSelected) Icons.Default.Check else null,
+                    indent = !isSelected,
+                    label = p.name,
+                    selected = isSelected,
+                    onClick = { open = false; onAssign(label, p.name) },
+                )
             }
         }
     }

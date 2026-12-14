@@ -25,7 +25,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.Dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.ui.platform.LocalContext
 import com.ferlagod.musika.ui.common.ActionSheet
+import com.ferlagod.musika.ui.common.ActionSheetHeader
 import com.ferlagod.musika.ui.common.SheetAction
 import com.ferlagod.musika.ui.common.ShimmerLines
 import com.ferlagod.musika.ui.common.ShimmerTrackList
@@ -194,6 +201,7 @@ fun NowPlayingScreen(
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
     var confirmDislike by remember { mutableStateOf(false) }
     val dislikeAction by vm.dislikeAction.collectAsStateWithLifecycle()
     val ab by vm.abRepeat.collectAsStateWithLifecycle()
@@ -203,7 +211,8 @@ fun NowPlayingScreen(
     // Acento de la carátula para los estados activos, aclarado u oscurecido hasta que contraste
     val accent = readableAccent(palette.accent, dark)
     val picker = com.ferlagod.musika.ui.playlists.LocalPlaylistPicker.current
-    val animationsActive = isVisible && !showQueue && !showSpeed
+    val context = LocalContext.current
+    val animationsActive = isVisible && !showQueue && !showSpeed && !showMenu
     val onRequestDislike = {
         if (dislikeAction == DislikeAction.DELETE) confirmDislike = true else vm.dislike()
     }
@@ -217,16 +226,8 @@ fun NowPlayingScreen(
                 TopBar(
                     queueName = queue?.name,
                     onCollapse = onCollapse,
-                    onOpenEqualizer = onOpenEqualizer,
-                    onEditTags = track?.let { t -> { onEditTags(t.id) } },
-                    onEditLyrics = track?.let { t -> { onEditLyrics(t.id) } },
-                    onAddToPlaylist = track?.let { t -> picker?.let { pk -> { pk.open(listOf(t.id)) } } },
-                    speed = state.speed,
-                    onOpenSpeed = { showSpeed = true },
-                    ab = ab,
-                    abEnabled = state.durationMs > 0,
-                    onMarkAb = vm::markAbPoint,
-                    onClearAb = vm::clearAbRepeat,
+                    onOpenOutput = { openMediaOutputSwitcher(context) },
+                    onOpenMenu = { showMenu = true },
                 )
             }
             val artwork: @Composable () -> Unit = {
@@ -349,6 +350,68 @@ fun NowPlayingScreen(
                 }
             }
         }
+        }
+    }
+
+    if (showMenu) {
+        MaterialTheme(colorScheme = appScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+            ActionSheet(
+                onDismiss = { showMenu = false },
+                header = {
+                    ActionSheetHeader(
+                        artworkUri = track?.contentUri,
+                        title = track?.title ?: state.title.orEmpty(),
+                        subtitle = track?.artist ?: state.artist.orEmpty(),
+                    )
+                },
+            ) {
+                track?.let { t ->
+                    picker?.let { pk ->
+                        SheetAction(Icons.Default.LibraryAdd, stringResource(R.string.action_add_to_playlist), onClick = {
+                            showMenu = false; pk.open(listOf(t.id))
+                        })
+                    }
+                }
+                SheetAction(Icons.Default.Cast, stringResource(R.string.action_output_switcher), onClick = {
+                    showMenu = false; openMediaOutputSwitcher(context)
+                })
+                SheetAction(
+                    Icons.Default.Speed,
+                    stringResource(R.string.speed_and_pitch),
+                    trailing = if (state.speed != 1f) formatSpeed(state.speed) else null,
+                    onClick = { showMenu = false; showSpeed = true },
+                )
+                if (state.durationMs > 0) {
+                    SheetAction(
+                        Icons.Default.Repeat,
+                        stringResource(
+                            when {
+                                ab.isActive -> R.string.ab_new_range
+                                ab.awaitingEnd -> R.string.ab_mark_b
+                                else -> R.string.ab_mark_a
+                            },
+                        ),
+                        selected = ab != AbRepeat.None,
+                        onClick = { showMenu = false; vm.markAbPoint() },
+                    )
+                }
+                if (ab != AbRepeat.None) {
+                    SheetAction(Icons.Default.Close, stringResource(R.string.ab_off), onClick = {
+                        showMenu = false; vm.clearAbRepeat()
+                    })
+                }
+                SheetAction(Icons.Default.GraphicEq, stringResource(R.string.action_equalizer), onClick = {
+                    showMenu = false; onOpenEqualizer()
+                })
+                track?.let { t ->
+                    SheetAction(Icons.Default.Edit, stringResource(R.string.action_edit_tags), onClick = {
+                        showMenu = false; onEditTags(t.id)
+                    })
+                    SheetAction(Icons.Default.Lyrics, stringResource(R.string.action_edit_lyrics), onClick = {
+                        showMenu = false; onEditLyrics(t.id)
+                    })
+                }
+            }
         }
     }
 
@@ -693,16 +756,8 @@ private fun PlayerColors(palette: ArtworkPalette, content: @Composable () -> Uni
 private fun TopBar(
     queueName: String?,
     onCollapse: () -> Unit,
-    onOpenEqualizer: () -> Unit,
-    onEditTags: (() -> Unit)?,
-    onEditLyrics: (() -> Unit)?,
-    onAddToPlaylist: (() -> Unit)?,
-    speed: Float,
-    onOpenSpeed: () -> Unit,
-    ab: AbRepeat,
-    abEnabled: Boolean,
-    onMarkAb: () -> Unit,
-    onClearAb: () -> Unit,
+    onOpenOutput: () -> Unit,
+    onOpenMenu: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.action_close)) }
@@ -713,66 +768,27 @@ private fun TopBar(
             )
             queueName?.let { Text(it, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        Box {
-            var menuOpen by remember { mutableStateOf(false) }
-            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                onAddToPlaylist?.let { add ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_add_to_playlist)) },
-                        leadingIcon = { Icon(Icons.Default.LibraryAdd, null) },
-                        onClick = { menuOpen = false; add() },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.speed_and_pitch)) },
-                    leadingIcon = { Icon(Icons.Default.Speed, null) },
-                    trailingIcon = if (speed != 1f) ({ Text(formatSpeed(speed), style = MaterialTheme.typography.labelMedium.tabular) }) else null,
-                    onClick = { menuOpen = false; onOpenSpeed() },
-                )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                when {
-                                    ab.isActive -> R.string.ab_new_range
-                                    ab.awaitingEnd -> R.string.ab_mark_b
-                                    else -> R.string.ab_mark_a
-                                },
-                            ),
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Default.Repeat, null) },
-                    enabled = abEnabled,
-                    onClick = { menuOpen = false; onMarkAb() },
-                )
-                if (ab != AbRepeat.None) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.ab_off)) },
-                        leadingIcon = { Icon(Icons.Default.Close, null) },
-                        onClick = { menuOpen = false; onClearAb() },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_equalizer)) },
-                    leadingIcon = { Icon(Icons.Default.GraphicEq, null) },
-                    onClick = { menuOpen = false; onOpenEqualizer() },
-                )
-                onEditTags?.let { edit ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_edit_tags)) },
-                        leadingIcon = { Icon(Icons.Default.Edit, null) },
-                        onClick = { menuOpen = false; edit() },
-                    )
-                }
-                onEditLyrics?.let { edit ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_edit_lyrics)) },
-                        leadingIcon = { Icon(Icons.Default.Lyrics, null) },
-                        onClick = { menuOpen = false; edit() },
-                    )
-                }
-            }
+        IconButton(onClick = onOpenOutput) { Icon(Icons.Default.Cast, stringResource(R.string.action_output_switcher)) }
+        IconButton(onClick = onOpenMenu) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
+    }
+}
+
+/** Abre el selector nativo de salida de audio de Android (Bluetooth, altavoces en red / Cast). */
+private fun openMediaOutputSwitcher(context: Context) {
+    val launched = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        runCatching {
+            context.startActivity(
+                Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
+                    .setPackage("com.android.systemui")
+                    .putExtra("package_name", context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        }.getOrDefault(false)
+    } else false
+    if (!launched) {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 }

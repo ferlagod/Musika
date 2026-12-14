@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -106,6 +107,7 @@ fun DiscoverScreen(
     onOpenArtist: (name: String, seed: String?) -> Unit,
     onOpenPlaylist: (url: String, title: String, subtitle: String?, artworkUrl: String?) -> Unit,
     onOpenDownloads: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     vm: DiscoverViewModel = hiltViewModel(),
 ) {
     val groups by vm.groups.collectAsStateWithLifecycle()
@@ -128,13 +130,14 @@ fun DiscoverScreen(
     ProvideTrackPreview(vm) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(stringResource(R.string.tab_discover)) },
+            title = { Text(stringResource(R.string.tab_discover), fontWeight = FontWeight.Bold) },
             actions = {
                 IconButton(onClick = onOpenDownloads) {
                     BadgedBox(badge = { if (active > 0) Badge { Text(active.toString()) } }) {
                         Icon(Icons.Default.Download, stringResource(R.string.downloads_title))
                     }
                 }
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings_title)) }
             },
         )
         TextField(

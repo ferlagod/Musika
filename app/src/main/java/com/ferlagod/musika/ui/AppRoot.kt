@@ -10,8 +10,20 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import com.ferlagod.musika.ui.discover.DiscoverArtistScreen
@@ -394,6 +406,44 @@ private fun MainScaffold(appVm: AppViewModel) {
     ) {
     // «Añadir a una lista…» disponible en cualquier pantalla, también en el reproductor
     PlaylistPickerHost {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+        val selectTab: (TopLevel) -> Unit = { top ->
+            val root = nav.currentBackStack.value.lastOrNull { it.destination.hasRoute(top.routeClass) }
+            if (root != null) nav.popBackStack(root.destination.id, inclusive = false)
+            else navigateTopLevel(top.route)
+        }
+        Row(Modifier.fillMaxSize()) {
+            if (useRail && !fullScreenRoute && !playerOnTop) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxHeight(),
+                ) {
+                    Spacer(Modifier.height(12.dp))
+                    topLevels.forEach { top ->
+                        val selected = destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { selectTab(top) },
+                            icon = { Icon(if (selected) top.icon else top.iconOff, null) },
+                            label = {
+                                Text(
+                                    stringResource(top.label), maxLines = 1,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            },
+                            colors = NavigationRailItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
         PlayerSheetScaffold(
             state = sheet,
             showPlayer = playerState.queueSize > 0,
@@ -402,35 +452,38 @@ private fun MainScaffold(appVm: AppViewModel) {
             artworkUri = currentTrack?.contentUri,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                // Barra inferior al estilo YouTube Music: mismo fondo que la app y sin la «píldora».
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-                    topLevels.forEach { top ->
-                        val selected = destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                // Si ya estamos dentro de esta pestaña (p. ej. en el ecualizador abierto desde
-                                // Inicio), se vuelve a su raíz en vez de restaurar la subpantalla guardada.
-                                val root = nav.currentBackStack.value
-                                    .lastOrNull { it.destination.hasRoute(top.routeClass) }
-                                if (root != null) nav.popBackStack(root.destination.id, inclusive = false)
-                                else navigateTopLevel(top.route)
-                            },
-                            icon = { Icon(if (selected) top.icon else top.iconOff, null) },
-                            label = {
-                                Text(
-                                    stringResource(top.label), maxLines = 1,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                if (!useRail) {
+                    // Barra inferior translúcida con degradado sutil y línea superior
+                    val navBg = MaterialTheme.colorScheme.surfaceContainerLow
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(navBg.copy(alpha = 0.88f), navBg.copy(alpha = 0.98f)))),
+                    ) {
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
+                            topLevels.forEach { top ->
+                                val selected = destination?.hierarchy?.any { it.hasRoute(top.routeClass) } == true
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { selectTab(top) },
+                                    icon = { Icon(if (selected) top.icon else top.iconOff, null) },
+                                    label = {
+                                        Text(
+                                            stringResource(top.label), maxLines = 1,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        indicatorColor = Color.Transparent,
+                                        selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
                                 )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = Color.Transparent,
-                                selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
+                            }
+                        }
                     }
                 }
             },
@@ -485,7 +538,13 @@ private fun MainScaffold(appVm: AppViewModel) {
                         onBack = if (route.volume != null) ({ nav.popBackStack() }) else null,
                     )
                 }
-                screen<QueuesRoute> { QueuesScreen(onOpenQueue = { nav.navigate(QueueDetailRoute(it)) }) }
+                screen<QueuesRoute> {
+                    QueuesScreen(
+                        onOpenQueue = { nav.navigate(QueueDetailRoute(it)) },
+                        onSearch = { nav.navigate(SearchRoute) },
+                        onSettings = { nav.navigate(SettingsRoute) },
+                    )
+                }
                 screen<QueueDetailRoute> { QueueDetailScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<AlbumRoute> { AlbumScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<ArtistRoute> { ArtistScreen(libraryNav, onBack = { nav.popBackStack() }) }
@@ -510,6 +569,7 @@ private fun MainScaffold(appVm: AppViewModel) {
                         onOpenArtist = { name, seed -> nav.navigate(DiscoverArtistRoute(name, seed)) },
                         onOpenPlaylist = { url, title, subtitle, art -> nav.navigate(DiscoverPlaylistRoute(url, title, subtitle, art)) },
                         onOpenDownloads = { nav.navigate(DownloadsRoute) },
+                        onOpenSettings = { nav.navigate(SettingsRoute) },
                     )
                 }
                 screen<DiscoverArtistRoute> { DiscoverArtistScreen(onBack = { nav.popBackStack() }) }
@@ -527,6 +587,9 @@ private fun MainScaffold(appVm: AppViewModel) {
                     )
                 }
             }
+        }
+            }
+        }
         }
     }}}
 }

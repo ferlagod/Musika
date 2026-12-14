@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.DropdownMenu
@@ -185,7 +187,13 @@ fun FoldersScreen(
                     }
                 }
             }
-            else -> TopAppBar(title = { Text(s?.folder?.name ?: stringResource(R.string.tab_folders)) })
+            else -> TopAppBar(
+                title = { Text(s?.folder?.name ?: stringResource(R.string.tab_folders), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = nav.toSearch) { Icon(Icons.Default.Search, stringResource(R.string.search_title)) }
+                    IconButton(onClick = nav.toSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings_title)) }
+                },
+            )
         }
         if (s == null) return@Column
         if (s.subfolders.isEmpty() && s.tracks.isEmpty()) return@Column EmptyState(stringResource(R.string.library_empty), icon = Icons.Default.Folder)

@@ -59,6 +59,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.sin
@@ -108,12 +113,16 @@ fun Modifier.popScale(state: PopState): Modifier = graphicsLayer {
 fun PlayingBars(playing: Boolean, color: Color, modifier: Modifier = Modifier.size(18.dp)) {
     val time = remember { mutableFloatStateOf(0f) }
     val energy by animateFloatAsState(if (playing) 1f else 0f, tween(300), label = "barsEnergy")
-    LaunchedEffect(playing) {
-        var last = 0L
-        while (playing) {
-            withFrameNanos { now ->
-                if (last != 0L) time.floatValue += (now - last) / 1e9f
-                last = now
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(playing, lifecycle) {
+        if (!playing) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var last = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (last != 0L) time.floatValue += (now - last) / 1e9f
+                    last = now
+                }
             }
         }
     }
@@ -239,7 +248,7 @@ fun ActionSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
             Box(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) { header() }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             content()
