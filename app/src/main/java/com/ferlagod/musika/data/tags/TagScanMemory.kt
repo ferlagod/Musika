@@ -31,7 +31,8 @@ class TagScanMemory @Inject constructor(
         ;
 
         companion object {
-            fun parse(token: String?): Status = if (token == COMPLETE.code) COMPLETE else NOT_FOUND
+            /** Las líneas antiguas (v1/v2) sin columna de estado se tratan como completas, no como «sin encontrar». */
+            fun parse(token: String?): Status = if (token == NOT_FOUND.code) NOT_FOUND else COMPLETE
         }
     }
 
@@ -92,7 +93,7 @@ class TagScanMemory @Inject constructor(
         runCatching {
             file.forEachLine { line ->
                 val parts = line.trim().split(' ')
-                if (parts.size >= 2 && Status.parse(parts.getOrNull(3)) == Status.NOT_FOUND) count++
+                if (parts.size >= 4 && Status.parse(parts.getOrNull(3)) == Status.NOT_FOUND) count++
             }
         }
         return count
