@@ -1,6 +1,7 @@
 package com.ferlagod.musika.data.tags
 
 import com.ferlagod.musika.data.discover.MusicMatching
+import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.MetadataSuggestion
 import com.ferlagod.musika.domain.model.TagField
 import com.ferlagod.musika.domain.model.TrackTags
@@ -33,15 +34,21 @@ object MetadataFill {
         val durationMs: Long?,
     ) {
         /**
-         * Le falta algo importante: el álbum o la carátula. Solo entonces se busca en internet;
-         * si se busca, se aprovecha para rellenar también año, género y nº de pista. Que falte
-         * solo uno de esos detalles no justifica una petición (MusicBrainz va a una por segundo).
+         * Le falta algo importante: el álbum o la carátula. Solo entonces se busca en MusicBrainz
+         * (1 req/s); si se busca, se aprovecha para rellenar también año, género y nº de pista.
          */
         val incomplete: Boolean
             get() = album == null || !hasArtwork
 
+        /** Le falta el género musical (se puede completar rápido por artista sin pasar por MusicBrainz). */
+        val needsGenre: Boolean
+            get() = genre == null
+
         /** Sin título ni artista no hay forma fiable de identificarla. */
         val searchable: Boolean get() = title.isNotBlank() && artist.isNotBlank()
+
+        /** Al menos tiene artista válido para buscar su género. */
+        val artistSearchable: Boolean get() = artist.isNotBlank()
 
         companion object {
             fun of(tags: TrackTags, durationMs: Long?): Current {
@@ -116,6 +123,37 @@ object MetadataFill {
 
         val cover = release?.takeIf { !current.hasArtwork && (it.releaseId != null || it.releaseGroupId != null) }
         return Plan(fields, cover)
+    }
+
+    /**
+     * Índice local de géneros ya presentes en la biblioteca: permite heredar al instante (0 ms,
+     * 0 peticiones de red) el género mayoritario del mismo álbum o del mismo artista.
+     */
+    class LocalGenreIndex(tracks: List<LocalTrack>) {
+        private val byAlbum: Map<Long, String>
+        private val byArtist: Map<String, String>
+
+        init {
+            val albumCounts = HashMap<Long, MutableMap<String, Int>>()
+            val artistCounts = HashMap<String, MutableMap<String, Int>>()
+            for (t in tracks) {
+                val g = clean(t.genre) ?: continue
+                if (clean(t.album) != null) {
+                    val map = albumCounts.getOrPut(t.albumKey) { HashMap() }
+                    map[g] = (map[g] ?: 0) + 1
+                }
+                val aKey = MusicMatching.artistKey(t.groupingArtist)
+                if (aKey.isNotEmpty()) {
+                    val map = artistCounts.getOrPut(aKey) { HashMap() }
+                    map[g] = (map[g] ?: 0) + 1
+                }
+            }
+            byAlbum = albumCounts.mapValues { (_, counts) -> counts.maxBy { it.value }.key }
+            byArtist = artistCounts.mapValues { (_, counts) -> counts.maxBy { it.value }.key }
+        }
+
+        fun genreFor(albumKey: Long, artist: String): String? =
+            byAlbum[albumKey] ?: MusicMatching.artistKey(artist).takeIf { it.isNotEmpty() }?.let { byArtist[it] }
     }
 
     private fun sameArtist(a: String, b: String): Boolean =

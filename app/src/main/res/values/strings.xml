@@ -601,13 +601,13 @@
     <string name="action_choose_folder">Elegir carpeta</string>
     <string name="settings_tags">Etiquetas y carátulas</string>
     <string name="tags_bulk_title">Completar información y carátulas</string>
-    <string name="tags_bulk_desc">Busca en MusicBrainz la carátula y el álbum de las canciones a las que les faltan (y de paso año, género y nº de pista) y lo guarda en el propio archivo. Las ya revisadas no se vuelven a mirar</string>
+    <string name="tags_bulk_desc">Busca la carátula, el álbum y el género musical de las canciones a las que les faltan y los guarda en el propio archivo. El género se completa rápido por artista y las canciones ya revisadas no se vuelven a mirar</string>
     <string name="tags_bulk_progress">%1$d de %2$d canciones · %3$d completadas</string>
     <string name="tags_bulk_last">Última vez: %1$d canciones completadas, %2$d sin encontrar</string>
     <string name="tags_bulk_offline">Se detuvo por falta de conexión tras %1$d de %2$d canciones (%3$d completadas)</string>
     <string name="tags_bulk_cancelled">Detenido. Puedes volver a lanzarlo: seguirá con las que falten</string>
     <string name="tags_bulk_confirm_title">¿Completar información y carátulas?</string>
-    <string name="tags_bulk_confirm_text">Se buscarán en MusicBrainz y Cover Art Archive los datos que les faltan a tus canciones y se guardarán dentro de cada archivo, en su misma carpeta. Solo se rellenan los campos vacíos: nada de lo que ya tienes se cambia. Si no hay una coincidencia segura, la canción se deja como está. Va despacio (una canción por segundo, como pide MusicBrainz), sigue en segundo plano y puedes pararlo desde la notificación.</string>
+    <string name="tags_bulk_confirm_text">Se buscarán las carátulas, álbumes y géneros musicales que falten y se guardarán dentro de cada archivo, en su misma carpeta. Solo se rellenan los campos vacíos: nada de lo que ya tienes se cambia. El género se consulta una sola vez por artista para ir rápido; para álbumes y carátulas faltantes se respeta el ritmo de MusicBrainz. Sigue en segundo plano y puedes pararlo desde la notificación.</string>
     <string name="tags_bulk_confirm_folder">Se modificarán los archivos que estén dentro de la carpeta de música elegida.</string>
     <string name="tags_bulk_confirm_need_folder">Para poder modificar tus archivos, elige la carpeta Music en la siguiente pantalla y pulsa «Usar esta carpeta». Solo hay que hacerlo una vez.</string>
     <string name="preview_play">Escuchar antes de descargar</string>

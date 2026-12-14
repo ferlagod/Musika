@@ -272,9 +272,11 @@ interface BackupRepository {
     suspend fun restore(sourceUri: String): Result<com.ferlagod.musika.domain.backup.RestoreReport>
 }
 
-/** Etiquetas y carátulas en línea (MusicBrainz + Cover Art Archive) para el editor de etiquetas. */
+/** Etiquetas y carátulas en línea (MusicBrainz + Cover Art Archive + géneros iTunes). */
 interface MetadataRepository {
     suspend fun search(title: String, artist: String?, album: String?): Result<List<com.ferlagod.musika.domain.model.MetadataSuggestion>>
     /** Carátula frontal en JPEG/PNG; null si la edición no tiene. */
     suspend fun cover(suggestion: com.ferlagod.musika.domain.model.MetadataSuggestion): Result<ByteArray?>
+    /** Género musical principal del artista (rápido y con caché); null si no se encuentra. */
+    suspend fun artistGenre(artist: String): Result<String?>
 }

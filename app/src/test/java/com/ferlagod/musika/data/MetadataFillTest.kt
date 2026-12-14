@@ -1,6 +1,7 @@
 package com.ferlagod.musika.data
 
 import com.ferlagod.musika.data.tags.MetadataFill
+import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.MetadataSuggestion
 import com.ferlagod.musika.domain.model.TagField
 import com.ferlagod.musika.domain.model.TrackTags
@@ -107,9 +108,32 @@ class MetadataFillTest {
 
     @Test
     fun `solo cuenta como incompleta si falta el album o la caratula`() {
-        // Le faltan año, género y pista, pero tiene lo importante: no se busca
-        assertFalse(current(album = "Back in Black", year = null, genre = null, track = null, hasArtwork = true).incomplete)
+        // Le faltan año, género y pista, pero tiene lo importante: no se busca en MusicBrainz
+        val c = current(album = "Back in Black", year = null, genre = null, track = null, hasArtwork = true)
+        assertFalse(c.incomplete)
+        assertTrue(c.needsGenre)
         assertTrue(current(album = "Back in Black", hasArtwork = false).incomplete)
         assertTrue(current(album = null, hasArtwork = true).incomplete)
+    }
+
+    @Test
+    fun `indice local hereda genero mayoritario del album y si no del artista`() {
+        fun track(id: Long, artist: String, album: String, genre: String?) = LocalTrack(
+            id = id, contentUri = "content://t/$id", title = "Song $id", artist = artist, album = album,
+            albumArtist = null, albumId = 1, artistId = 1, genre = genre, trackNumber = null, discNumber = null,
+            year = null, durationMs = 180_000, sizeBytes = 1000, mimeType = "audio/mpeg",
+            displayName = "s$id.mp3", relativePath = "Music/", volumeName = "external_primary",
+            dateAddedEpochSec = 0, dateModifiedEpochSec = 0,
+        )
+        val t1 = track(1, "Iron Maiden", "Powerslave", "Heavy Metal")
+        val t2 = track(2, "Iron Maiden", "Powerslave", "Heavy Metal")
+        val t3 = track(3, "Iron Maiden", "Powerslave", "Rock")
+        val t4 = track(4, "Iron Maiden", "Piece of Mind", null)
+        val t5 = track(5, "Lepoka", "Bibere Vivere", "<unknown>")
+
+        val index = MetadataFill.LocalGenreIndex(listOf(t1, t2, t3, t4, t5))
+        assertEquals("Heavy Metal", index.genreFor(t1.albumKey, "Iron Maiden"))
+        assertEquals("Heavy Metal", index.genreFor(t4.albumKey, "Iron Maiden"))
+        assertNull(index.genreFor(t5.albumKey, "Lepoka"))
     }
 }

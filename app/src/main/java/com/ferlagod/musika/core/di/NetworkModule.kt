@@ -1,6 +1,7 @@
 package com.ferlagod.musika.core.di
 
 import com.ferlagod.musika.BuildConfig
+import com.ferlagod.musika.data.remote.ItunesApi
 import com.ferlagod.musika.data.remote.LastFmApi
 import com.ferlagod.musika.data.remote.ListenBrainzLabsApi
 import com.ferlagod.musika.data.remote.MusicBrainzApi
@@ -78,6 +79,22 @@ object NetworkModule {
     @Provides @Singleton
     fun provideListenBrainzLabs(@MetadataClient client: OkHttpClient, json: Json): ListenBrainzLabsApi =
         retrofit(ListenBrainzLabsApi.BASE_URL, client, json).create(ListenBrainzLabsApi::class.java)
+
+    @Provides @Singleton
+    fun provideItunes(base: OkHttpClient, json: Json): ItunesApi {
+        val fastClient = base.newBuilder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                chain.proceed(
+                    chain.request().newBuilder()
+                        .header("Accept", "application/json")
+                        .build(),
+                )
+            }
+            .build()
+        return retrofit(ItunesApi.BASE_URL, fastClient, json).create(ItunesApi::class.java)
+    }
 }
 
 @Module

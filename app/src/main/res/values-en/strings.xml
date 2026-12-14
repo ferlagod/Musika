@@ -601,13 +601,13 @@
     <string name="action_choose_folder">Choose folder</string>
     <string name="settings_tags">Tags &amp; artwork</string>
     <string name="tags_bulk_title">Complete metadata &amp; artwork</string>
-    <string name="tags_bulk_desc">Looks up missing artwork and album info on MusicBrainz (plus year, genre &amp; track number) and embeds them in the file. Checked songs are remembered</string>
+    <string name="tags_bulk_desc">Looks up missing artwork, album info and musical genre and embeds them in the file. Genre is resolved quickly per artist and checked songs are remembered</string>
     <string name="tags_bulk_progress">%1$d of %2$d songs · %3$d updated</string>
     <string name="tags_bulk_last">Last run: %1$d songs updated, %2$d not found</string>
     <string name="tags_bulk_offline">Stopped due to no connection after %1$d of %2$d songs (%3$d updated)</string>
     <string name="tags_bulk_cancelled">Stopped. You can resume anytime for the remaining songs</string>
     <string name="tags_bulk_confirm_title">Complete metadata &amp; artwork?</string>
-    <string name="tags_bulk_confirm_text">Missing metadata will be fetched from MusicBrainz and Cover Art Archive and written into each file. Only empty fields are filled; existing tags are never overwritten. Runs gently in the background and can be stopped from the notification.</string>
+    <string name="tags_bulk_confirm_text">Missing artwork, albums and musical genres will be fetched and written into each file. Only empty fields are filled; existing tags are never overwritten. Genres are looked up once per artist for speed, while missing albums and covers follow MusicBrainz pacing. Runs in the background and can be stopped from the notification.</string>
     <string name="tags_bulk_confirm_folder">Files inside your chosen music folder will be updated.</string>
     <string name="tags_bulk_confirm_need_folder">To update your files, select your Music folder on the next screen and tap "Use this folder". Only needed once.</string>
     <string name="preview_play">Preview before downloading</string>
