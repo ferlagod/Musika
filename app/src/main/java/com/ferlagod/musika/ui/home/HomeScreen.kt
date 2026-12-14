@@ -300,10 +300,13 @@ private fun QueueCard(q: HomeQueue, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(q.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            q.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        )
         Text(
             q.currentTrack.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
         )
     }
 }
@@ -313,10 +316,13 @@ private fun TrackCard(track: LocalTrack, onClick: () -> Unit) {
     Column(Modifier.width(136.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
         Artwork(track.contentUri, Modifier.fillMaxWidth().aspectRatio(1f), MaterialTheme.shapes.medium, iconSize = 40.dp)
         Spacer(Modifier.height(8.dp))
-        Text(track.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            track.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        )
         Text(
             track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
         )
     }
 }
@@ -368,12 +374,13 @@ private fun EmptyHome(hasMusic: Boolean, onShuffle: () -> Unit) {
 @Composable
 private fun StatsBanner(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val endColor = androidx.compose.ui.graphics.lerp(scheme.primaryContainer, scheme.surfaceContainerHigh, 0.45f)
     Row(
         Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(Brush.horizontalGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)))
+            .background(Brush.horizontalGradient(listOf(scheme.primaryContainer, endColor)))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

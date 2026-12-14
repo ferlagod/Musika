@@ -159,12 +159,15 @@ internal fun ColorScheme.withAccent(seed: Color): ColorScheme {
     val dark = background.luminance() < 0.5f
     val primary = readableAccent(seed, dark)
     val onPrimary = if (primary.luminance() > 0.4f) Color(0xFF111111) else Color.White
+    val onContainer = if (dark) lerp(primary, Color.White, 0.55f) else lerp(primary, Color.Black, 0.55f)
     return copy(
         primary = primary,
         onPrimary = onPrimary,
         primaryContainer = lerp(background, primary, if (dark) 0.32f else 0.22f),
-        onPrimaryContainer = if (dark) lerp(primary, Color.White, 0.55f) else lerp(primary, Color.Black, 0.55f),
+        onPrimaryContainer = onContainer,
         secondaryContainer = lerp(background, primary, if (dark) 0.22f else 0.16f),
+        tertiaryContainer = lerp(background, primary, if (dark) 0.24f else 0.16f),
+        onTertiaryContainer = onContainer,
         inversePrimary = readableAccent(seed, !dark),
         surfaceTint = primary,
     )

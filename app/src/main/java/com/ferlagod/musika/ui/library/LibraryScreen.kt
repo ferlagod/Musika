@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -345,11 +346,11 @@ private fun SmartPlaylistChip(kind: SmartPlaylistKind, count: Int, onClick: () -
     val (titleRes, icon, tint) = smartPlaylistMeta(kind)
     Row(
         Modifier
-            .width(172.dp)
+            .widthIn(min = 172.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
-            .padding(10.dp),
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -359,7 +360,7 @@ private fun SmartPlaylistChip(kind: SmartPlaylistKind, count: Int, onClick: () -
             Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
+        Column {
             Text(stringResource(titleRes), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 pluralStringResource(R.plurals.songs_count, count, count),

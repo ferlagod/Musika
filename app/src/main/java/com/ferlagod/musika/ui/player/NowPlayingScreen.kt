@@ -333,17 +333,31 @@ fun NowPlayingScreen(
                         onCycleRepeat = vm::cycleRepeat,
                     )
                     // Accesos directos (Musicolet): todo a un toque
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)) {
                         QuickAction(
                             icon = if (showLyrics) Icons.Default.Lyrics else Icons.Outlined.Lyrics,
                             label = stringResource(R.string.action_lyrics),
                             active = showLyrics,
+                            modifier = Modifier.weight(1f),
                         ) { showLyrics = !showLyrics }
-                        SleepTimerAction(sleep = sleep, onStart = vm::startSleepTimer, onEndOfTrack = vm::sleepAtEndOfTrack, onCancel = vm::cancelSleepTimer)
-                        QuickAction(Icons.Default.GraphicEq, stringResource(R.string.action_equalizer), active = false, onClick = onOpenEqualizer)
+                        SleepTimerAction(
+                            sleep = sleep,
+                            onStart = vm::startSleepTimer,
+                            onEndOfTrack = vm::sleepAtEndOfTrack,
+                            onCancel = vm::cancelSleepTimer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuickAction(
+                            icon = Icons.Default.GraphicEq,
+                            label = stringResource(R.string.action_equalizer),
+                            active = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenEqualizer,
+                        )
                         QuickAction(
                             Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.quick_queue),
                             active = showQueue, enabled = queue != null,
+                            modifier = Modifier.weight(1f),
                         ) { showQueue = true }
                     }
                 }
@@ -809,17 +823,25 @@ private fun TopBar(
     onOpenOutput: () -> Unit,
     onOpenMenu: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.action_close)) }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.fillMaxWidth()) {
+        IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.CenterStart)) {
+            Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.action_close))
+        }
+        Column(
+            Modifier.align(Alignment.Center).padding(horizontal = 96.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 stringResource(R.string.now_playing_from).uppercase(),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             queueName?.let { Text(it, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        IconButton(onClick = onOpenOutput) { Icon(Icons.Default.Cast, stringResource(R.string.action_output_switcher)) }
-        IconButton(onClick = onOpenMenu) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onOpenOutput) { Icon(Icons.Default.Cast, stringResource(R.string.action_output_switcher)) }
+            IconButton(onClick = onOpenMenu) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
+        }
     }
 }
 
@@ -917,6 +939,7 @@ private fun QuickAction(
     active: Boolean,
     enabled: Boolean = true,
     badge: String? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val tint by animateColorAsState(
@@ -924,11 +947,11 @@ private fun QuickAction(
         label = "quickTint",
     )
     Column(
-        Modifier
-            .width(76.dp)
-            .background(if (active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent, RoundedCornerShape(14.dp))
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (active) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, null, tint = if (enabled) tint else tint.copy(alpha = 0.38f), modifier = Modifier.size(22.dp))
@@ -947,6 +970,7 @@ private fun SleepTimerAction(
     onStart: (Int) -> Unit,
     onEndOfTrack: () -> Unit,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
     // Minutos restantes, refrescados cada segundo solo mientras hay cuenta atrás
@@ -967,6 +991,7 @@ private fun SleepTimerAction(
         label = stringResource(R.string.action_sleep_timer),
         active = active,
         badge = remaining ?: if (sleep == SleepTimerState.EndOfTrack) endOfTrackLabel else null,
+        modifier = modifier,
     ) { open = true }
     if (open) {
         ActionSheet(

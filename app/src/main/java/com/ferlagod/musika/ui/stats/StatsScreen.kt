@@ -234,12 +234,13 @@ private fun formatListened(ms: Long): String {
 @Composable
 private fun HeroCard(s: ListeningSummary) {
     val scheme = MaterialTheme.colorScheme
+    val endColor = androidx.compose.ui.graphics.lerp(scheme.primaryContainer, scheme.surfaceContainerHigh, 0.45f)
     Column(
         Modifier
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)))
+            .background(Brush.linearGradient(listOf(scheme.primaryContainer, endColor)))
             .padding(24.dp),
     ) {
         Text(stringResource(R.string.stats_listened).uppercase(), style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.75f))
