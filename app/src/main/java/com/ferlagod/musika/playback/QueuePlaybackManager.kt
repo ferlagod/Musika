@@ -17,13 +17,16 @@ import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.PlayHistoryRepository
 import com.ferlagod.musika.domain.repository.QueueRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -70,9 +73,9 @@ class QueuePlaybackManager @Inject constructor(
         scope.launch {
             queues.observeActiveQueueId().collect { id -> syncWithActiveQueue(id) }
         }
-        // Cuando la biblioteca vuelve a estar disponible (permiso concedido), se recarga la cola
+        // Cuando la biblioteca vuelve a estar disponible o cambian etiquetas, se sincroniza la cola
         scope.launch {
-            library.observeAllTracks().collect { tracks ->
+            library.observeAllTracks().collectLatest { tracks ->
                 if (tracks.isNotEmpty()) {
                     retryUnresolved()
                     refreshMetadata(tracks)
@@ -82,17 +85,44 @@ class QueuePlaybackManager @Inject constructor(
     }
 
     /**
-     * Tras editar etiquetas, actualiza título, artista... de las pistas ya cargadas en el
-     * reproductor (notificación, Android Auto) sin interrumpir la reproducción.
+     * Tras editar etiquetas o completar metadatos en lote, actualiza las pistas ya cargadas en el
+     * reproductor sin interrumpir la reproducción ni saturar Binder/MediaSession con cientos de
+     * llamadas individuales a `replaceMediaItem` (que provocaban ANR en colas grandes).
      */
-    private fun refreshMetadata(tracks: List<LocalTrack>) {
-        if (player.mediaItemCount == 0) return
-        val byId = tracks.associateBy { it.id }
-        for (i in 0 until player.mediaItemCount) {
-            val old = player.getMediaItemAt(i)
-            val track = MediaIds.trackIdOf(old.mediaId)?.let(byId::get) ?: continue
-            val fresh = track.toMediaItem(old.mediaId)
-            if (!fresh.mediaMetadata.sameTags(old.mediaMetadata)) player.replaceMediaItem(i, fresh)
+    private suspend fun refreshMetadata(tracks: List<LocalTrack>) {
+        val count = player.mediaItemCount
+        if (count == 0) return
+        val currentItems = List(count) { player.getMediaItemAt(it) }
+        val diff = withContext(Dispatchers.Default) {
+            val byId = tracks.associateBy { it.id }
+            var firstChanged = -1
+            var lastChanged = -1
+            var changedCount = 0
+            val updated = ArrayList<MediaItem>(count)
+            for (i in 0 until count) {
+                val old = currentItems[i]
+                val track = MediaIds.trackIdOf(old.mediaId)?.let(byId::get)
+                val fresh = track?.toMediaItem(old.mediaId)
+                if (fresh != null && !fresh.mediaMetadata.sameTags(old.mediaMetadata)) {
+                    if (firstChanged < 0) firstChanged = i
+                    lastChanged = i
+                    changedCount++
+                    updated.add(fresh)
+                } else {
+                    updated.add(old)
+                }
+            }
+            if (changedCount == 0) null else Triple(firstChanged, lastChanged, updated)
+        } ?: return
+
+        val (firstChanged, lastChanged, updated) = diff
+        // Confirmar que la cola no cambió mientras calculábamos en segundo plano
+        if (player.mediaItemCount != count) return
+        if (firstChanged == lastChanged) {
+            player.replaceMediaItem(firstChanged, updated[firstChanged])
+        } else {
+            // Una sola operación atómica de Timeline/MediaSession en lugar de cientos en bucle
+            player.replaceMediaItems(firstChanged, lastChanged + 1, updated.subList(firstChanged, lastChanged + 1))
         }
     }
 

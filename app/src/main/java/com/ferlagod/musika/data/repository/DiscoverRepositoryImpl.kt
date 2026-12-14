@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -78,7 +79,9 @@ class DiscoverRepositoryImpl @Inject constructor(
             val counts = events.groupingBy { it.trackId }.eachCount()
             LibraryAnalyzer.profile(tracks, counts, System.currentTimeMillis(), topN = limit)
                 .topGenres.map { it.name }
-        }.distinctUntilChanged()
+        }
+            .flowOn(io)
+            .distinctUntilChanged()
     }
 
     override suspend fun refreshRecommendations(force: Boolean): Result<Int> = withContext(io) {

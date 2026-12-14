@@ -28,6 +28,8 @@ import com.ferlagod.musika.domain.tags.BulkTagsProgress
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
@@ -166,9 +168,11 @@ class BulkTagsWorker @AssistedInject constructor(
                 }
             }
         } finally {
-            // También al cancelar: lo revisado hasta ahí no se repite
+            // También al cancelar: lo revisado hasta ahí no se repite y refrescamos en segundo plano
             memory.save(checked)
-            if (progress.found > 0) runCatching { library.refresh() }
+            if (progress.found > 0) {
+                withContext(NonCancellable) { runCatching { library.refresh() } }
+            }
         }
         return Result.success(progress.toData())
     }

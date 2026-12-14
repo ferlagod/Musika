@@ -13,8 +13,10 @@ import com.ferlagod.musika.ui.common.TrackListViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.ferlagod.musika.domain.repository.FavoritesRepository
 import com.ferlagod.musika.domain.repository.PlaylistRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -103,7 +105,7 @@ class HomeViewModel @Inject constructor(
             artists = artists.size,
             playlists = lists.size,
         )
-    }
+    }.flowOn(Dispatchers.Default)
 
     private val base: Flow<HomeState> = combine(
         history.observeRecentTrackIds(RECENT_LIMIT),
@@ -130,7 +132,7 @@ class HomeViewModel @Inject constructor(
             libraryTrackCount = tracks.size,
             recentlyAdded = tracks.sortedByDescending { it.dateAddedEpochSec }.take(RECENTLY_ADDED),
         )
-    }
+    }.flowOn(Dispatchers.Default)
 
     /** `null` mientras carga. */
     val state: StateFlow<HomeState?> = combine(base, playCounts, counts, allTracks) { s, plays, c, tracks ->
@@ -156,7 +158,7 @@ class HomeViewModel @Inject constructor(
                 .sortedByDescending { it.value }.take(FAVORITE_ARTISTS).map { HomeArtist(it.key, it.value) },
             counts = c,
         )
-    }.stateIn(viewModelScope, sharing, null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, null)
 
     fun resumeQueue(queueId: Long) = viewModelScope.launch { playback.activateQueue(queueId, play = true) }
 
