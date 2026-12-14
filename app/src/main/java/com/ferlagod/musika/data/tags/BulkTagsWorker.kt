@@ -69,7 +69,10 @@ class BulkTagsWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         DownloadNotifications.ensureChannel(applicationContext)
         val checked = memory.load()
-        val tracks = library.getAllTracks().sortedWith(compareBy({ albumGroup(it) }, { it.id }))
+        val tracks = library.getAllTracks()
+            .map { it to albumGroup(it) }
+            .sortedWith(compareBy({ it.second }, { it.first.id }))
+            .map { it.first }
         localIndex = MetadataFill.LocalLibraryIndex(tracks)
         var progress = BulkTagsProgress(total = tracks.size)
         publish(progress, force = true)
@@ -436,7 +439,7 @@ class BulkTagsWorker @AssistedInject constructor(
         private const val NOTIFICATION_ID = 9_102
         private const val NOTIFY_EVERY = 5
         private const val MAX_CONSECUTIVE_ERRORS = 8
-        private const val SAVE_EVERY = 25
+        private const val SAVE_EVERY = 100
         private const val MAX_COVER_PX = 800
         private const val MAX_RAW_JPEG_BYTES = 250 * 1024
         private const val COVER_JPEG_QUALITY = 88

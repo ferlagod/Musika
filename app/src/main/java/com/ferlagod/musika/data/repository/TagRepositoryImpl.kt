@@ -90,12 +90,12 @@ class TagRepositoryImpl @Inject constructor(
                 }
             }
             audio.commit()
-            try {
+            // Si ya tenemos acceso SAF a la carpeta de música, escribimos por ahí primero para
+            // evitar lanzar RecoverableSecurityException en MediaProvider con cada archivo
+            val tree = settings.settings.first().lyricsTreeUri?.toUri()
+            val writtenViaTree = tree != null && runCatching { files.writeBackViaTree(track, temp, tree) }.getOrDefault(false)
+            if (!writtenViaTree) {
                 files.writeBack(track, temp)
-            } catch (e: SecurityException) {
-                // Sin permiso sobre el archivo: se prueba con la carpeta de música concedida (SAF)
-                val tree = settings.settings.first().lyricsTreeUri?.toUri() ?: throw e
-                if (!files.writeBackViaTree(track, temp, tree)) throw e
             }
         } finally {
             files.deleteTemp(temp)

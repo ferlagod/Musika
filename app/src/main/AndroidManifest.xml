@@ -62,6 +62,15 @@
             </intent-filter>
         </service>
 
+        <!-- Permite reanudar reproducción desde SystemUI (Media Resumption) y botones de auriculares -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Carátulas para Android Auto, la notificación y SystemUI (otros procesos).
              Solo lectura y solo imágenes en miniatura; ver ArtworkProvider. -->
         <provider
