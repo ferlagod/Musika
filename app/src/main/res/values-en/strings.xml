@@ -646,6 +646,33 @@
     <string name="tags_fix_genres_action">Fix</string>
     <string name="tags_fix_genres_progress">Checking genres: %1$d of %2$d songs · %3$d fixed</string>
     <string name="tags_fix_genres_last">Genres fixed: %1$d of %2$d MP3 songs checked</string>
+    <string name="damaged_title">Damaged files</string>
+    <string name="damaged_review">Review</string>
+    <plurals name="tags_damaged_desc">
+        <item quantity="one">%1$d file has no playable audio; review it and move it to the trash</item>
+        <item quantity="other">%1$d files have no playable audio; review them and move them to the trash</item>
+    </plurals>
+    <plurals name="damaged_summary">
+        <item quantity="one">%1$d damaged file</item>
+        <item quantity="other">%1$d damaged files</item>
+    </plurals>
+    <string name="damaged_explain">Neither Musika nor Android can find audio in them; they are usually failed downloads. They go to the phone\'s trash: you can restore them for 30 days from the Files app.</string>
+    <string name="damaged_explain_no_trash">Neither Musika nor Android can find audio in them; they are usually failed downloads. This Android version has no trash: they will be deleted permanently.</string>
+    <string name="damaged_none">No damaged files</string>
+    <plurals name="damaged_trash">
+        <item quantity="one">Move %1$d to trash (%2$s)</item>
+        <item quantity="other">Move %1$d to trash (%2$s)</item>
+    </plurals>
+    <plurals name="damaged_delete">
+        <item quantity="one">Delete %1$d file (%2$s)</item>
+        <item quantity="other">Delete %1$d files (%2$s)</item>
+    </plurals>
+    <string name="damaged_confirm_title">Delete damaged files?</string>
+    <plurals name="damaged_confirm_text">
+        <item quantity="one">%1$d file will be permanently deleted. This cannot be undone.</item>
+        <item quantity="other">%1$d files will be permanently deleted. This cannot be undone.</item>
+    </plurals>
+    <string name="msg_damaged_deleted">Damaged files removed: %1$d</string>
     <string name="tags_bulk_confirm_title">Complete metadata &amp; artwork?</string>
     <string name="tags_bulk_confirm_text">Missing artwork, albums and musical genres will be fetched and written into each file. Only empty fields are filled; existing tags are never overwritten. If a song has no artist, its folder name is used only when it matches what was found. Genres are looked up once per artist for speed, while missing albums and covers follow MusicBrainz pacing. Runs in the background and can be stopped from the notification.</string>
     <string name="tags_bulk_confirm_folder">Files inside your chosen music folder will be updated.</string>

@@ -646,6 +646,33 @@
     <string name="tags_fix_genres_action">Corregir</string>
     <string name="tags_fix_genres_progress">Revisando géneros: %1$d de %2$d canciones · %3$d corregidos</string>
     <string name="tags_fix_genres_last">Géneros corregidos: %1$d de %2$d canciones MP3 revisadas</string>
+    <string name="damaged_title">Archivos dañados</string>
+    <string name="damaged_review">Revisar</string>
+    <plurals name="tags_damaged_desc">
+        <item quantity="one">%1$d archivo sin audio que se pueda reproducir; revísalo y envíalo a la papelera</item>
+        <item quantity="other">%1$d archivos sin audio que se pueda reproducir; revísalos y envíalos a la papelera</item>
+    </plurals>
+    <plurals name="damaged_summary">
+        <item quantity="one">%1$d archivo dañado</item>
+        <item quantity="other">%1$d archivos dañados</item>
+    </plurals>
+    <string name="damaged_explain">Ni Musika ni Android encuentran audio en ellos; suelen ser descargas que fallaron. Se envían a la papelera del teléfono: puedes recuperarlos durante 30 días desde la app Archivos.</string>
+    <string name="damaged_explain_no_trash">Ni Musika ni Android encuentran audio en ellos; suelen ser descargas que fallaron. En esta versión de Android no hay papelera: se borrarán definitivamente.</string>
+    <string name="damaged_none">No hay archivos dañados</string>
+    <plurals name="damaged_trash">
+        <item quantity="one">Enviar %1$d a la papelera (%2$s)</item>
+        <item quantity="other">Enviar %1$d a la papelera (%2$s)</item>
+    </plurals>
+    <plurals name="damaged_delete">
+        <item quantity="one">Borrar %1$d archivo (%2$s)</item>
+        <item quantity="other">Borrar %1$d archivos (%2$s)</item>
+    </plurals>
+    <string name="damaged_confirm_title">¿Borrar los archivos dañados?</string>
+    <plurals name="damaged_confirm_text">
+        <item quantity="one">Se borrará definitivamente %1$d archivo. No se puede deshacer.</item>
+        <item quantity="other">Se borrarán definitivamente %1$d archivos. No se puede deshacer.</item>
+    </plurals>
+    <string name="msg_damaged_deleted">Archivos dañados eliminados: %1$d</string>
     <string name="tags_bulk_confirm_title">¿Completar información y carátulas?</string>
     <string name="tags_bulk_confirm_text">Se buscarán las carátulas, álbumes y géneros musicales que falten y se guardarán dentro de cada archivo, en su misma carpeta. Solo se rellenan los campos vacíos: nada de lo que ya tienes se cambia. Si a una canción le falta el artista, se toma de su carpeta solo cuando coincide con lo encontrado. El género se consulta una sola vez por artista para ir rápido; para álbumes y carátulas faltantes se respeta el ritmo de MusicBrainz. Sigue en segundo plano y puedes pararlo desde la notificación.</string>
     <string name="tags_bulk_confirm_folder">Se modificarán los archivos que estén dentro de la carpeta de música elegida.</string>

@@ -29,5 +29,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class DiscoverPlaylistRoute(val url: String, val title: String, val subtitle: String? = null, val artworkUrl: String? = null)
 @Serializable data object DownloadsRoute
 @Serializable data object DuplicatesRoute
+@Serializable data object DamagedFilesRoute
 @Serializable data object ExcludedFoldersRoute
 @Serializable data object StatsRoute

@@ -47,6 +47,15 @@ class MediaWriteAccess @Inject constructor(
     }
 
     /**
+     * Android 11+: diálogo del sistema que confirma y envía [tracks] a la papelera (se pueden
+     * recuperar durante 30 días). En versiones anteriores no hay papelera: devuelve null.
+     */
+    fun trashRequest(tracks: List<LocalTrack>): IntentSender? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return MediaStore.createTrashRequest(context.contentResolver, tracks.map { it.contentUri.toUri() }, true).intentSender
+    }
+
+    /**
      * Borra el archivo directamente (Android 10 o anterior). En Android 10 lanza
      * `RecoverableSecurityException` si el archivo no es de esta app.
      */

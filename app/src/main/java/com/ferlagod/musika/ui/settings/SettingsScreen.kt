@@ -78,6 +78,7 @@ import com.ferlagod.musika.domain.tags.BulkTagsState
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.ferlagod.musika.data.tags.BulkTagsDownloader
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -97,6 +98,7 @@ import com.ferlagod.musika.ui.library.SectionTitle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -114,6 +116,9 @@ class SettingsViewModel @Inject constructor(
     val bulkTagsState: StateFlow<BulkTagsState> =
         bulkTags.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BulkTagsState.Idle)
     val bulkTagsNotFoundCount: StateFlow<Int> = bulkTags.notFoundCount
+    val damagedCount: StateFlow<Int> = com.ferlagod.musika.ui.damaged.damagedTracks(library, bulkTags)
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     fun startBulkTags() = bulkTags.start()
     fun retryNotFoundBulkTags() = bulkTags.retryNotFound()
@@ -207,6 +212,7 @@ fun SettingsScreen(
     onOpenEqualizer: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenDuplicates: () -> Unit,
+    onOpenDamagedFiles: () -> Unit,
     onOpenExcludedFolders: () -> Unit,
     onOpenStats: () -> Unit,
     vm: SettingsViewModel = hiltViewModel(),
@@ -217,6 +223,7 @@ fun SettingsScreen(
     var confirmBulkLyrics by remember { mutableStateOf(false) }
     val bulkTagsState by vm.bulkTagsState.collectAsStateWithLifecycle()
     val bulkTagsNotFoundCount by vm.bulkTagsNotFoundCount.collectAsStateWithLifecycle()
+    val damagedCount by vm.damagedCount.collectAsStateWithLifecycle()
     var confirmBulkTags by remember { mutableStateOf(false) }
     var pendingTagsAction by remember { mutableStateOf(TagsAction.START) }
     val restoreReport by vm.restoreReport.collectAsStateWithLifecycle()
@@ -389,7 +396,20 @@ fun SettingsScreen(
                         },
                     )
                 }
-                            if (bulkTagsState !is BulkTagsState.Running) {
+                            if (bulkTagsState !is BulkTagsState.Running && damagedCount > 0) {
+                    SettingsDivider()
+                    ListItem(
+                        colors = transparentItemColors(),
+                        headlineContent = { Text(stringResource(R.string.damaged_title)) },
+                        supportingContent = { Text(pluralStringResource(R.plurals.tags_damaged_desc, damagedCount, damagedCount)) },
+                        leadingContent = { Icon(Icons.Default.BrokenImage, null, tint = MaterialTheme.colorScheme.error) },
+                        trailingContent = {
+                            TextButton(onClick = onOpenDamagedFiles) { Text(stringResource(R.string.damaged_review)) }
+                        },
+                        modifier = Modifier.clickable(onClick = onOpenDamagedFiles),
+                    )
+                }
+                if (bulkTagsState !is BulkTagsState.Running) {
                     SettingsDivider()
                     ListItem(
                         colors = transparentItemColors(),

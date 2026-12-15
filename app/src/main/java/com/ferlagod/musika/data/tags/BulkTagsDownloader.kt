@@ -37,6 +37,12 @@ class BulkTagsDownloader @Inject constructor(
 
     val notFoundCount: StateFlow<Int> = memory.notFoundCount
 
+    /** Canciones que el completado no pudo leer: candidatas a archivo dañado. */
+    val unreadableIds: StateFlow<Set<Long>> = memory.unreadableIds
+
+    /** Tras borrar archivos dañados, para que dejen de contar. */
+    fun forget(ids: Set<Long>) = memory.forget(ids)
+
     fun start() = enqueue(onlyNotFound = false)
 
     /** Revisa de nuevo solo las canciones recordadas como «sin encontrar», sin recorrer el resto. */

@@ -35,6 +35,8 @@ import com.ferlagod.musika.ui.navigation.DiscoverPlaylistRoute
 import com.ferlagod.musika.ui.navigation.DiscoverRoute
 import com.ferlagod.musika.ui.navigation.StatsRoute
 import com.ferlagod.musika.ui.navigation.DuplicatesRoute
+import com.ferlagod.musika.ui.navigation.DamagedFilesRoute
+import com.ferlagod.musika.ui.damaged.DamagedFilesScreen
 import com.ferlagod.musika.ui.duplicates.DuplicatesScreen
 import com.ferlagod.musika.ui.navigation.DownloadsRoute
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -592,11 +594,13 @@ private fun MainScaffold(appVm: AppViewModel) {
                         onOpenEqualizer = { nav.navigate(EqualizerRoute) },
                         onOpenDownloads = { nav.navigate(DownloadsRoute) },
                         onOpenDuplicates = { nav.navigate(DuplicatesRoute) },
+                        onOpenDamagedFiles = { nav.navigate(DamagedFilesRoute) },
                         onOpenExcludedFolders = { nav.navigate(ExcludedFoldersRoute) },
                         onOpenStats = { nav.navigate(StatsRoute) },
                     )
                 }
                 screen<DuplicatesRoute> { DuplicatesScreen(onBack = { nav.popBackStack() }) }
+                screen<DamagedFilesRoute> { DamagedFilesScreen(onBack = { nav.popBackStack() }) }
                 screen<EqualizerRoute> { EqualizerScreen(onBack = { nav.popBackStack() }) }
                 screen<DiscoverRoute> {
                     DiscoverScreen(
