@@ -607,8 +607,10 @@
     <string name="tags_bulk_title">Completar información y carátulas</string>
     <string name="tags_bulk_desc">Busca la carátula, el álbum y el género musical de las canciones a las que les faltan y los guarda en el propio archivo. El género se completa rápido por artista y las canciones ya revisadas no se vuelven a mirar</string>
     <string name="tags_bulk_progress">%1$d de %2$d canciones · %3$d completadas</string>
-    <string name="tags_bulk_last">Última vez: %1$d canciones completadas, %2$d sin encontrar</string>
-    <string name="tags_bulk_last_rate_limited">Última vez: %1$d completadas, %2$d sin encontrar · %3$d pendientes por límite de red</string>
+    <plurals name="tags_bulk_last">
+        <item quantity="one">Última vez: %1$d canción completada, %2$d sin encontrar</item>
+        <item quantity="other">Última vez: %1$d canciones completadas, %2$d sin encontrar</item>
+    </plurals>
     <string name="tags_bulk_retry_not_found">Reintentar no encontradas</string>
     <plurals name="tags_bulk_retry_not_found_desc">
         <item quantity="one">%1$d canción quedó sin encontrar; solo se revisará esa</item>
@@ -632,8 +634,20 @@
     </plurals>
     <string name="tags_bulk_offline">Se detuvo por falta de conexión tras %1$d de %2$d canciones (%3$d completadas)</string>
     <string name="tags_bulk_cancelled">Detenido. Puedes volver a lanzarlo: seguirá con las que falten</string>
+    <string name="tags_bulk_cancelled_after">Detenido tras %1$d de %2$d canciones (%3$d completadas). Puedes volver a lanzarlo: seguirá con las que falten</string>
+    <string name="tags_bulk_up_to_date">Todo al día: a ninguna de las %1$d canciones revisadas le faltaba nada</string>
+    <string name="tags_bulk_waiting">En cola: empezará en cuanto haya conexión a internet</string>
+    <string name="tags_bulk_issue_rate_limited">%1$d pendientes por límite de red (se reintentan en la próxima pasada)</string>
+    <string name="tags_bulk_issue_no_access">%1$d fuera de la carpeta de música elegida: no se pudieron guardar</string>
+    <string name="tags_bulk_issue_unreadable">%1$d archivos que no se pueden leer (dañados o sin audio)</string>
+    <string name="tags_bulk_issue_errors">%1$d con error</string>
+    <string name="tags_fix_genres_title">Corregir géneros guardados como código</string>
+    <string name="tags_fix_genres_desc">Algunos MP3 guardan el género como un número de ID3, como «(137)» en vez de «Heavy Metal», y no todos los reproductores lo entienden. Se reescribe como texto con el mismo nombre; no hace falta conexión</string>
+    <string name="tags_fix_genres_action">Corregir</string>
+    <string name="tags_fix_genres_progress">Revisando géneros: %1$d de %2$d canciones · %3$d corregidos</string>
+    <string name="tags_fix_genres_last">Géneros corregidos: %1$d de %2$d canciones MP3 revisadas</string>
     <string name="tags_bulk_confirm_title">¿Completar información y carátulas?</string>
-    <string name="tags_bulk_confirm_text">Se buscarán las carátulas, álbumes y géneros musicales que falten y se guardarán dentro de cada archivo, en su misma carpeta. Solo se rellenan los campos vacíos: nada de lo que ya tienes se cambia. El género se consulta una sola vez por artista para ir rápido; para álbumes y carátulas faltantes se respeta el ritmo de MusicBrainz. Sigue en segundo plano y puedes pararlo desde la notificación.</string>
+    <string name="tags_bulk_confirm_text">Se buscarán las carátulas, álbumes y géneros musicales que falten y se guardarán dentro de cada archivo, en su misma carpeta. Solo se rellenan los campos vacíos: nada de lo que ya tienes se cambia. Si a una canción le falta el artista, se toma de su carpeta solo cuando coincide con lo encontrado. El género se consulta una sola vez por artista para ir rápido; para álbumes y carátulas faltantes se respeta el ritmo de MusicBrainz. Sigue en segundo plano y puedes pararlo desde la notificación.</string>
     <string name="tags_bulk_confirm_folder">Se modificarán los archivos que estén dentro de la carpeta de música elegida.</string>
     <string name="tags_bulk_confirm_need_folder">Para poder modificar tus archivos, elige la carpeta Music en la siguiente pantalla y pulsa «Usar esta carpeta». Solo hay que hacerlo una vez.</string>
     <string name="preview_play">Escuchar antes de descargar</string>

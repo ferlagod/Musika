@@ -15,9 +15,14 @@ object JAudioTaggerSetup {
             setId3v23DefaultTextEncoding(TextEncoding.UTF_16)
             setId3v24DefaultTextEncoding(TextEncoding.UTF_8)
             isPadNumbers = false
+            // Géneros como texto («Heavy Metal»), no como código ID3v1 «(137)»: iTunes no entiende
+            // los códigos de la ampliación de Winamp y JAudioTagger tampoco los traduce al leerlos
+            isWriteMp3GenresAsText = true
         }
         true
     }
+
+    fun extensionOf(fileName: String): String = fileName.substringAfterLast('.', "").lowercase()
 
     fun ensure() {
         done

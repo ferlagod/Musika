@@ -77,6 +77,7 @@ import com.ferlagod.musika.domain.tags.BulkTagsProgress
 import com.ferlagod.musika.domain.tags.BulkTagsState
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.ferlagod.musika.data.tags.BulkTagsDownloader
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -117,6 +118,7 @@ class SettingsViewModel @Inject constructor(
     fun startBulkTags() = bulkTags.start()
     fun retryNotFoundBulkTags() = bulkTags.retryNotFound()
     fun stopBulkTags() = bulkTags.cancel()
+    fun fixGenreCodes() = bulkTags.fixGenreCodes()
 
     /** Elige la carpeta de música y, en cuanto está guardada, empieza a completar etiquetas. */
     fun setFolderAndStartBulkTags(uri: String) = viewModelScope.launch {
@@ -128,6 +130,12 @@ class SettingsViewModel @Inject constructor(
     fun setFolderAndRetryNotFoundBulkTags(uri: String) = viewModelScope.launch {
         settingsRepository.setLyricsTreeUri(uri)
         bulkTags.retryNotFound()
+        moveCachedLyrics()
+    }
+
+    fun setFolderAndFixGenreCodes(uri: String) = viewModelScope.launch {
+        settingsRepository.setLyricsTreeUri(uri)
+        bulkTags.fixGenreCodes()
         moveCachedLyrics()
     }
 
@@ -210,7 +218,7 @@ fun SettingsScreen(
     val bulkTagsState by vm.bulkTagsState.collectAsStateWithLifecycle()
     val bulkTagsNotFoundCount by vm.bulkTagsNotFoundCount.collectAsStateWithLifecycle()
     var confirmBulkTags by remember { mutableStateOf(false) }
-    var pendingRetryNotFound by remember { mutableStateOf(false) }
+    var pendingTagsAction by remember { mutableStateOf(TagsAction.START) }
     val restoreReport by vm.restoreReport.collectAsStateWithLifecycle()
     var confirmRestoreUri by remember { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -222,12 +230,12 @@ fun SettingsScreen(
     val context = LocalContext.current
     val pickFolder = rememberFolderPicker { vm.setLyricsFolder(it) }
     val pickFolderForTags = rememberFolderPicker { uri ->
-        if (pendingRetryNotFound) {
-            pendingRetryNotFound = false
-            vm.setFolderAndRetryNotFoundBulkTags(uri)
-        } else {
-            vm.setFolderAndStartBulkTags(uri)
+        when (pendingTagsAction) {
+            TagsAction.START -> vm.setFolderAndStartBulkTags(uri)
+            TagsAction.RETRY_NOT_FOUND -> vm.setFolderAndRetryNotFoundBulkTags(uri)
+            TagsAction.FIX_GENRES -> vm.setFolderAndFixGenreCodes(uri)
         }
+        pendingTagsAction = TagsAction.START
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -347,7 +355,7 @@ fun SettingsScreen(
                 BulkTagsRow(
                     state = bulkTagsState,
                     onStart = {
-                        pendingRetryNotFound = false
+                        pendingTagsAction = TagsAction.START
                         confirmBulkTags = true
                     },
                     onStop = vm::stopBulkTags,
@@ -373,7 +381,7 @@ fun SettingsScreen(
                                     if (settings.lyricsTreeUri != null) {
                                         vm.retryNotFoundBulkTags()
                                     } else {
-                                        pendingRetryNotFound = true
+                                        pendingTagsAction = TagsAction.RETRY_NOT_FOUND
                                         confirmBulkTags = true
                                     }
                                 },
@@ -381,7 +389,28 @@ fun SettingsScreen(
                         },
                     )
                 }
-            }
+                            if (bulkTagsState !is BulkTagsState.Running) {
+                    SettingsDivider()
+                    ListItem(
+                        colors = transparentItemColors(),
+                        headlineContent = { Text(stringResource(R.string.tags_fix_genres_title)) },
+                        supportingContent = { Text(stringResource(R.string.tags_fix_genres_desc)) },
+                        leadingContent = { Icon(Icons.Default.Category, null) },
+                        trailingContent = {
+                            TextButton(
+                                onClick = {
+                                    if (settings.lyricsTreeUri != null) {
+                                        vm.fixGenreCodes()
+                                    } else {
+                                        pendingTagsAction = TagsAction.FIX_GENRES
+                                        confirmBulkTags = true
+                                    }
+                                },
+                            ) { Text(stringResource(R.string.tags_fix_genres_action)) }
+                        },
+                    )
+                }
+}
 
             SettingsCard(stringResource(R.string.settings_discover)) {
                 var editingKey by remember { mutableStateOf(false) }
@@ -596,10 +625,18 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmBulkTags = false },
             icon = { Icon(Icons.Default.AutoFixHigh, null) },
-            title = { Text(stringResource(R.string.tags_bulk_confirm_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (pendingTagsAction == TagsAction.FIX_GENRES) R.string.tags_fix_genres_title else R.string.tags_bulk_confirm_title,
+                    ),
+                )
+            },
             text = {
                 Text(
-                    stringResource(R.string.tags_bulk_confirm_text) + "\n\n" +
+                    stringResource(
+                        if (pendingTagsAction == TagsAction.FIX_GENRES) R.string.tags_fix_genres_desc else R.string.tags_bulk_confirm_text,
+                    ) + "\n\n" +
                         stringResource(if (hasFolder) R.string.tags_bulk_confirm_folder else R.string.tags_bulk_confirm_need_folder),
                 )
             },
@@ -607,19 +644,19 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmBulkTags = false
                     if (hasFolder) {
-                        if (pendingRetryNotFound) {
-                            pendingRetryNotFound = false
-                            vm.retryNotFoundBulkTags()
-                        } else {
-                            vm.startBulkTags()
+                        when (pendingTagsAction) {
+                            TagsAction.START -> vm.startBulkTags()
+                            TagsAction.RETRY_NOT_FOUND -> vm.retryNotFoundBulkTags()
+                            TagsAction.FIX_GENRES -> vm.fixGenreCodes()
                         }
+                        pendingTagsAction = TagsAction.START
                     } else {
                         pickFolderForTags()
                     }
                 }) { Text(stringResource(if (hasFolder) R.string.action_start else R.string.action_choose_folder)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmBulkTags = false; pendingRetryNotFound = false }) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = { confirmBulkTags = false; pendingTagsAction = TagsAction.START }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -715,20 +752,24 @@ private fun BulkTagsRow(state: BulkTagsState, onStart: () -> Unit, onStop: () ->
                     when (state) {
                         BulkTagsState.Idle -> stringResource(R.string.tags_bulk_desc)
                         is BulkTagsState.Running -> state.progress.let {
-                            if (it.total == 0) stringResource(R.string.lyrics_bulk_preparing)
-                            else stringResource(R.string.tags_bulk_progress, it.done, it.total, it.found)
+                            when {
+                                state.waiting -> stringResource(R.string.tags_bulk_waiting)
+                                it.total == 0 -> stringResource(R.string.lyrics_bulk_preparing)
+                                it.fixingGenres -> stringResource(R.string.tags_fix_genres_progress, it.done, it.total, it.found)
+                                else -> stringResource(R.string.tags_bulk_progress, it.done, it.total, it.found)
+                            }
                         }
                         is BulkTagsState.Finished -> state.progress.let { p ->
                             when {
+                                p.fixingGenres && !state.cancelled -> stringResource(R.string.tags_fix_genres_last, p.found, p.total)
+                                state.cancelled && p.total > 0 ->
+                                    stringResource(R.string.tags_bulk_cancelled_after, p.done, p.total, p.found)
                                 state.cancelled -> stringResource(R.string.tags_bulk_cancelled)
                                 state.offline -> stringResource(R.string.tags_bulk_offline, p.done, p.total, p.found)
-                                p.rateLimited > 0 -> stringResource(
-                                    R.string.tags_bulk_last_rate_limited,
-                                    p.found,
-                                    p.notFound + p.errors,
-                                    p.rateLimited,
-                                )
-                                else -> stringResource(R.string.tags_bulk_last, p.found, p.notFound + p.errors)
+                                p.found == 0 && p.notFound == 0 && p.rateLimited == 0 && p.errors == 0 &&
+                                    p.noAccess == 0 && p.unreadable == 0 ->
+                                    stringResource(R.string.tags_bulk_up_to_date, p.total)
+                                else -> pluralStringResource(R.plurals.tags_bulk_last, p.found, p.found, p.notFound)
                             }
                         }
                     },
@@ -740,11 +781,20 @@ private fun BulkTagsRow(state: BulkTagsState, onStart: () -> Unit, onStop: () ->
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                running?.progress?.let { p ->
-                    if (p.total == 0) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    } else {
-                        LinearProgressIndicator(progress = { p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
+                val issues = progress?.let { formatTagsIssues(it) }
+                if (!issues.isNullOrEmpty() && running == null) {
+                    Text(
+                        issues,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                running?.let { r ->
+                    val p = r.progress
+                    when {
+                        r.waiting -> Unit
+                        p.total == 0 -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        else -> LinearProgressIndicator(progress = { p.done.toFloat() / p.total }, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -758,6 +808,18 @@ private fun BulkTagsRow(state: BulkTagsState, onStart: () -> Unit, onStop: () ->
             }
         },
     )
+}
+
+/** Lo que quedó pendiente o falló, aparte de «sin encontrar», para que no se confunda con ello. */
+@Composable
+private fun formatTagsIssues(p: BulkTagsProgress): String {
+    val parts = buildList {
+        if (p.rateLimited > 0) add(stringResource(R.string.tags_bulk_issue_rate_limited, p.rateLimited))
+        if (p.noAccess > 0) add(stringResource(R.string.tags_bulk_issue_no_access, p.noAccess))
+        if (p.unreadable > 0) add(stringResource(R.string.tags_bulk_issue_unreadable, p.unreadable))
+        if (p.errors > 0) add(stringResource(R.string.tags_bulk_issue_errors, p.errors))
+    }
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -878,3 +940,6 @@ private fun describeTree(uri: String): String {
     val rootName = if (root == "primary") stringResource(R.string.volume_internal) else root
     return if (path.isEmpty()) rootName else "$rootName/$path"
 }
+
+/** Qué lanzar tras elegir la carpeta de música en el diálogo de confirmación. */
+private enum class TagsAction { START, RETRY_NOT_FOUND, FIX_GENRES }

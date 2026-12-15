@@ -607,8 +607,10 @@
     <string name="tags_bulk_title">Complete metadata &amp; artwork</string>
     <string name="tags_bulk_desc">Looks up missing artwork, album info and musical genre and embeds them in the file. Genre is resolved quickly per artist and checked songs are remembered</string>
     <string name="tags_bulk_progress">%1$d of %2$d songs · %3$d updated</string>
-    <string name="tags_bulk_last">Last run: %1$d songs updated, %2$d not found</string>
-    <string name="tags_bulk_last_rate_limited">Last run: %1$d updated, %2$d not found · %3$d deferred by rate limit</string>
+    <plurals name="tags_bulk_last">
+        <item quantity="one">Last run: %1$d song updated, %2$d not found</item>
+        <item quantity="other">Last run: %1$d songs updated, %2$d not found</item>
+    </plurals>
     <string name="tags_bulk_retry_not_found">Retry not found</string>
     <plurals name="tags_bulk_retry_not_found_desc">
         <item quantity="one">%1$d song wasn\'t found; only that one will be checked</item>
@@ -632,8 +634,20 @@
     </plurals>
     <string name="tags_bulk_offline">Stopped due to no connection after %1$d of %2$d songs (%3$d updated)</string>
     <string name="tags_bulk_cancelled">Stopped. You can resume anytime for the remaining songs</string>
+    <string name="tags_bulk_cancelled_after">Stopped after %1$d of %2$d songs (%3$d updated). You can resume anytime for the remaining songs</string>
+    <string name="tags_bulk_up_to_date">All up to date: none of the %1$d songs checked was missing anything</string>
+    <string name="tags_bulk_waiting">Queued: will start as soon as you are online</string>
+    <string name="tags_bulk_issue_rate_limited">%1$d deferred by rate limit (retried on the next run)</string>
+    <string name="tags_bulk_issue_no_access">%1$d outside your chosen music folder: could not be saved</string>
+    <string name="tags_bulk_issue_unreadable">%1$d files could not be read (damaged or no audio)</string>
+    <string name="tags_bulk_issue_errors">%1$d failed</string>
+    <string name="tags_fix_genres_title">Fix genres stored as codes</string>
+    <string name="tags_fix_genres_desc">Some MP3s store the genre as an ID3 number, like "(137)" instead of "Heavy Metal", which not every player understands. It is rewritten as text with the same name; no connection needed</string>
+    <string name="tags_fix_genres_action">Fix</string>
+    <string name="tags_fix_genres_progress">Checking genres: %1$d of %2$d songs · %3$d fixed</string>
+    <string name="tags_fix_genres_last">Genres fixed: %1$d of %2$d MP3 songs checked</string>
     <string name="tags_bulk_confirm_title">Complete metadata &amp; artwork?</string>
-    <string name="tags_bulk_confirm_text">Missing artwork, albums and musical genres will be fetched and written into each file. Only empty fields are filled; existing tags are never overwritten. Genres are looked up once per artist for speed, while missing albums and covers follow MusicBrainz pacing. Runs in the background and can be stopped from the notification.</string>
+    <string name="tags_bulk_confirm_text">Missing artwork, albums and musical genres will be fetched and written into each file. Only empty fields are filled; existing tags are never overwritten. If a song has no artist, its folder name is used only when it matches what was found. Genres are looked up once per artist for speed, while missing albums and covers follow MusicBrainz pacing. Runs in the background and can be stopped from the notification.</string>
     <string name="tags_bulk_confirm_folder">Files inside your chosen music folder will be updated.</string>
     <string name="tags_bulk_confirm_need_folder">To update your files, select your Music folder on the next screen and tap "Use this folder". Only needed once.</string>
     <string name="preview_play">Preview before downloading</string>

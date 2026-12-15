@@ -32,6 +32,8 @@ object MetadataFill {
         val disc: String?,
         val hasArtwork: Boolean,
         val durationMs: Long?,
+        /** Disco que el propio título menciona entre corchetes (`[SUPERNOVA 2015]`): solo para elegir edición. */
+        val albumHint: String? = null,
     ) {
         /**
          * Le falta algo importante: el álbum o la carátula. Solo entonces se busca en internet por
@@ -54,7 +56,7 @@ object MetadataFill {
             fun of(tags: TrackTags, durationMs: Long?): Current {
                 fun v(field: TagField) = tags.values[field]?.let(::clean)
                 return Current(
-                    title = v(TagField.TITLE).orEmpty(),
+                    title = v(TagField.TITLE)?.let(::searchTitle).orEmpty(),
                     artist = v(TagField.ARTIST).orEmpty(),
                     album = v(TagField.ALBUM),
                     albumArtist = v(TagField.ALBUM_ARTIST),
@@ -64,6 +66,7 @@ object MetadataFill {
                     disc = v(TagField.DISC),
                     hasArtwork = tags.hasArtwork,
                     durationMs = durationMs?.takeIf { it > 0 },
+                    albumHint = v(TagField.TITLE)?.let(::albumHint),
                 )
             }
         }
@@ -96,6 +99,49 @@ object MetadataFill {
         return trimmed
     }
 
+    private val trackPrefix = Regex("""^\d{1,3}\s*[.\-_)]\s*(?=\S)""")
+    private val bracketedPart = Regex("""\s*[\[(][^\])]*[\])]\s*""")
+
+    /**
+     * Título con el que buscar y comparar (el del archivo nunca se cambia): sin el número de pista
+     * delante ni añadidos entre paréntesis o corchetes, típicos de descargas
+     * (`02. La última vez [SUPERNOVA 2015]` → `La última vez`).
+     */
+    fun searchTitle(raw: String): String {
+        val noNumber = raw.trim().replace(trackPrefix, "")
+        val noBrackets = noNumber.replace(bracketedPart, " ").trim().replace(Regex("""\s+"""), " ")
+        return noBrackets.ifEmpty { noNumber.trim() }
+    }
+
+    private val lastBracketed = Regex("""[\[(]([^\])]*)[\])][^\[(]*$""")
+    private val yearWord = Regex("""\b(19|20)\d{2}\b""")
+    private val notAnAlbum = Regex(
+        """\b(live|en directo|directo|remaster\w*|feat\.?|ft\.?|version|versión|edit|mix|remix|acoustic|acústico|official|oficial|video|vídeo|lyrics?|letra|audio|hd|hq)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Nombre de disco entre corchetes al final del título, sin años ni coletillas de versión. */
+    fun albumHint(rawTitle: String): String? {
+        val inside = lastBracketed.find(rawTitle)?.groupValues?.get(1) ?: return null
+        if (notAnAlbum.containsMatchIn(inside)) return null
+        return inside.replace(yearWord, " ").trim().replace(Regex("""\s+"""), " ").takeIf { it.length >= 2 }
+    }
+
+    private val playlistPrefix = Regex("""^(this is|lo mejor de|best of)\s+""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Posibles artistas de una canción sin etiqueta de artista, sacados de sus carpetas, de la más
+     * externa a la más interna y sin la raíz (`Music/Ska-P/This Is Ska-P/` → `Ska-P`). Son solo
+     * pistas para buscar: [matching] exige después que el artista encontrado coincida con una de ellas.
+     */
+    fun artistsFromPath(relativePath: String, limit: Int = 2): List<String> =
+        relativePath.trim('/').split('/').drop(1)
+            .map { playlistPrefix.replace(it.trim(), "").trim() }
+            .filter { it.length >= 2 && clean(it) != null }
+            .distinctBy { MusicMatching.artistKey(it) }
+            .filter { MusicMatching.artistKey(it).isNotEmpty() }
+            .take(limit)
+
     /** Propuestas que son, con bastante seguridad, la misma grabación. */
     fun matching(current: Current, suggestions: List<MetadataSuggestion>): List<MetadataSuggestion> {
         val title = MusicMatching.baseTitle(current.title)
@@ -114,7 +160,10 @@ object MetadataFill {
         suggestions: List<MetadataSuggestion>,
         existingGenres: Map<String, String> = emptyMap(),
     ): Plan {
-        val candidates = matching(current, suggestions)
+        // A igualdad, la grabación de duración más parecida: las regrabaciones y versiones con
+        // invitados comparten título base pero suelen durar distinto. El orden de la fuente se
+        // mantiene dentro de cada tramo de 2 s (ediciones oficiales antes que recopilatorios)
+        val candidates = matching(current, suggestions).sortedBy { durationBucket(current.durationMs, it.durationMs) }
         if (candidates.isEmpty()) return Plan(emptyMap(), null)
 
         // Edición de la que tomar los datos de disco
@@ -122,7 +171,9 @@ object MetadataFill {
             val wanted = MusicMatching.baseTitle(current.album)
             candidates.firstOrNull { s -> s.album != null && MusicMatching.baseTitle(s.album) == wanted }
         } else {
-            candidates.firstOrNull { it.album != null }
+            val hint = current.albumHint?.let(MusicMatching::baseTitle)?.takeIf { it.isNotEmpty() }
+            hint?.let { h -> candidates.firstOrNull { s -> s.album != null && MusicMatching.baseTitle(s.album) == h } }
+                ?: candidates.firstOrNull { it.album != null }
         }
 
         val fields = buildMap {
@@ -289,6 +340,9 @@ object MetadataFill {
 
     private fun sameArtist(a: String, b: String): Boolean =
         a == b || (a.length >= 4 && b.length >= 4 && (a in b || b in a))
+
+    private fun durationBucket(local: Long?, remote: Long?): Long =
+        if (local == null || remote == null) 2 else abs(local - remote) / 2_000
 
     private fun durationOk(local: Long?, remote: Long?): Boolean =
         local == null || remote == null || abs(local - remote) <= MAX_DURATION_DIFF_MS

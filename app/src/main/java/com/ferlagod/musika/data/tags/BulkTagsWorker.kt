@@ -29,6 +29,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -45,7 +46,9 @@ import kotlin.math.max
  *   como respaldo rápido para carátulas, álbumes y años antes/después de MusicBrainz/CAA.
  * - Optimiza portadas descargadas (máx. 800 px JPEG 88%) para no inflar los archivos.
  * - Recuerda separadamente completas y no encontradas ([TagScanMemory]) para poder reintentar solo
- *   las no encontradas sin reescanear el resto.
+ *   las no encontradas sin reescanear el resto ([KEY_ONLY_NOT_FOUND]).
+ * - Ante el límite temporal de iTunes espera y repite la canción en vez de darla por perdida.
+ * - A las canciones sin artista les prueba los nombres de sus carpetas, exigiendo coincidencia.
  */
 @HiltWorker
 class BulkTagsWorker @AssistedInject constructor(
@@ -57,11 +60,26 @@ class BulkTagsWorker @AssistedInject constructor(
     private val memory: TagScanMemory,
 ) : CoroutineWorker(context, params) {
 
-    /** Carátulas ya buscadas/heredadas en esta pasada, por álbum normalizado; null = no hay. */
-    private val covers = HashMap<String, ByteArray?>()
+    /** Carátulas ya encontradas (heredadas o descargadas) en esta pasada, por álbum normalizado. */
+    private val covers = HashMap<String, ByteArray>()
+
+    /** Álbumes sin carátula en ninguna otra pista local: no se vuelven a abrir sus compañeras. */
+    private val localCoverMisses = HashSet<String>()
+
+    /** Álbumes que iTunes ya no encontró por artista + nombre (búsqueda de disco, no de canción). */
+    private val itunesCoverMisses = HashSet<String>()
+
+    /**
+     * Canciones de cada álbum que MusicBrainz no pudo emparejar. Una sola canción con título raro
+     * no condena al resto del disco; pero tras [MAX_ALBUM_MISSES] fallos se deja de preguntar.
+     */
+    private val albumSearchMisses = HashMap<String, Int>()
 
     /** Géneros ya consultados en red durante esta pasada, por clave de artista; null = no encontrado. */
     private val artistGenres = HashMap<String, String?>()
+
+    /** Algo de la canción actual se quedó sin consultar por el límite temporal de iTunes. */
+    private var rateLimitedHere = false
 
     /** Índice local de géneros, años, grafías y pistas compañeras de álbum (0 ms, 0 red). */
     private lateinit var localIndex: MetadataFill.LocalLibraryIndex
@@ -70,55 +88,58 @@ class BulkTagsWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result {
         DownloadNotifications.ensureChannel(applicationContext)
+        if (inputData.getBoolean(KEY_FIX_GENRES, false)) return fixGenreCodes()
+        val onlyNotFound = inputData.getBoolean(KEY_ONLY_NOT_FOUND, false)
         val checked = memory.load()
-        val tracks = library.getAllTracks()
+        val all = library.getAllTracks()
+        // Olvida canciones que ya no existen: si no, inflarían para siempre el contador de «sin encontrar»
+        checked.keys.retainAll(all.mapTo(HashSet()) { it.id })
+        val tracks = all
+            .filter { !onlyNotFound || checked[it.id]?.status == TagScanMemory.Status.NOT_FOUND }
             .map { it to albumGroup(it) }
             .sortedWith(compareBy({ it.second }, { it.first.id }))
             .map { it.first }
-        localIndex = MetadataFill.LocalLibraryIndex(tracks)
+        localIndex = MetadataFill.LocalLibraryIndex(all)
         var progress = BulkTagsProgress(total = tracks.size)
         publish(progress, force = true)
         var consecutiveErrors = 0
+        var rateLimitStreak = 0
         var unsaved = 0
+        fun remember(track: LocalTrack, status: TagScanMemory.Status) {
+            checked[track.id] = TagScanMemory.Entry(track.dateModifiedEpochSec, TagScanMemory.CURRENT_VERSION, status)
+            if (++unsaved >= SAVE_EVERY) { memory.save(checked); unsaved = 0 }
+        }
         try {
             for (track in tracks) {
                 val prev = checked[track.id]
                 // Revisada con la versión actual y sin cambios desde entonces: ni se abre
-                if (prev != null && prev.modified == track.dateModifiedEpochSec && prev.version >= TagScanMemory.CURRENT_VERSION) {
+                if (!onlyNotFound && prev != null && prev.modified == track.dateModifiedEpochSec && prev.version >= TagScanMemory.CURRENT_VERSION) {
                     progress = progress.recordAlready()
                     publish(progress)
                     continue
                 }
                 // Revisada antes (v1/v2) como COMPLETA y ya tiene género válido en MediaStore:
                 // la promocionamos a v3 en 0 ms sin abrir el archivo
-                val prevComplete = prev != null &&
+                val prevComplete = !onlyNotFound && prev != null &&
                     prev.modified == track.dateModifiedEpochSec &&
                     prev.status == TagScanMemory.Status.COMPLETE
                 if (prevComplete && MetadataFill.cleanGenre(track.genre) != null) {
-                    checked[track.id] = TagScanMemory.Entry(
-                        track.dateModifiedEpochSec,
-                        TagScanMemory.CURRENT_VERSION,
-                        TagScanMemory.Status.COMPLETE,
-                    )
-                    if (++unsaved >= SAVE_EVERY) { memory.save(checked); unsaved = 0 }
+                    remember(track, TagScanMemory.Status.COMPLETE)
                     progress = progress.recordAlready()
                     publish(progress)
                     continue
                 }
 
-                val outcome = try {
-                    if (prevComplete) fillGenreOnly(track) else process(track)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: SecurityException) {
-                    Log.w(TAG_LOG, "Sin permiso para escribir ${track.displayName}")
-                    Outcome.NoAccess
-                } catch (_: ItunesRateLimitedException) {
-                    Outcome.RateLimited
-                } catch (e: Exception) {
-                    Log.w(TAG_LOG, "Error con ${track.displayName}", e)
-                    Outcome.Error
+                // Ante el límite temporal de iTunes se espera a que pase y se repite la misma canción:
+                // sin esto, un solo 429 marcaba como «pendientes» cientos de canciones en segundos
+                var outcome = runTrack(track, prevComplete)
+                var waits = 0
+                while (outcome == Outcome.RateLimited && waits < MAX_RATE_LIMIT_WAITS && rateLimitStreak < MAX_RATE_LIMIT_STREAK) {
+                    waits++
+                    delay(RATE_LIMIT_WAIT_MS)
+                    outcome = runTrack(track, prevComplete)
                 }
+                rateLimitStreak = if (outcome == Outcome.RateLimited) rateLimitStreak + 1 else 0
 
                 when (outcome) {
                     is Outcome.Filled -> {
@@ -132,23 +153,24 @@ class BulkTagsWorker @AssistedInject constructor(
                         consecutiveErrors = 0
                     }
                     Outcome.Complete -> {
-                        checked[track.id] = TagScanMemory.Entry(
-                            track.dateModifiedEpochSec,
-                            TagScanMemory.CURRENT_VERSION,
-                            TagScanMemory.Status.COMPLETE,
-                        )
-                        if (++unsaved >= SAVE_EVERY) { memory.save(checked); unsaved = 0 }
+                        remember(track, TagScanMemory.Status.COMPLETE)
                         progress = progress.recordAlready()
                         consecutiveErrors = 0
                     }
-                    Outcome.NotFound, Outcome.NoAccess, Outcome.Unreadable -> {
-                        checked[track.id] = TagScanMemory.Entry(
-                            track.dateModifiedEpochSec,
-                            TagScanMemory.CURRENT_VERSION,
-                            TagScanMemory.Status.NOT_FOUND,
-                        )
-                        if (++unsaved >= SAVE_EVERY) { memory.save(checked); unsaved = 0 }
+                    Outcome.NotFound -> {
+                        remember(track, TagScanMemory.Status.NOT_FOUND)
                         progress = progress.recordNotFound()
+                        consecutiveErrors = 0
+                    }
+                    Outcome.Unreadable -> {
+                        // Archivo dañado o sin audio: no se arregla reintentando; si cambia de fecha se vuelve a mirar
+                        remember(track, TagScanMemory.Status.UNREADABLE)
+                        progress = progress.recordUnreadable()
+                        consecutiveErrors = 0
+                    }
+                    Outcome.NoAccess -> {
+                        // Sin memorizar: en cuanto se elija una carpeta que la incluya, la siguiente pasada la recoge
+                        progress = progress.recordNoAccess()
                         consecutiveErrors = 0
                     }
                     Outcome.RateLimited -> {
@@ -170,11 +192,77 @@ class BulkTagsWorker @AssistedInject constructor(
         } finally {
             // También al cancelar: lo revisado hasta ahí no se repite y refrescamos en segundo plano
             memory.save(checked)
+            memory.saveLastRun(progress)
             if (progress.found > 0) {
                 withContext(NonCancellable) { runCatching { library.refresh() } }
             }
         }
         return Result.success(progress.toData())
+    }
+
+    /**
+     * Reescribe como texto los géneros guardados como código numérico de ID3 («(137)» → «Heavy
+     * Metal»). Mismo nombre, nada más cambia; solo abre los MP3 y no necesita red.
+     */
+    private suspend fun fixGenreCodes(): Result {
+        val tracks = library.getAllTracks().filter { it.displayName.endsWith(".mp3", ignoreCase = true) }
+        var progress = BulkTagsProgress(total = tracks.size, fixingGenres = true)
+        publish(progress, force = true)
+        try {
+            for (track in tracks) {
+                progress = try {
+                    val text = tags.genreCodeAsText(track)
+                    if (text == null) {
+                        progress.recordAlready()
+                    } else {
+                        tags.write(track, TagEdit(fields = mapOf(TagField.GENRE to text)))
+                        progress.recordFilled(genre = true)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: SecurityException) {
+                    progress.recordNoAccess()
+                } catch (e: Exception) {
+                    Log.w(TAG_LOG, "No se pudo corregir el género de ${track.displayName}: ${e.message}")
+                    progress.recordUnreadable()
+                }
+                publish(progress, force = progress.found > 0 && progress.done % 20 == 0)
+            }
+        } finally {
+            memory.saveLastRun(progress)
+            if (progress.found > 0) {
+                withContext(NonCancellable) { runCatching { library.refresh() } }
+            }
+        }
+        return Result.success(progress.toData())
+    }
+
+    private suspend fun runTrack(track: LocalTrack, prevComplete: Boolean): Outcome {
+        rateLimitedHere = false
+        return try {
+            if (prevComplete) fillGenreOnly(track) else process(track)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SecurityException) {
+            Log.w(TAG_LOG, "Sin permiso para escribir ${track.displayName}")
+            Outcome.NoAccess
+        } catch (_: ItunesRateLimitedException) {
+            Outcome.RateLimited
+        } catch (e: Exception) {
+            Log.w(TAG_LOG, "Error con ${track.displayName}", e)
+            Outcome.Error
+        }
+    }
+
+    /** Sin nada que escribir: «sin encontrar», salvo que el límite de iTunes impidiera mirarlo todo. */
+    private fun nothingFound(): Outcome = if (rateLimitedHere) Outcome.RateLimited else Outcome.NotFound
+
+    /** Como [resolveGenre], pero un límite temporal de iTunes no aborta la canción: solo se anota. */
+    private suspend fun resolveGenreOrNull(albumKey: Long, artist: String): String? = try {
+        resolveGenre(albumKey, artist)
+    } catch (_: ItunesRateLimitedException) {
+        rateLimitedHere = true
+        null
     }
 
     /** Clave de disco para recorrer juntas las canciones del mismo álbum. */
@@ -212,91 +300,75 @@ class BulkTagsWorker @AssistedInject constructor(
     private suspend fun process(track: LocalTrack): Outcome {
         val read = readTagsOrNull(track) ?: return Outcome.Unreadable
         val current = MetadataFill.Current.of(read, track.durationMs)
+        if (current.artist.isBlank()) return processWithoutArtist(track, current)
         val localYear = if (current.year == null && current.album != null) localIndex.yearFor(track.albumKey) else null
 
         if (!current.incomplete) {
             val fields = buildMap {
                 if (localYear != null) put(TagField.YEAR, localYear)
-                if (current.needsGenre && current.artistSearchable) {
-                    resolveGenre(track.albumKey, current.albumArtist ?: current.artist)
+                if (current.needsGenre) {
+                    resolveGenreOrNull(track.albumKey, current.albumArtist ?: current.artist)
                         ?.let { put(TagField.GENRE, it) }
                 }
             }
-            if (fields.isEmpty()) return if (!current.needsGenre) Outcome.Complete else Outcome.NotFound
+            if (fields.isEmpty()) return if (!current.needsGenre) Outcome.Complete else nothingFound()
             tags.write(track, TagEdit(fields = fields))
             return filledOutcome(fields, coverWritten = false)
         }
 
-        val fallbackGenre = if (current.needsGenre && current.artistSearchable) {
-            try {
-                resolveGenre(track.albumKey, current.albumArtist ?: current.artist)
-            } catch (_: ItunesRateLimitedException) {
-                null
-            }
+        val fallbackGenre = if (current.needsGenre) {
+            resolveGenreOrNull(track.albumKey, current.albumArtist ?: current.artist)
         } else {
             null
+        }
+        val localFields = buildMap {
+            if (localYear != null) put(TagField.YEAR, localYear)
+            if (fallbackGenre != null) put(TagField.GENRE, fallbackGenre)
         }
 
         val albumKey = current.album?.let {
             "${MusicMatching.artistKey(current.albumArtist ?: current.artist)}|${MusicMatching.baseTitle(it)}"
         }
 
-        // 1. Herencia local de carátula desde otra pista del mismo álbum (0 ms de red)
-        if (!current.hasArtwork && albumKey != null && !covers.containsKey(albumKey)) {
-            val localArt = inheritLocalAlbumArtwork(track)
-            if (localArt != null) covers[albumKey] = localArt
-        }
-
-        // 2. Si tiene álbum y la carátula ya está en caché (heredada o ya descargada): sin MusicBrainz
-        if (albumKey != null && covers.containsKey(albumKey)) {
-            val artEdit = covers[albumKey]?.let(::artwork) ?: ArtworkEdit.Keep
-            val fields = buildMap {
-                if (localYear != null) put(TagField.YEAR, localYear)
-                if (fallbackGenre != null) put(TagField.GENRE, fallbackGenre)
+        // Con álbum, lo que falta es la carátula (si no, la canción no estaría incompleta)
+        if (albumKey != null) {
+            // 1. Herencia local de carátula desde otra pista del mismo álbum (0 ms de red)
+            if (albumKey !in covers && albumKey !in localCoverMisses) {
+                val localArt = inheritLocalAlbumArtwork(track)
+                if (localArt != null) covers[albumKey] = localArt else localCoverMisses += albumKey
             }
-            val edit = TagEdit(fields = fields, artwork = artEdit)
-            if (edit.isEmpty) return Outcome.NotFound
-            tags.write(track, edit)
-            return filledOutcome(fields, coverWritten = artEdit is ArtworkEdit.Replace)
-        }
 
-        // 3. Si YA tiene álbum y solo le falta la carátula, probamos primero iTunes 600×600 (rápido, sin esperar a MusicBrainz)
-        if (!current.hasArtwork && current.album != null && albumKey != null && current.artistSearchable) {
-            val fastCover = try {
-                metadata.albumCover(current.albumArtist ?: current.artist, current.album).getOrNull()
-            } catch (_: ItunesRateLimitedException) {
-                null
-            }
-            if (fastCover != null) {
-                covers[albumKey] = fastCover
-                val artEdit = artwork(fastCover)
-                val fields = buildMap {
-                    if (localYear != null) put(TagField.YEAR, localYear)
-                    if (fallbackGenre != null) put(TagField.GENRE, fallbackGenre)
-                }
-                val edit = TagEdit(fields = fields, artwork = artEdit ?: ArtworkEdit.Keep)
-                if (!edit.isEmpty) {
-                    tags.write(track, edit)
-                    return filledOutcome(fields, coverWritten = artEdit != null)
+            // 2. Rápido: portada de iTunes 600×600 por artista + álbum, sin esperar a MusicBrainz
+            if (albumKey !in covers && albumKey !in itunesCoverMisses) {
+                val result = metadata.albumCover(current.albumArtist ?: current.artist, current.album)
+                val fastCover = result.getOrNull()
+                when {
+                    fastCover != null -> covers[albumKey] = fastCover
+                    // Limitado o sin red no significa «no existe»: solo se recuerda una respuesta vacía real
+                    result.exceptionOrNull() is ItunesRateLimitedException -> rateLimitedHere = true
+                    result.isSuccess -> itunesCoverMisses += albumKey
                 }
             }
+
+            // 3. Carátula ya en caché (heredada o descargada): se escribe sin preguntar a MusicBrainz
+            covers[albumKey]?.let { bytes ->
+                val artEdit = artwork(bytes) ?: ArtworkEdit.Keep
+                val edit = TagEdit(fields = localFields, artwork = artEdit)
+                if (edit.isEmpty) return nothingFound()
+                tags.write(track, edit)
+                return filledOutcome(localFields, coverWritten = artEdit is ArtworkEdit.Replace)
+            }
+
+            // Varias canciones del disco sin pareja en MusicBrainz: no insistimos con el resto
+            if ((albumSearchMisses[albumKey] ?: 0) >= MAX_ALBUM_MISSES) return writeLocal(track, localFields)
         }
 
-        if (!current.searchable) {
-            val fields = buildMap {
-                if (localYear != null) put(TagField.YEAR, localYear)
-                if (fallbackGenre != null) put(TagField.GENRE, fallbackGenre)
-            }
-            if (fields.isEmpty()) return Outcome.NotFound
-            tags.write(track, TagEdit(fields = fields))
-            return filledOutcome(fields, coverWritten = false)
-        }
+        if (!current.searchable) return writeLocal(track, localFields)
 
         // 4. Búsqueda completa en MusicBrainz (con respaldo automático a iTunes Search dentro del repositorio)
-        val suggestions = search(current)
-        val plan = MetadataFill.plan(current, suggestions, localIndex.existingGenres)
+        val plan = searchPlan(current)
         val cover = plan.coverFrom?.let { release -> coverFor(release, albumKey ?: keyOf(release)) }
-        if (albumKey != null && !current.hasArtwork && !covers.containsKey(albumKey)) covers[albumKey] = cover
+        if (albumKey != null && cover == null) albumSearchMisses[albumKey] = (albumSearchMisses[albumKey] ?: 0) + 1
 
         val fields = buildMap {
             putAll(plan.fields)
@@ -305,9 +377,61 @@ class BulkTagsWorker @AssistedInject constructor(
         }
         val artEdit = cover?.let(::artwork) ?: ArtworkEdit.Keep
         val edit = TagEdit(fields = fields, artwork = artEdit)
-        if (edit.isEmpty) return Outcome.NotFound
+        if (edit.isEmpty) return nothingFound()
         tags.write(track, edit)
         return filledOutcome(fields, coverWritten = artEdit is ArtworkEdit.Replace)
+    }
+
+    /**
+     * Canción sin artista en las etiquetas (sale como «Artista desconocido»). Se prueba con los
+     * nombres de sus carpetas (`Music/Ska-P/This Is Ska-P/`) y solo se acepta una grabación cuyo
+     * artista coincida con una de ellas, mismo título y duración parecida. Entonces se rellena
+     * también el artista; si ninguna carpeta encaja, no se toca nada.
+     */
+    private suspend fun processWithoutArtist(track: LocalTrack, current: MetadataFill.Current): Outcome {
+        if (current.title.isBlank()) return Outcome.NotFound
+        for (candidate in MetadataFill.artistsFromPath(track.relativePath)) {
+            val probe = current.copy(artist = candidate)
+            val suggestions = search(probe)
+            val match = MetadataFill.matching(probe, suggestions).firstOrNull() ?: continue
+            val plan = MetadataFill.plan(probe, suggestions, localIndex.existingGenres)
+            val cover = plan.coverFrom?.let { coverFor(it, keyOf(it)) }
+            val fields = buildMap {
+                put(TagField.ARTIST, match.artist)
+                putAll(plan.fields)
+                if (current.needsGenre && TagField.GENRE !in this) {
+                    resolveGenreOrNull(track.albumKey, match.artist)?.let { put(TagField.GENRE, it) }
+                }
+            }
+            val artEdit = cover?.let(::artwork) ?: ArtworkEdit.Keep
+            tags.write(track, TagEdit(fields = fields, artwork = artEdit))
+            return filledOutcome(fields, coverWritten = artEdit is ArtworkEdit.Replace)
+        }
+        return Outcome.NotFound
+    }
+
+    /** Escribe solo lo heredado de la biblioteca (año del álbum, género del artista), si hay algo. */
+    private suspend fun writeLocal(track: LocalTrack, fields: Map<TagField, String>): Outcome {
+        if (fields.isEmpty()) return nothingFound()
+        tags.write(track, TagEdit(fields = fields))
+        return filledOutcome(fields, coverWritten = false)
+    }
+
+    /**
+     * Plan a partir de MusicBrainz y, si ninguna de sus propuestas es la misma grabación, una
+     * segunda opinión en iTunes (sus fichas suelen tener otra grafía del título o del disco).
+     */
+    private suspend fun searchPlan(current: MetadataFill.Current): MetadataFill.Plan {
+        val suggestions = search(current)
+        val plan = MetadataFill.plan(current, suggestions, localIndex.existingGenres)
+        if (!plan.isEmpty) return plan
+        // Si el repositorio ya cayó en iTunes (MusicBrainz sin resultados), no repetimos la misma consulta
+        if (suggestions.isNotEmpty() && suggestions.all { it.recordingId.startsWith("itunes-") }) return plan
+        val alternative = metadata.searchAlternative(current.title, current.artist).getOrElse { e ->
+            if (e is ItunesRateLimitedException) rateLimitedHere = true
+            return plan
+        }
+        return MetadataFill.plan(current, alternative, localIndex.existingGenres)
     }
 
     private fun filledOutcome(fields: Map<TagField, String>, coverWritten: Boolean) = Outcome.Filled(
@@ -359,8 +483,8 @@ class BulkTagsWorker @AssistedInject constructor(
         metadata.search(current.title, current.artist, current.album).getOrThrow()
 
     private suspend fun coverFor(release: MetadataSuggestion, key: String): ByteArray? {
-        if (covers.containsKey(key)) return covers[key]
-        val bytes = metadata.cover(release).getOrThrow()
+        covers[key]?.let { return it }
+        val bytes = metadata.cover(release).getOrThrow() ?: return null
         covers[key] = bytes
         return bytes
     }
@@ -411,6 +535,8 @@ class BulkTagsWorker @AssistedInject constructor(
     private suspend fun publish(progress: BulkTagsProgress, force: Boolean = false) {
         if (!force && progress.done % 100 != 0 && progress.done != progress.total) return
         setProgress(progress.toData())
+        // Al cancelar, WorkManager borra el progreso al instante, antes de que corra el finally
+        memory.saveLastRun(progress)
         if (progress.done % NOTIFY_EVERY == 0 || progress.done == progress.total) {
             runCatching { setForeground(foregroundInfo(progress)) }
         }
@@ -425,7 +551,7 @@ class BulkTagsWorker @AssistedInject constructor(
         }
         val notification = DownloadNotifications.progress(
             context,
-            context.getString(R.string.tags_bulk_title),
+            context.getString(if (progress.fixingGenres) R.string.tags_fix_genres_title else R.string.tags_bulk_title),
             text,
             progress.percent.takeIf { progress.total > 0 },
             WorkManager.getInstance(context).createCancelPendingIntent(id),
@@ -443,6 +569,12 @@ class BulkTagsWorker @AssistedInject constructor(
         private const val NOTIFICATION_ID = 9_102
         private const val NOTIFY_EVERY = 5
         private const val MAX_CONSECUTIVE_ERRORS = 8
+        /** Algo más que el enfriamiento de iTunes tras un 403/429 (30 s). */
+        private const val RATE_LIMIT_WAIT_MS = 31_000L
+        private const val MAX_RATE_LIMIT_WAITS = 2
+        /** Canciones seguidas que siguen limitadas tras esperar: iTunes nos bloquea de verdad, no se espera más. */
+        private const val MAX_RATE_LIMIT_STREAK = 3
+        private const val MAX_ALBUM_MISSES = 3
         private const val SAVE_EVERY = 100
         private const val MAX_COVER_PX = 800
         private const val MAX_RAW_JPEG_BYTES = 250 * 1024
@@ -451,7 +583,7 @@ class BulkTagsWorker @AssistedInject constructor(
         private fun BulkTagsProgress.toData(stoppedOffline: Boolean = false) = workDataOf(
             KEY_TOTAL to total, KEY_DONE to done, KEY_FOUND to found,
             KEY_ALREADY to already, KEY_NOT_FOUND to notFound, KEY_RATE_LIMITED to rateLimited,
-            KEY_ERRORS to errors, KEY_COVERS to coversFilled, KEY_GENRES to genresFilled,
+            KEY_ERRORS to errors, KEY_NO_ACCESS to noAccess, KEY_UNREADABLE to unreadable, KEY_FIX_GENRES to fixingGenres, KEY_COVERS to coversFilled, KEY_GENRES to genresFilled,
             KEY_ALBUMS to albumsFilled, KEY_YEARS to yearsFilled, KEY_OFFLINE to stoppedOffline,
         )
 
@@ -467,5 +599,11 @@ class BulkTagsWorker @AssistedInject constructor(
         const val KEY_ALBUMS = "albums"
         const val KEY_YEARS = "years"
         const val KEY_OFFLINE = "offline"
+        const val KEY_NO_ACCESS = "no_access"
+        const val KEY_UNREADABLE = "unreadable"
+        /** Entrada y salida: pasada de corregir géneros guardados como código. */
+        const val KEY_FIX_GENRES = "fix_genres"
+        /** Entrada: revisar solo las canciones recordadas como «sin encontrar». */
+        const val KEY_ONLY_NOT_FOUND = "only_not_found"
     }
 }

@@ -177,4 +177,58 @@ class MetadataFillTest {
         val plan = MetadataFill.plan(current(), listOf(itunesSuggestion))
         assertEquals("https://cdn.example/600x600bb.jpg", plan.coverFrom?.coverUrl)
     }
+
+    @Test
+    fun `deduce artistas de las carpetas sin la raiz ni prefijos de lista`() {
+        assertEquals(listOf("Ska-P"), MetadataFill.artistsFromPath("Music/Ska-P/This Is Ska-P/"))
+        assertEquals(listOf("Warcry", "Inmortal"), MetadataFill.artistsFromPath("Music/Warcry/Inmortal/"))
+        assertEquals(listOf("Papa Roach"), MetadataFill.artistsFromPath("Music/Papa Roach/"))
+        assertTrue(MetadataFill.artistsFromPath("Music/").isEmpty())
+    }
+
+    @Test
+    fun `con artista deducido de la carpeta solo acepta una grabacion de ese artista`() {
+        val probe = current(artist = "Ska-P", durationMs = 200_000)
+        val others = listOf(
+            suggestion(title = "Thunderstruck", artist = "Otro Grupo", durationMs = 200_000),
+            suggestion(title = "Thunderstruck", artist = "Ska-P", durationMs = 201_000),
+        )
+        assertEquals(listOf("Ska-P"), MetadataFill.matching(probe, others).map { it.artist })
+    }
+
+    @Test
+    fun `busca sin numero de pista ni anadidos entre corchetes`() {
+        assertEquals("La última vez", MetadataFill.searchTitle("02. La última vez [SUPERNOVA 2015]"))
+        assertEquals("Al pie del cañón", MetadataFill.searchTitle("04 - Al pie del cañón"))
+        assertEquals("1979", MetadataFill.searchTitle("1979"))
+        assertEquals("99 Luftballons", MetadataFill.searchTitle("99 Luftballons"))
+        assertEquals("Thunderstruck", MetadataFill.searchTitle("Thunderstruck (Live)"))
+    }
+
+    @Test
+    fun `saca el disco de los corchetes del titulo salvo coletillas de version`() {
+        assertEquals("SUPERNOVA", MetadataFill.albumHint("02. La última vez [SUPERNOVA 2015]"))
+        assertNull(MetadataFill.albumHint("Thunderstruck (Live)"))
+        assertNull(MetadataFill.albumHint("Song (Remastered 2011)"))
+        assertNull(MetadataFill.albumHint("Sin corchetes"))
+    }
+
+    @Test
+    fun `prefiere el disco del corchete y la grabacion de duracion mas parecida`() {
+        val local = current(title = "La fiebre del oro", artist = "Zenobia", durationMs = 251_472)
+            .copy(albumHint = "SUPERNOVA")
+        val reRecording = suggestion(title = "La Fiebre del Oro (feat. Felix Lasa & Leize)", artist = "Zenobia",
+            album = "Melodías Encantadas", year = "2024", track = 4, durationMs = 246_720)
+        val compilation = suggestion(title = "La Fiebre del Oro", artist = "Zenobia", album = "Forever (Rarezas)",
+            year = "2014", track = 3, durationMs = 251_304)
+        val original = suggestion(title = "La Fiebre del Oro", artist = "Zenobia", album = "Supernova",
+            year = "2014", track = 8, durationMs = 251_327)
+        val plan = MetadataFill.plan(local, listOf(reRecording, compilation, original))
+        assertEquals("Supernova", plan.fields[TagField.ALBUM])
+        assertEquals("8", plan.fields[TagField.TRACK])
+
+        // Sin pista en el título: al menos no se queda con la regrabación, que dura casi 5 s menos
+        val noHint = MetadataFill.plan(local.copy(albumHint = null), listOf(reRecording, compilation, original))
+        assertEquals("2014", noHint.fields[TagField.YEAR])
+    }
 }

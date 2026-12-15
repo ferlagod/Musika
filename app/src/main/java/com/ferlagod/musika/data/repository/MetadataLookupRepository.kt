@@ -80,19 +80,27 @@ class MetadataLookupRepository @Inject constructor(
         }
 
         // Respaldo rápido en iTunes Search cuando MusicBrainz no encontró nada o falló (503, timeout...)
+        val itunesResults = itunesSongs(title, artist)
+        itunesResults.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return@withContext Result.success(it) }
+
+        when {
+            mbFailure != null -> Result.failure(mbFailure)
+            // Sin resultados por límite temporal de iTunes: que quien llama lo sepa y reintente más tarde
+            itunesResults.exceptionOrNull() is ItunesRateLimitedException -> Result.failure(ItunesRateLimitedException())
+            else -> Result.success(emptyList())
+        }
+    }
+
+    override suspend fun searchAlternative(title: String, artist: String): Result<List<MetadataSuggestion>> =
+        withContext(io) { itunesSongs(title, artist) }
+
+    private suspend fun itunesSongs(title: String, artist: String?): Result<List<MetadataSuggestion>> {
         val term = listOfNotNull(
             artist?.trim()?.takeIf { it.isNotEmpty() },
             title.trim().takeIf { it.isNotEmpty() },
         ).joinToString(" ")
-        if (term.isNotEmpty()) {
-            val itunesResults = runItunes { itunes.searchSongs(term = term).results }
-            itunesResults.getOrNull()?.let { songs ->
-                val mapped = ItunesSongMapper.suggestions(songs)
-                if (mapped.isNotEmpty()) return@withContext Result.success(mapped)
-            }
-        }
-
-        if (mbFailure != null) Result.failure(mbFailure) else Result.success(emptyList())
+        if (term.isEmpty()) return Result.success(emptyList())
+        return runItunes { itunes.searchSongs(term = term).results }.map { ItunesSongMapper.suggestions(it) }
     }
 
     override suspend fun artistGenre(artist: String): Result<String?> = withContext(io) {

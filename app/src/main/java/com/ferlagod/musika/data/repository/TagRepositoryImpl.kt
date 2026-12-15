@@ -2,6 +2,7 @@ package com.ferlagod.musika.data.repository
 
 import com.ferlagod.musika.core.di.IoDispatcher
 import com.ferlagod.musika.data.local.file.AudioFileAccess
+import com.ferlagod.musika.data.local.file.Id3Genres
 import com.ferlagod.musika.data.local.file.JAudioTaggerSetup
 import com.ferlagod.musika.domain.model.ArtworkEdit
 import com.ferlagod.musika.domain.model.LocalTrack
@@ -18,6 +19,9 @@ import org.jaudiotagger.audio.AudioFile
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
+import org.jaudiotagger.tag.id3.AbstractID3v2Tag
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTCON
 import org.jaudiotagger.tag.images.AndroidArtwork
 import java.io.File
 import javax.inject.Inject
@@ -47,7 +51,8 @@ class TagRepositoryImpl @Inject constructor(
             values = buildMap {
                 if (tag != null) {
                     TagField.entries.forEach { field ->
-                        val value = runCatching { tag.getFirst(field.key) }.getOrNull()?.trim()
+                        val raw = runCatching { tag.getFirst(field.key) }.getOrNull()?.trim()
+                        val value = if (field == TagField.GENRE && raw != null) Id3Genres.decode(raw) else raw
                         if (!value.isNullOrEmpty()) put(field, value)
                     }
                 }
@@ -60,6 +65,21 @@ class TagRepositoryImpl @Inject constructor(
         val (audio, temp) = readAudioFile(track)
         try {
             runCatching { audio.tag?.firstArtwork?.binaryData?.takeIf { it.isNotEmpty() } }.getOrNull()
+        } finally {
+            temp?.let(files::deleteTemp)
+        }
+    }
+
+    override suspend fun genreCodeAsText(track: LocalTrack): String? = withContext(io) {
+        if (JAudioTaggerSetup.extensionOf(track.displayName) != "mp3") return@withContext null
+        val (audio, temp) = readAudioFile(track)
+        try {
+            // getFirst ya traduce los códigos estándar: hay que mirar el texto en bruto del marco TCON
+            val tag = audio.tag as? AbstractID3v2Tag ?: return@withContext null
+            val frame = tag.getFirstField(FieldKey.GENRE) as? AbstractID3v2Frame ?: return@withContext null
+            val raw = (frame.body as? FrameBodyTCON)?.text?.trim()?.takeIf { it.isNotEmpty() } ?: return@withContext null
+            if (!Id3Genres.isCode(raw)) return@withContext null
+            Id3Genres.decode(raw).takeIf { !Id3Genres.isCode(it) }
         } finally {
             temp?.let(files::deleteTemp)
         }

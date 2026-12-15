@@ -171,6 +171,11 @@ interface TagRepository {
      * @throws SecurityException si falta ese permiso.
      */
     suspend fun write(track: LocalTrack, edit: TagEdit)
+    /**
+     * Si el archivo guarda el género como código numérico de ID3 («(137)»), su nombre en texto
+     * («Heavy Metal») para reescribirlo; null si ya es texto o no tiene género.
+     */
+    suspend fun genreCodeAsText(track: LocalTrack): String?
 }
 
 /** Perfiles de ecualización guardados por el usuario (Room). */
@@ -281,6 +286,8 @@ interface BackupRepository {
 /** Etiquetas y carátulas en línea (MusicBrainz + Cover Art Archive + iTunes Search). */
 interface MetadataRepository {
     suspend fun search(title: String, artist: String?, album: String?): Result<List<com.ferlagod.musika.domain.model.MetadataSuggestion>>
+    /** Solo iTunes Search: segunda opinión cuando MusicBrainz devuelve resultados pero ninguno encaja. */
+    suspend fun searchAlternative(title: String, artist: String): Result<List<com.ferlagod.musika.domain.model.MetadataSuggestion>>
     /** Carátula frontal en JPEG/PNG; null si la edición no tiene. */
     suspend fun cover(suggestion: com.ferlagod.musika.domain.model.MetadataSuggestion): Result<ByteArray?>
     /** Carátula HD directa de un álbum por artista + nombre (rápida vía iTunes); null si no hay coincidencia. */
