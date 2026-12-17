@@ -1,6 +1,9 @@
-# Musika
-
-Reproductor de música local para Android, construido con Kotlin, Jetpack Compose, Material 3 y Media3. Diseñado para bibliotecas grandes, sin anuncios ni cuentas, y pensado para ser rápido, personalizable y 100 % tuyo.
+<div align="center">
+  <img src="Logo%20Musika.png" alt="Logo de Musika" width="128" />
+  <h1>Musika</h1>
+  <p>Reproductor de música local para Android, construido con Kotlin, Jetpack Compose, Material 3 y Media3.<br />
+  Diseñado para bibliotecas grandes, sin anuncios ni cuentas, rápido, personalizable y 100 % tuyo.</p>
+</div>
 
 > **Estado actual:** pre-release **`0.1.4`** (en desarrollo activo). Totalmente usable a diario; se recomienda hacer copia de seguridad periódica desde *Ajustes → Copia de seguridad* antes de actualizar entre versiones tempranas.
 
@@ -82,10 +85,12 @@ También puedes descargar el último archivo `.apk` directamente desde la secci�
 
 Fernando Lago (ferlagod) · [ferlagod.eu](https://ferlagod.eu)
 
-## Licencia
+## Licencia y marca
 
 Copyright (C) 2026 Fernando Lago Dávila (ferlagod)
 
 Musika es software libre: puedes redistribuirlo y modificarlo bajo los términos de la
 [Licencia Pública General de GNU, versión 3](LICENSE) o (a tu elección) cualquier versión posterior.
 Se distribuye sin ninguna garantía.
+
+El nombre **Musika** y su logotipo (`Logo Musika.png`) identifican la versión oficial del proyecto. Si creas un fork o redistribuyes una versión modificada, debes usar un nombre y un logotipo distintos para no confundirla con la aplicación oficial.
