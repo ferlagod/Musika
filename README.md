@@ -1,28 +1,70 @@
 # Musika
 
-Reproductor de música local para Android, hecho con Kotlin, Jetpack Compose y Material 3.
+Reproductor de música local para Android, construido con Kotlin, Jetpack Compose, Material 3 y Media3. Diseñado para bibliotecas grandes, sin anuncios ni cuentas, y pensado para ser rápido, personalizable y 100 % tuyo.
+
+> **Estado actual:** pre-release **`0.1.4`** (en desarrollo activo). Totalmente usable a diario; se recomienda hacer copia de seguridad periódica desde *Ajustes → Copia de seguridad* antes de actualizar entre versiones tempranas.
+
+## Instalación y actualizaciones con Obtainium
+
+La forma más cómoda de instalar Musika y mantenerlo actualizado automáticamente desde GitHub Releases es mediante **[Obtainium](https://github.com/ImranR98/Obtainium)**:
+
+1. Abre **Obtainium** y pulsa **Añadir app** (*Add App*).
+2. Introduce la URL del repositorio:
+   ```text
+   https://github.com/ferlagod/Musika
+   ```
+3. Mientras Musika siga en versión `0.1.x` (pre-release), activa **«Incluir pre-releases»** (*Include prereleases*) en las opciones de la fuente.
+4. Pulsa **Añadir** y luego **Instalar**.
+
+A partir de ese momento Obtainium comprobará nuevas versiones automáticamente y las instalará encima conservando tus colas, listas, favoritas y ajustes.
+
+### Instalación manual
+
+También puedes descargar el último archivo `.apk` directamente desde la sección de [Releases](https://github.com/ferlagod/Musika/releases) e instalarlo en tu dispositivo (requiere activar la instalación desde fuentes desconocidas).
+
+> **Nota sobre firmas:** las versiones publicadas en GitHub Releases van firmadas con la clave de lanzamiento. Si vienes de una compilación local `debug` u `optimizada`, haz primero una copia de seguridad en *Ajustes → Copia de seguridad*, desinstala la compilación local, instala el APK de Releases y restaura tu copia.
 
 ## Funciones
 
-- **Biblioteca**: canciones, álbumes, artistas, géneros, carpetas y listas, con búsqueda que no distingue tildes ni mayúsculas.
-- **Varias colas** con nombre y posición guardadas, al estilo de Musicolet.
-- **Reproductor completo** con fondo degradado a partir de la carátula, letras sincronizadas, temporizador de apagado, ecualizador y fundido entre canciones.
-- **Mini‑reproductor flotante** que se despliega deslizando hacia arriba.
-- **Notificación multimedia** con aleatorio y «Me gusta». Al tocarla se abre el reproductor.
-- **Android Auto**: pestañas Recientes, Biblioteca, Carpetas y Listas, con carátulas, búsqueda y búsqueda por voz.
-- **Editor de etiquetas y letras** (JAudioTagger).
-- **Descubrir**: recomendaciones a partir de tus Favoritas. Opcionalmente usa Last.fm con tu propia clave.
+### Biblioteca y organización
+- **Inicio renovado:** accesos rápidos con color propio, tarjeta de estadísticas (*Tu resumen*), tus colas, escuchado recientemente y sección diaria *Redescubre*.
+- **Biblioteca completa:** canciones, álbumes, artistas, géneros, carpetas reales y listas, con búsqueda instantánea que ignora tildes y mayúsculas.
+- **Listas inteligentes automáticas:** *Añadidas este mes*, *Más escuchadas*, *Nunca escuchadas* y *Alta calidad* (lossless), además de listas propias e **importación M3U desde Musicolet**.
+- **Control total de la biblioteca:** opción para limitarla a la carpeta `Music/`, filtro de duración mínima, carpetas excluidas, detector de duplicados y revisión de archivos dañados (enviables a la papelera).
+- **Copia de seguridad y restauración:** exportación e importación en JSON de listas, favoritas, colas, perfiles de ecualizador e historial de escuchas.
+
+### Colas y reproducción
+- **Varias colas simultáneas** al estilo Musicolet, con nombre propio, reordenación arrastrando, gestos deslizables para añadir a la cola y posición guardada en cada una.
+- **Reproductor inmersivo:** fondo dinámico difuminado con paleta extraída de la carátula, barra de progreso ondulada, indicador de formato y calidad real (`FLAC`, `MP3 · 320 kbps`...), carrusel de carátulas deslizable y selector nativo de salida de audio.
+- **Controles avanzados:** repetición A–B, velocidad y tono independientes, temporizador de apagado (minutos o fin de pista), posición recordada con saltos `±15 s` para pistas largas (≥ 20 min) y botón *«No me gusta»* protegido con papelera de Android 11+ y confirmación configurable.
+- **Letras sincronizadas:** lectura de archivos `.lrc` locales y descarga desde LRCLIB (individual o masiva en segundo plano), ajuste de desfase `±0,5 s` guardado por canción y **tarjetas compartibles** de canción o de 1–4 versos.
+
+### Sonido y ecualizador
+- **Ecualizador de 10 bandas** (`DynamicsProcessing`, 31 Hz–16 kHz en Android 9+, con respaldo de 5 bandas), preamplificador (`-12..+12 dB`), limitador anti-clipping, sliders verticales táctiles con anclaje háptico en `0 dB` y refuerzo de graves.
+- **Perfiles de audio:** presets integrados, perfiles personalizados y asignación automática por salida (altavoz, auriculares con cable, Bluetooth).
+- **Transiciones y volumen:** fundido cruzado (*crossfade*) entre pistas, fundido suave al reproducir/pausar, normalización ReplayGain (pista o álbum), omitir silencios y reanudación automática por Bluetooth.
+
+### Etiquetas, carátulas y descubrimiento
+- **Editor de etiquetas y letras** integrado (JAudioTagger) con búsqueda online.
+- **Completado automático en segundo plano:** rellena únicamente campos vacíos (carátulas, álbum, año y género musical) combinando herencia local, iTunes Search (portadas 600×600 y género rápido por artista), MusicBrainz y Cover Art Archive, con compresión automática de portadas, desglose por tipo y reintento selectivo de no encontradas.
+- **Descubrir:** recomendaciones a partir de tus Favoritas, tu historial y **tus géneros más escuchados** (chips interactivos por género y playlists recomendadas), escucha previa sin descargar y descargas integradas. Usa ListenBrainz + MusicBrainz + YouTube Music sin clave, con soporte opcional para tu propia clave de Last.fm.
+
+### Integración con Android y diseño
+- **Android Auto:** pestañas Recientes, Biblioteca, Carpetas y Listas, con carátulas, búsqueda y búsqueda por voz.
+- **Notificación y reanudación del sistema:** controles rápidos y soporte de *Media Resumption* en SystemUI y botones Bluetooth.
+- **Widgets y accesos directos:** widgets de pantalla de inicio (compacto y expandido con Jetpack Glance) y accesos directos del launcher (*Mezcla aleatoria*, *Favoritas*, *Buscar*).
+- **Personalización:** tema claro/oscuro/sistema, Material You (Android 12+), **Negro puro OLED**, acento dinámico desde la carátula, tipografía *Plus Jakarta Sans*, navegación adaptativa (`NavigationRail` en pantallas anchas) e interfaz en **español e inglés**.
 
 ## Requisitos
 
-- Android 8.0 (API 26) o superior
-- Android Studio con JDK 17 o superior
+- **Dispositivo:** Android 8.0 (API 26) o superior (`targetSdk = 37`).
+- **Compilación:** Android Studio reciente y **JDK 25** (configurado en `gradle/gradle-daemon-jvm.properties`; compatibilidad bytecode Java 17).
 
 ## Compilar
 
 ```bash
 ./gradlew :app:assembleDebug        # depuración
-./gradlew :app:assembleOptimizada   # R8 activado, firmada con la clave de depuración (para probar la fluidez real)
+./gradlew :app:assembleOptimizada   # R8 activado, firmada con la clave de debug (para probar la fluidez real)
 ./gradlew :app:testDebugUnitTest    # pruebas unitarias
 ```
 
@@ -30,10 +72,11 @@ Reproductor de música local para Android, hecho con Kotlin, Jetpack Compose y M
 
 ## Arquitectura
 
-- `ui/`: pantallas Compose y ViewModels (Hilt)
-- `domain/`: modelos, interfaces de repositorios y casos de uso
-- `data/`: Room, DataStore, MediaStore y servicios remotos
-- `playback/`: `PlaybackService` (Media3 `MediaLibraryService`), colas, árbol de Android Auto y proveedor de carátulas
+- `ui/`: pantallas Jetpack Compose, temas, navegación y ViewModels (Hilt).
+- `domain/`: modelos, casos de uso e interfaces de repositorios.
+- `data/`: Room, DataStore, MediaStore, JAudioTagger, WorkManager y clientes remotos (MusicBrainz, Cover Art Archive, iTunes Search, LRCLIB, ListenBrainz, Last.fm, NewPipeExtractor).
+- `playback/`: `PlaybackService` (Media3 `MediaLibraryService`), gestión de colas, efectos de audio, árbol de Android Auto y proveedor de carátulas.
+- `widget/`: widgets de pantalla de inicio con Jetpack Glance.
 
 ## Desarrollador
 
