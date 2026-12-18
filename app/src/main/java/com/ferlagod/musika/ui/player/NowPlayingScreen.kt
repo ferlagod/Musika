@@ -35,7 +35,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.filled.Share
 import com.ferlagod.musika.data.lyrics.LyricsOffsets
 import com.ferlagod.musika.data.playback.LongTrackPositions
-import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.ferlagod.musika.ui.common.ActionSheet
 import com.ferlagod.musika.ui.common.ActionSheetHeader
@@ -1229,7 +1229,7 @@ private fun SyncedLyrics(
                 val offsetLabel = if (offsetMs == 0L) {
                     stringResource(R.string.lyrics_offset_zero)
                 } else {
-                    String.format(Locale.getDefault(), "%+.1f s", offsetMs / 1000f)
+                    String.format(LocalConfiguration.current.locales[0], "%+.1f s", offsetMs / 1000f)
                 }
                 OffsetPill(offsetLabel, active = offsetMs != 0L, onClick = onResetOffset)
                 OffsetPill("+0,5 s") { onAdjustOffset(LyricsOffsets.STEP_MS) }
