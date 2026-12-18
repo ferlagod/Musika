@@ -48,9 +48,13 @@ class ArtworkProvider : ContentProvider() {
         val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
         val file = File(dir, "${id}_$version.jpg")
         if (file.exists()) return file.takeIf { it.length() > 0 }
-        // Marca de «sin carátula» para no reintentar en cada desplazamiento de la lista
+        // Marca de «sin carátula» para no reintentar en cada desplazamiento de la lista. Caduca: una
+        // descarga recién publicada puede pedirse antes de que MediaStore lea su carátula
         val missing = File(dir, "${id}_$version.none")
-        if (missing.exists()) return null
+        if (missing.exists()) {
+            if (System.currentTimeMillis() - missing.lastModified() < MISSING_TTL_MS) return null
+            missing.delete()
+        }
 
         val trackUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
         // loadThumbnail toma el tamaño como orientación y puede devolver más: se ajusta aquí
@@ -113,6 +117,8 @@ class ArtworkProvider : ContentProvider() {
         /** Tamaño suficiente para la cuadrícula y la pantalla de reproducción del coche, y rápido de cargar. */
         private const val SIZE_PX = 480
         private const val MAX_FILES = 600
+        /** Tiempo que se recuerda que una pista no tiene carátula antes de volver a mirarlo. */
+        private const val MISSING_TTL_MS = 10 * 60_000L
 
         fun uriFor(track: LocalTrack): Uri = Uri.Builder()
             .scheme("content")
