@@ -13,6 +13,8 @@ import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.MusicFolder
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -131,13 +133,28 @@ class LibraryRepositoryImpl @Inject constructor(
         observing = true
         dataSource.changes()
             .debounce(1_000)
-            .onEach { refresh() }
+            .onEach { refreshSafely() }
             .launchIn(appScope)
         settings.settings
             .map { it.onlyMusicFolder }
             .distinctUntilChanged()
-            .onEach { refresh() }
+            .onEach { refreshSafely() }
             .launchIn(appScope)
+    }
+
+    /**
+     * Recarga en segundo plano. Un fallo inesperado de MediaStore (cursor ilegible, proveedor
+     * reiniciándose...) no puede cerrar la app ni dejar de observar cambios: se conserva la
+     * biblioteca anterior y se reintenta con el siguiente aviso.
+     */
+    private suspend fun refreshSafely() {
+        try {
+            refresh()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("LibraryRepository", "No se pudo recargar la biblioteca", e)
+        }
     }
 
     private fun volumeLabel(volume: String): String =
