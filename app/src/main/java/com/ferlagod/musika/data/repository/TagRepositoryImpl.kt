@@ -1,6 +1,7 @@
 package com.ferlagod.musika.data.repository
 
 import com.ferlagod.musika.core.di.IoDispatcher
+import com.ferlagod.musika.data.download.Mp4Normalizer
 import com.ferlagod.musika.data.local.file.AudioFileAccess
 import com.ferlagod.musika.data.local.file.Id3Genres
 import com.ferlagod.musika.data.local.file.JAudioTaggerSetup
@@ -89,7 +90,7 @@ class TagRepositoryImpl @Inject constructor(
         if (edit.isEmpty) return@withContext
         val temp = files.copyToTemp(track)
         try {
-            val audio = AudioFileIO.read(temp)
+            val audio = readRepairing(temp)
             val tag = audio.tagOrCreateAndSetDefault
             edit.fields.forEach { (field, value) -> tag.apply(field.key, value.trim()) }
             when (val art = edit.artwork) {
@@ -139,11 +140,24 @@ class TagRepositoryImpl @Inject constructor(
         }
         val temp = files.copyToTemp(track)
         return try {
-            AudioFileIO.read(temp) to temp
+            readRepairing(temp) to temp
         } catch (e: Exception) {
             files.deleteTemp(temp)
             throw e
         }
+    }
+
+    /**
+     * Algunos MP4 traen cajas que JAudioTagger no sabe leer (las descargas hechas en móviles Samsung,
+     * por ejemplo): si falla, se normaliza la copia (sin tocar el audio) y se vuelve a intentar.
+     * Al guardar, el original queda ya arreglado.
+     */
+    private fun readRepairing(temp: File): AudioFile = try {
+        AudioFileIO.read(temp)
+    } catch (e: Exception) {
+        if (!Mp4Normalizer.isMp4(temp)) throw e
+        Mp4Normalizer.normalizeFile(temp)
+        AudioFileIO.read(temp)
     }
 
     private val TagField.key: FieldKey

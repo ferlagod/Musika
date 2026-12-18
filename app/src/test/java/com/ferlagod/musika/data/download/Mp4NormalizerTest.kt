@@ -64,4 +64,26 @@ class Mp4NormalizerTest {
         val input = ftyp + box("mdat", audio)
         assertArrayEquals(input, Mp4Normalizer.normalize(input))
     }
+
+    @Test
+    fun `quita las cajas de Samsung de udta y conserva meta`() {
+        val vendor = box("SDLN", "SEQ_PLAY".toByteArray()) + box("smrd", "TRUEBLUE".toByteArray())
+        val meta = box("meta", ByteArray(12))
+        val udta = box("udta", vendor + meta)
+        val moov = box("moov", box("mvhd", ByteArray(4)) + udta + box("trak", box("mdia", box("minf", box("stbl", co64(ftyp.size + 16L))))))
+        val out = Mp4Normalizer.normalize(ftyp + largeMdat(audio) + moov)
+        val text = String(out, Charsets.ISO_8859_1)
+        assertTrue("SDLN" !in text && "smrd" !in text)
+        val udtaAt = text.indexOf("udta") - 4
+        assertEquals(8 + meta.size, ByteBuffer.wrap(out).getInt(udtaAt))
+        assertEquals("meta", String(out, udtaAt + 12, 4))
+    }
+
+    @Test
+    fun `udta sin meta desaparece`() {
+        val udta = box("udta", box("SDLN", "SEQ_PLAY".toByteArray()))
+        val moov = box("moov", udta + box("trak", box("mdia", box("minf", box("stbl", co64(ftyp.size + 16L)))))) 
+        val out = Mp4Normalizer.normalize(ftyp + largeMdat(audio) + moov)
+        assertTrue("udta" !in String(out, Charsets.ISO_8859_1))
+    }
 }

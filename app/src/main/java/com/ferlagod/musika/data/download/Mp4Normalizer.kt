@@ -1,6 +1,7 @@
 package com.ferlagod.musika.data.download
 
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.OutputStream
 import java.nio.ByteBuffer
 
@@ -10,6 +11,9 @@ import java.nio.ByteBuffer
  * - `mdat` con tamaño de 64 bits → caja `free` de 8 bytes + `mdat` de 32 bits (mismos bytes).
  * - Tabla `co64` (offsets de 64 bits) → `stco`, recalculando el tamaño de las cajas padre.
  *   Si `moov` no es la última caja, se rellena con `free` lo que encoge para no mover el audio.
+ * - Cajas propias del fabricante dentro de `moov/udta` (Samsung escribe `SDLN`, `smrd`, `smta`):
+ *   JAudioTagger no sabe recorrerlas y se niega a etiquetar. Se quitan y se conserva `meta`, que es
+ *   donde van las etiquetas.
  *
  * Si el archivo pasa de 4 GiB o no tiene esa forma, se devuelve tal cual.
  */
@@ -60,6 +64,15 @@ object Mp4Normalizer {
         }
     }
 
+    /** Extensiones con contenedor MP4 que se pueden normalizar. */
+    fun isMp4(file: File): Boolean = file.extension.lowercase() in setOf("m4a", "mp4", "m4b")
+
+    /** Normaliza [file] en el sitio (el audio no cambia). */
+    fun normalizeFile(file: File) {
+        val bytes = file.readBytes()
+        file.outputStream().buffered().use { normalizeTo(bytes, it) }
+    }
+
     /** Cajas de primer nivel y `moov` reconstruida, o null si el archivo no tiene la forma esperada. */
     private fun plan(data: ByteArray): Pair<List<Box>, ByteArray>? {
         val top = parse(data, 0, data.size) ?: return null
@@ -97,7 +110,13 @@ object Mp4Normalizer {
         in containers -> {
             val children = parse(data, box.offset + box.headerSize, box.end) ?: return null
             val payload = ByteArrayOutputStream()
-            for (child in children) payload.write(rebuild(data, child) ?: return null)
+            for (child in children) {
+                if (box.type == "moov" && child.type == "udta") {
+                    payload.write(cleanUdta(data, child) ?: continue)
+                } else {
+                    payload.write(rebuild(data, child) ?: return null)
+                }
+            }
             header(8 + payload.size(), box.type) + payload.toByteArray()
         }
         "co64" -> {
@@ -115,6 +134,16 @@ object Mp4Normalizer {
         }
         else -> data.copyOfRange(box.offset, box.end)
         }
+    }
+
+    /** `udta` solo con sus cajas `meta`, o null si no queda ninguna (o no se puede leer). */
+    private fun cleanUdta(data: ByteArray, udta: Box): ByteArray? {
+        val metas = parse(data, udta.offset + udta.headerSize, udta.end)
+            ?.filter { it.type == "meta" }
+            ?.takeIf { it.isNotEmpty() } ?: return null
+        val payload = ByteArrayOutputStream()
+        metas.forEach { payload.write(data, it.offset, it.size) }
+        return header(8 + payload.size(), "udta") + payload.toByteArray()
     }
 
     private fun header(size: Int, type: String): ByteArray =
