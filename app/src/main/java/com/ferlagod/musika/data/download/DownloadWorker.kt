@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -85,13 +86,27 @@ class DownloadWorker @AssistedInject constructor(
                 fallbackArtwork = best.artworkUrl
                 dao.setResolvedSource(id, source, now())
             }
+            // 2. Descarga por bloques. YouTube rechaza a veces la URL del audio (403, corte): se pide
+            // una nueva y se reintenta aquí mismo, sin gastar los reintentos de WorkManager (que
+            // esperan 30 s cada uno y, en lotes, acababan dejando descargas como fallidas)
             stage(DownloadStatus.RESOLVING_METADATA, R.string.download_state_resolving)
-            val audio = youtube.resolveAudio(source)
-
-            // 2. Descarga por bloques
-            stage(DownloadStatus.DOWNLOADING, R.string.download_state_downloading)
-            val raw = File(storage.workDir, "$id.${audio.extension}").also { work += it }
-            downloadRanged(audio.streamUrl, raw)
+            var audio = youtube.resolveAudio(source)
+            var raw = File(storage.workDir, "$id.${audio.extension}").also { work += it }
+            for (attempt in 1..STREAM_ATTEMPTS) {
+                stage(DownloadStatus.DOWNLOADING, R.string.download_state_downloading)
+                try {
+                    downloadRanged(audio.streamUrl, raw)
+                    break
+                } catch (e: IOException) {
+                    if (attempt == STREAM_ATTEMPTS || e is ContentNotAvailableException) throw e
+                    Log.w(TAG_LOG, "Descarga de $id cortada (intento $attempt), se pide otra URL", e)
+                    delay(STREAM_RETRY_DELAY_MS * attempt)
+                    stage(DownloadStatus.RESOLVING_METADATA, R.string.download_state_resolving)
+                    audio = youtube.resolveAudio(source)
+                    raw.delete()
+                    raw = File(storage.workDir, "$id.${audio.extension}").also { if (it !in work) work += it }
+                }
+            }
 
             // 3. MP4 normal + etiquetas
             stage(DownloadStatus.TAGGING, R.string.download_state_tagging)
@@ -156,6 +171,7 @@ class DownloadWorker @AssistedInject constructor(
             throw e
         } catch (e: Exception) {
             val retriable = e is IOException && e !is ContentNotAvailableException && runAttemptCount < MAX_RETRIES
+            Log.w(TAG_LOG, "Descarga $id fallida (intento ${runAttemptCount + 1}, reintentable: $retriable)", e)
             return if (retriable) {
                 dao.updateStatus(id, DownloadStatus.QUEUED, e.message, now())
                 Result.retry()
@@ -289,6 +305,8 @@ class DownloadWorker @AssistedInject constructor(
         /** Reempaquetado y etiquetado: de uno en uno, que cargan el archivo entero en memoria. */
         private val postProcess = Mutex()
         private const val TAG_ATTEMPTS = 2
+        private const val STREAM_ATTEMPTS = 3
+        private const val STREAM_RETRY_DELAY_MS = 1_500L
 
         /** `bytes 0-1023/4567` → 4567. */
         fun parseTotal(contentRange: String?): Long? =
