@@ -282,7 +282,7 @@
     <string name="downloads_clear">Quitar las terminadas</string>
     <string name="downloads_remove">Quitar de la lista</string>
     <string name="downloads_empty">No hay descargas. Búscalas en Descubrir.</string>
-    <string name="downloads_folder_hint">Se guardan en Música/Musika y aparecen en tu biblioteca.</string>
+    <string name="downloads_folder_hint">Se guardan en Música, en una carpeta por artista, y aparecen en tu biblioteca.</string>
     <string name="download_state_queued">En cola</string>
     <string name="download_state_searching">Buscando la canción…</string>
     <string name="download_state_resolving">Preparando el audio…</string>
@@ -291,6 +291,7 @@
     <string name="download_state_tagging">Añadiendo etiquetas y carátula…</string>
     <string name="download_state_saving">Guardando en la biblioteca…</string>
     <string name="download_state_done">Descargada</string>
+    <string name="download_untagged">Descargada sin etiquetas: complétalas con el editor</string>
     <string name="download_state_failed">Error</string>
     <string name="download_state_cancelled">Cancelada</string>
     <string name="download_error_no_source">No se encontró una versión fiable de esta canción</string>

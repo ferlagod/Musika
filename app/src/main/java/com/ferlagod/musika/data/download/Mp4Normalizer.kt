@@ -1,6 +1,7 @@
 package com.ferlagod.musika.data.download
 
 import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import java.nio.ByteBuffer
 
 /**
@@ -20,10 +21,20 @@ object Mp4Normalizer {
         val end get() = offset + size
     }
 
-    fun normalize(data: ByteArray): ByteArray {
-        val top = parse(data, 0, data.size) ?: return data
-        if (top.none { it.type == "mdat" } || top.none { it.type == "moov" }) return data
-        val out = ByteArrayOutputStream(data.size + 64)
+    fun normalize(data: ByteArray): ByteArray =
+        ByteArrayOutputStream(data.size + 64).also { normalizeTo(data, it) }.toByteArray()
+
+    /**
+     * Como [normalize], pero escribe directamente en [out]: no hace falta tener en memoria a la vez
+     * el archivo original y una copia completa del resultado (importante con varias descargas).
+     */
+    fun normalizeTo(data: ByteArray, out: OutputStream) {
+        val plan = plan(data)
+        if (plan == null) {
+            out.write(data)
+            return
+        }
+        val (top, moov) = plan
         top.forEachIndexed { i, box ->
             when {
                 box.type == "mdat" && box.headerSize == 16 -> {
@@ -32,13 +43,12 @@ object Mp4Normalizer {
                     out.write(data, box.offset + 16, box.size - 16)
                 }
                 box.type == "moov" -> {
-                    val rebuilt = rebuild(data, box) ?: return data
-                    val saved = box.size - rebuilt.size
+                    val saved = box.size - moov.size
                     val isLast = i == top.lastIndex
                     if (saved != 0 && !isLast && saved < 8) {
                         out.write(data, box.offset, box.size) // no cabe un `free`: se deja como estaba
                     } else {
-                        out.write(rebuilt)
+                        out.write(moov)
                         if (saved != 0 && !isLast) {
                             out.write(header(saved, "free"))
                             out.write(ByteArray(saved - 8))
@@ -48,7 +58,15 @@ object Mp4Normalizer {
                 else -> out.write(data, box.offset, box.size)
             }
         }
-        return out.toByteArray()
+    }
+
+    /** Cajas de primer nivel y `moov` reconstruida, o null si el archivo no tiene la forma esperada. */
+    private fun plan(data: ByteArray): Pair<List<Box>, ByteArray>? {
+        val top = parse(data, 0, data.size) ?: return null
+        if (top.none { it.type == "mdat" }) return null
+        val moovBox = top.singleOrNull { it.type == "moov" } ?: return null
+        val moov = rebuild(data, moovBox) ?: return null
+        return top to moov
     }
 
     private fun parse(data: ByteArray, start: Int, end: Int): List<Box>? {

@@ -62,6 +62,20 @@ class DownloadStorage @Inject constructor(
         true
     }.onFailure { android.util.Log.w("DownloadStorage", "Etiquetado fallido: ${file.name}", it) }.getOrDefault(false)
 
+    /**
+     * Vuelve a leer [file] y confirma que lleva el título y el artista de [meta] (y la carátula, si
+     * se escribió una). `tag()` puede devolver true y aun así dejar el archivo sin etiquetas
+     * legibles si el contenedor no es el esperado: así no se publica una canción «sin nada».
+     */
+    fun hasTags(file: File, meta: TrackMetadata, withArtwork: Boolean): Boolean = runCatching {
+        JAudioTaggerSetup.ensure()
+        val tag = AudioFileIO.read(file).tag ?: return false
+        tag.getFirst(FieldKey.TITLE).trim() == meta.title.trim() &&
+            tag.getFirst(FieldKey.ARTIST).trim() == meta.artist.trim() &&
+            (!withArtwork || tag.firstArtwork != null)
+    }.onFailure { android.util.Log.w("DownloadStorage", "No se pudieron leer las etiquetas de ${file.name}", it) }
+        .getOrDefault(false)
+
     /** Descarga la miniatura, la recorta cuadrada y la deja en JPEG de 600 px como máximo. */
     fun fetchArtwork(url: String?): ByteArray? {
         if (url.isNullOrBlank()) return null

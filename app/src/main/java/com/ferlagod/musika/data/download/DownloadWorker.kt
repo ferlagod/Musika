@@ -27,7 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -92,17 +94,6 @@ class DownloadWorker @AssistedInject constructor(
 
             // 3. MP4 normal + etiquetas
             stage(DownloadStatus.TAGGING, R.string.download_state_tagging)
-            var final = raw
-            var mime = audio.mimeType
-            if (audio.extension == "m4a") {
-                val remuxed = File(storage.workDir, "$id-final.m4a").also { work += it }
-                val ok = runCatching {
-                    AudioRemuxer.remuxToMp4(raw, remuxed)
-                    remuxed.writeBytes(Mp4Normalizer.normalize(remuxed.readBytes()))
-                }.onFailure { Log.w(TAG_LOG, "No se pudo reempaquetar $id", it) }.isSuccess
-                if (ok) final = remuxed
-                mime = "audio/mp4"
-            }
             val meta = TrackMetadata(
                 title = task.title, artist = task.artist, album = task.album ?: audio.album, albumArtist = task.albumArtist,
                 year = task.year ?: audio.year, trackNumber = task.trackNumber, discNumber = task.discNumber, genre = task.genre,
@@ -110,7 +101,32 @@ class DownloadWorker @AssistedInject constructor(
                 artworkUrl = task.artworkUrl ?: fallbackArtwork ?: audio.thumbnailUrl,
             )
             val artwork = storage.fetchArtwork(meta.artworkUrl)
-            if (!storage.tag(final, meta, artwork)) Log.w(TAG_LOG, "Sin etiquetas: ${final.name}")
+            var final = raw
+            var mime = audio.mimeType
+            var tagged = false
+            // Reempaquetar y etiquetar carga el archivo en memoria: con varias descargas a la vez se
+            // hace de una en una (antes, en lotes, alguna se quedaba sin título, artista ni carátula)
+            postProcess.withLock {
+                for (attempt in 1..TAG_ATTEMPTS) {
+                    var candidate = raw
+                    if (audio.extension == "m4a") {
+                        val remuxed = File(storage.workDir, "$id-final.m4a").also { if (it !in work) work += it }
+                        val mux = File(storage.workDir, "$id-mux.m4a").also { if (it !in work) work += it }
+                        val ok = runCatching {
+                            AudioRemuxer.remuxToMp4(raw, mux)
+                            val bytes = mux.readBytes()
+                            mux.delete()
+                            remuxed.outputStream().buffered().use { Mp4Normalizer.normalizeTo(bytes, it) }
+                        }.onFailure { Log.w(TAG_LOG, "No se pudo reempaquetar $id (intento $attempt)", it) }.isSuccess
+                        if (ok) candidate = remuxed
+                        mime = "audio/mp4"
+                    }
+                    final = candidate
+                    tagged = storage.tag(candidate, meta, artwork) && storage.hasTags(candidate, meta, artwork != null)
+                    if (tagged) break
+                    Log.w(TAG_LOG, "Etiquetas no guardadas en ${candidate.name} (intento $attempt)")
+                }
+            }
 
             // 4. Publicar en la biblioteca
             stage(DownloadStatus.SCANNING, R.string.download_state_saving)
@@ -120,7 +136,10 @@ class DownloadWorker @AssistedInject constructor(
             dao.setOutputUri(id, uri.toString(), now())
             storage.scan(uri, name, folder)
             runCatching { library.refresh() }
-            dao.updateStatus(id, DownloadStatus.COMPLETED, null, now())
+            // Se publica igualmente (el audio está bien), pero se avisa en Descargas: así se ve qué
+            // canciones hay que completar con el editor o con «Completar etiquetas»
+            val warning = if (tagged) null else applicationContext.getString(R.string.download_untagged)
+            dao.updateStatus(id, DownloadStatus.COMPLETED, warning, now())
             return Result.success()
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
@@ -262,6 +281,10 @@ class DownloadWorker @AssistedInject constructor(
 
         /** Como mucho dos descargas a la vez, para no saturar la red ni a YouTube. */
         private val gate = Semaphore(2)
+
+        /** Reempaquetado y etiquetado: de uno en uno, que cargan el archivo entero en memoria. */
+        private val postProcess = Mutex()
+        private const val TAG_ATTEMPTS = 2
 
         /** `bytes 0-1023/4567` → 4567. */
         fun parseTotal(contentRange: String?): Long? =

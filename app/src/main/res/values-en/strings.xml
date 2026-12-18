@@ -290,6 +290,7 @@
     <string name="download_state_tagging">Writing tags &amp; artwork…</string>
     <string name="download_state_saving">Saving to library…</string>
     <string name="download_state_done">Downloaded</string>
+    <string name="download_untagged">Downloaded without tags: fill them in with the editor</string>
     <string name="download_state_failed">Failed</string>
     <string name="download_state_cancelled">Cancelled</string>
     <string name="download_error_no_source">Could not find a reliable version of this song</string>

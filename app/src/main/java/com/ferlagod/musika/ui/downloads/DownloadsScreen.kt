@@ -182,7 +182,8 @@ private fun statusText(task: DownloadTask): String = when (task.status) {
     }
     DownloadStatus.TAGGING -> stringResource(R.string.download_state_tagging)
     DownloadStatus.SCANNING -> stringResource(R.string.download_state_saving)
-    DownloadStatus.COMPLETED -> stringResource(R.string.download_state_done)
+    // Con aviso: descargada, pero sin etiquetas (ver DownloadWorker)
+    DownloadStatus.COMPLETED -> task.errorMessage ?: stringResource(R.string.download_state_done)
     DownloadStatus.FAILED -> task.errorMessage ?: stringResource(R.string.download_state_failed)
     DownloadStatus.CANCELLED -> stringResource(R.string.download_state_cancelled)
 }
