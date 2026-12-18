@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationRail
@@ -298,10 +299,13 @@ fun AppRoot(vm: AppViewModel = hiltViewModel()) {
         if (granted) {
             MainScaffold(vm)
         } else {
-            Scaffold { _ ->
-                PermissionScreen { ok ->
-                    if (ok) vm.onPermissionGranted()
-                    granted = ok
+            // PermissionScreen ya aplica los márgenes del sistema: el Scaffold no reserva ninguno
+            Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
+                Box(Modifier.padding(padding)) {
+                    PermissionScreen { ok ->
+                        if (ok) vm.onPermissionGranted()
+                        granted = ok
+                    }
                 }
             }
         }
@@ -446,7 +450,8 @@ private fun MainScaffold(appVm: AppViewModel) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
         val selectTab: (TopLevel) -> Unit = { top ->
-            val root = nav.currentBackStack.value.lastOrNull { it.destination.hasRoute(top.routeClass) }
+            // API pública: lanza IllegalArgumentException si la pestaña no está en la pila
+            val root = runCatching { nav.getBackStackEntry(top.routeClass) }.getOrNull()
             if (root != null) nav.popBackStack(root.destination.id, inclusive = false)
             else navigateTopLevel(top.route)
         }
