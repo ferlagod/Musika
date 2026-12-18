@@ -44,6 +44,7 @@ import javax.inject.Inject
  * Servicio de reproducción en segundo plano. Expone una MediaLibrarySession: la usan la UI de la
  * app, la notificación multimedia, la pantalla de bloqueo, los auriculares y Android Auto.
  */
+@OptIn(UnstableApi::class)
 @AndroidEntryPoint
 class PlaybackService : MediaLibraryService() {
 
@@ -62,7 +63,6 @@ class PlaybackService : MediaLibraryService() {
     private var smoothPlayer: SmoothFadePlayer? = null
     private var likedIds: Set<Long> = emptySet()
 
-    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val attributes = AudioAttributes.Builder()

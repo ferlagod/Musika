@@ -7,6 +7,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import com.ferlagod.musika.core.di.ApplicationScope
 import com.ferlagod.musika.data.playback.LongTrackPositions
@@ -41,6 +42,7 @@ import javax.inject.Inject
  * Todo se ejecuta en el hilo principal (el del reproductor); el [Mutex] serializa las operaciones
  * que intercalan accesos a Room.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 class QueuePlaybackManager @Inject constructor(
     private val queues: QueueRepository,
     private val library: LibraryRepository,

@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import com.ferlagod.musika.BuildConfig
@@ -36,6 +37,7 @@ import javax.inject.Inject
  *
  * Tocar una pista reproduce todo su contexto (álbum, carpeta, lista...) empezando por ella.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 class LibraryBrowseTree @Inject constructor(
     @ApplicationContext private val context: Context,
     private val library: LibraryRepository,

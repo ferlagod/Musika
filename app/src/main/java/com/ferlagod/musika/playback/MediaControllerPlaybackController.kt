@@ -43,6 +43,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** [PlaybackController] sobre un MediaController conectado a [PlaybackService]. */
+@androidx.annotation.OptIn(UnstableApi::class)
 @Singleton
 class MediaControllerPlaybackController @Inject constructor(
     @ApplicationContext private val context: Context,
