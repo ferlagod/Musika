@@ -120,6 +120,12 @@ class TagEditorViewModel @Inject constructor(
         viewModelScope.launch { load() }
     }
 
+    /** Si se sale a mitad de guardado (o con el permiso de Android 10 pendiente), vuelve a sonar. */
+    override fun onCleared() {
+        resumePlayback?.let { playback.reloadAfterFileEdit(it) }
+        resumePlayback = null
+    }
+
     private suspend fun load() {
         val tracks = library.getTracksByIds(ids)
         var readError = false
