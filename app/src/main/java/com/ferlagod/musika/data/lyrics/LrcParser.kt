@@ -20,7 +20,7 @@ object LrcParser {
     private val headerTag = Regex("""^\[[a-zA-Z]+:.*]$""")
 
     fun parse(content: String): Lyrics? {
-        val text = content.removePrefix("﻿")
+        val text = content.removePrefix("\uFEFF")
         val offset = offsetTag.find(text)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val lines = mutableListOf<LyricLine>()
 

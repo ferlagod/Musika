@@ -117,7 +117,7 @@ object BackupCodec {
     /** @throws InvalidBackupException si no es una copia de Musika o es de una versión futura incompatible. */
     fun decode(text: String): BackupFile {
         val backup = try {
-            json.decodeFromString(BackupFile.serializer(), text.removePrefix("﻿"))
+            json.decodeFromString(BackupFile.serializer(), text.removePrefix("\uFEFF"))
         } catch (e: Exception) {
             throw InvalidBackupException("JSON no válido: ${e.message}")
         }
