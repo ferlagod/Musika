@@ -1,5 +1,7 @@
 package com.ferlagod.musika.widget
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.Player
@@ -58,8 +60,15 @@ class WidgetUpdater @Inject constructor(
                 .distinctUntilChanged()
                 .collectLatest { snapshot ->
                     delay(DEBOUNCE_MS) // ráfagas de eventos al cambiar de pista: una sola publicación
-                    withContext(Dispatchers.Default) {
-                        if (PlayerWidgetSync.hasWidgets(context)) PlayerWidgetSync.push(context, snapshot)
+                    // Un fallo al pintar los widgets nunca debe tumbar el servicio (ni la música)
+                    try {
+                        withContext(Dispatchers.Default) {
+                            if (PlayerWidgetSync.hasWidgets(context)) PlayerWidgetSync.push(context, snapshot)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("WidgetUpdater", "No se pudieron actualizar los widgets", e)
                     }
                 }
         }
