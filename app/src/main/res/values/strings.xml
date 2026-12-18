@@ -658,9 +658,23 @@
         <item quantity="one">%1$d archivo dañado</item>
         <item quantity="other">%1$d archivos dañados</item>
     </plurals>
-    <string name="damaged_explain">Ni Musika ni Android encuentran audio en ellos; suelen ser descargas que fallaron. Se envían a la papelera del teléfono: puedes recuperarlos durante 30 días desde la app Archivos.</string>
-    <string name="damaged_explain_no_trash">Ni Musika ni Android encuentran audio en ellos; suelen ser descargas que fallaron. En esta versión de Android no hay papelera: se borrarán definitivamente.</string>
+    <string name="damaged_explain">No se pueden reproducir enteros; suelen ser descargas o copias que fallaron. Revisa la lista y desmarca lo que quieras conservar. Se envían a la papelera del teléfono: puedes recuperarlos durante 30 días desde la app Archivos.</string>
+    <string name="damaged_explain_no_trash">No se pueden reproducir enteros; suelen ser descargas o copias que fallaron. Revisa la lista y desmarca lo que quieras conservar. En esta versión de Android no hay papelera: se borrarán definitivamente.</string>
     <string name="damaged_none">No hay archivos dañados</string>
+    <string name="damaged_none_yet">Pulsa «Buscar archivos dañados» para revisar tu biblioteca</string>
+    <string name="damaged_settings_desc">Busca archivos vacíos, cortados o sin audio y elimínalos</string>
+    <string name="damaged_search">Buscar</string>
+    <string name="damaged_search_button">Buscar archivos dañados</string>
+    <string name="damaged_scan_explain">Revisa cada canción de la biblioteca: archivos vacíos, que ya no existen, sin audio legible o cortados. Los formatos que Android no sabe leer no se tocan.</string>
+    <string name="damaged_scan_progress">Revisando %1$d de %2$d…</string>
+    <plurals name="damaged_scan_done">
+        <item quantity="one">Revisada %1$d canción</item>
+        <item quantity="other">Revisadas %1$d canciones</item>
+    </plurals>
+    <string name="damaged_reason_missing">El archivo ya no existe</string>
+    <string name="damaged_reason_empty">Archivo vacío (0 bytes)</string>
+    <string name="damaged_reason_no_audio">Sin audio legible</string>
+    <string name="damaged_reason_truncated">Cortado: el final no se puede leer</string>
     <plurals name="damaged_trash">
         <item quantity="one">Enviar %1$d a la papelera (%2$s)</item>
         <item quantity="other">Enviar %1$d a la papelera (%2$s)</item>

@@ -113,11 +113,12 @@ class SettingsViewModel @Inject constructor(
     private val bulkLyrics: BulkLyricsDownloader,
     private val bulkTags: BulkTagsDownloader,
     private val lyrics: com.ferlagod.musika.domain.repository.LyricsRepository,
+    private val damagedScanner: com.ferlagod.musika.data.library.DamagedFileScanner,
 ) : ViewModel() {
     val bulkTagsState: StateFlow<BulkTagsState> =
         bulkTags.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BulkTagsState.Idle)
     val bulkTagsNotFoundCount: StateFlow<Int> = bulkTags.notFoundCount
-    val damagedCount: StateFlow<Int> = com.ferlagod.musika.ui.damaged.damagedTracks(library, bulkTags)
+    val damagedCount: StateFlow<Int> = com.ferlagod.musika.ui.damaged.damagedTracks(library, bulkTags, damagedScanner)
         .map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -397,19 +398,31 @@ fun SettingsScreen(
                         },
                     )
                 }
-                            if (bulkTagsState !is BulkTagsState.Running && damagedCount > 0) {
-                    SettingsDivider()
-                    ListItem(
-                        colors = transparentItemColors(),
-                        headlineContent = { Text(stringResource(R.string.damaged_title)) },
-                        supportingContent = { Text(pluralStringResource(R.plurals.tags_damaged_desc, damagedCount, damagedCount)) },
-                        leadingContent = { Icon(Icons.Default.BrokenImage, null, tint = MaterialTheme.colorScheme.error) },
-                        trailingContent = {
-                            TextButton(onClick = onOpenDamagedFiles) { Text(stringResource(R.string.damaged_review)) }
-                        },
-                        modifier = Modifier.clickable(onClick = onOpenDamagedFiles),
-                    )
-                }
+                // Siempre visible: desde aquí se busca a mano; con resultados, se ve cuántos hay
+                SettingsDivider()
+                ListItem(
+                    colors = transparentItemColors(),
+                    headlineContent = { Text(stringResource(R.string.damaged_title)) },
+                    supportingContent = {
+                        Text(
+                            if (damagedCount > 0) pluralStringResource(R.plurals.tags_damaged_desc, damagedCount, damagedCount)
+                            else stringResource(R.string.damaged_settings_desc),
+                        )
+                    },
+                    leadingContent = {
+                        if (damagedCount > 0) {
+                            Icon(Icons.Default.BrokenImage, null, tint = MaterialTheme.colorScheme.error)
+                        } else {
+                            Icon(Icons.Default.BrokenImage, null)
+                        }
+                    },
+                    trailingContent = {
+                        TextButton(onClick = onOpenDamagedFiles) {
+                            Text(stringResource(if (damagedCount > 0) R.string.damaged_review else R.string.damaged_search))
+                        }
+                    },
+                    modifier = Modifier.clickable(onClick = onOpenDamagedFiles),
+                )
                 if (bulkTagsState !is BulkTagsState.Running) {
                     SettingsDivider()
                     ListItem(

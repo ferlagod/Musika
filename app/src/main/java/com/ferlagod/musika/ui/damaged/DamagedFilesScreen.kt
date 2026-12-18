@@ -1,5 +1,11 @@
 package com.ferlagod.musika.ui.damaged
 
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LinearProgressIndicator
+import com.ferlagod.musika.data.library.DamageReason
+import com.ferlagod.musika.data.library.DamagedScanState
 import android.Manifest
 import android.app.Activity
 import android.os.Build
@@ -46,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ferlagod.musika.R
-import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.ui.common.EmptyState
 import com.ferlagod.musika.ui.common.ShimmerTrackList
 import com.ferlagod.musika.ui.library.BackTopBar
@@ -57,6 +62,7 @@ fun DamagedFilesScreen(onBack: () -> Unit, vm: DamagedFilesViewModel = hiltViewM
     val files by vm.files.collectAsStateWithLifecycle()
     val deselected by vm.deselected.collectAsStateWithLifecycle()
     val confirmLegacy by vm.confirmLegacy.collectAsStateWithLifecycle()
+    val scanState by vm.scanState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val accessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
@@ -75,14 +81,18 @@ fun DamagedFilesScreen(onBack: () -> Unit, vm: DamagedFilesViewModel = hiltViewM
     }
 
     val list = files
-    val selected = list.orEmpty().filter { it.id !in deselected }
+    val selected = list.orEmpty().map { it.track }.filter { it.id !in deselected }
     val hasTrash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     Column(Modifier.fillMaxSize()) {
         BackTopBar(stringResource(R.string.damaged_title), onBack)
+        ScanPanel(scanState, onScan = vm::scan, onCancel = vm::cancelScan)
         when {
             list == null -> ShimmerTrackList(rows = 5)
-            list.isEmpty() -> EmptyState(stringResource(R.string.damaged_none), icon = Icons.Default.TaskAlt)
+            list.isEmpty() -> EmptyState(
+                stringResource(if (scanState is DamagedScanState.Finished) R.string.damaged_none else R.string.damaged_none_yet),
+                icon = Icons.Default.TaskAlt,
+            )
             else -> {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
                     item {
@@ -99,8 +109,8 @@ fun DamagedFilesScreen(onBack: () -> Unit, vm: DamagedFilesViewModel = hiltViewM
                             )
                         }
                     }
-                    items(list, key = { it.id }) { track ->
-                        DamagedRow(track, checked = track.id !in deselected, onToggle = { vm.toggle(track) })
+                    items(list, key = { it.track.id }) { file ->
+                        DamagedRow(file, checked = file.track.id !in deselected, onToggle = { vm.toggle(file.track) })
                     }
                 }
                 if (selected.isNotEmpty()) {
@@ -141,8 +151,59 @@ fun DamagedFilesScreen(onBack: () -> Unit, vm: DamagedFilesViewModel = hiltViewM
     }
 }
 
+/** Botón de búsqueda activa con su progreso. */
 @Composable
-private fun DamagedRow(track: LocalTrack, checked: Boolean, onToggle: () -> Unit) {
+private fun ScanPanel(state: DamagedScanState, onScan: () -> Unit, onCancel: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                stringResource(R.string.damaged_scan_explain),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            when (state) {
+                is DamagedScanState.Running -> {
+                    Text(
+                        stringResource(R.string.damaged_scan_progress, state.done, state.total),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { if (state.total > 0) state.done.toFloat() / state.total else 0f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+                else -> {
+                    if (state is DamagedScanState.Finished) {
+                        Text(
+                            pluralStringResource(R.plurals.damaged_scan_done, state.checked, state.checked),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    FilledTonalButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Search, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.damaged_search_button))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DamagedRow(file: DamagedFile, checked: Boolean, onToggle: () -> Unit) {
+    val track = file.track
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
@@ -156,6 +217,10 @@ private fun DamagedRow(track: LocalTrack, checked: Boolean, onToggle: () -> Unit
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
+                stringResource(file.reason.label),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error,
+            )
+            Text(
                 track.folderPath + " · " + Formatter.formatShortFileSize(context, track.sizeBytes),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -163,3 +228,11 @@ private fun DamagedRow(track: LocalTrack, checked: Boolean, onToggle: () -> Unit
         }
     }
 }
+
+private val DamageReason.label: Int
+    get() = when (this) {
+        DamageReason.MISSING -> R.string.damaged_reason_missing
+        DamageReason.EMPTY -> R.string.damaged_reason_empty
+        DamageReason.NO_AUDIO -> R.string.damaged_reason_no_audio
+        DamageReason.TRUNCATED -> R.string.damaged_reason_truncated
+    }

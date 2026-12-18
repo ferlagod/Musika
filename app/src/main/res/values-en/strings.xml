@@ -658,9 +658,23 @@
         <item quantity="one">%1$d damaged file</item>
         <item quantity="other">%1$d damaged files</item>
     </plurals>
-    <string name="damaged_explain">Neither Musika nor Android can find audio in them; they are usually failed downloads. They go to the phone\'s trash: you can restore them for 30 days from the Files app.</string>
-    <string name="damaged_explain_no_trash">Neither Musika nor Android can find audio in them; they are usually failed downloads. This Android version has no trash: they will be deleted permanently.</string>
+    <string name="damaged_explain">They can’t be played in full; they are usually failed downloads or copies. Review the list and untick anything you want to keep. They go to the phone\'s trash: you can restore them for 30 days from the Files app.</string>
+    <string name="damaged_explain_no_trash">They can’t be played in full; they are usually failed downloads or copies. Review the list and untick anything you want to keep. This Android version has no trash: they will be deleted permanently.</string>
     <string name="damaged_none">No damaged files</string>
+    <string name="damaged_none_yet">Tap “Find damaged files” to check your library</string>
+    <string name="damaged_settings_desc">Find empty, cut-off or audio-less files and remove them</string>
+    <string name="damaged_search">Search</string>
+    <string name="damaged_search_button">Find damaged files</string>
+    <string name="damaged_scan_explain">Checks every song in the library: empty files, files that no longer exist, files with no readable audio and cut-off files. Formats Android can’t read are left alone.</string>
+    <string name="damaged_scan_progress">Checking %1$d of %2$d…</string>
+    <plurals name="damaged_scan_done">
+        <item quantity="one">Checked %1$d song</item>
+        <item quantity="other">Checked %1$d songs</item>
+    </plurals>
+    <string name="damaged_reason_missing">The file no longer exists</string>
+    <string name="damaged_reason_empty">Empty file (0 bytes)</string>
+    <string name="damaged_reason_no_audio">No readable audio</string>
+    <string name="damaged_reason_truncated">Cut off: the end can’t be read</string>
     <plurals name="damaged_trash">
         <item quantity="one">Move %1$d to trash (%2$s)</item>
         <item quantity="other">Move %1$d to trash (%2$s)</item>

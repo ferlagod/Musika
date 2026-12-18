@@ -8,6 +8,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ferlagod.musika.R
 import com.ferlagod.musika.data.local.file.MediaWriteAccess
+import com.ferlagod.musika.data.library.DamageReason
+import com.ferlagod.musika.data.library.DamagedFileScanner
+import com.ferlagod.musika.data.library.DamagedScanState
 import com.ferlagod.musika.data.tags.BulkTagsDownloader
 import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.repository.LibraryRepository
@@ -40,22 +43,37 @@ sealed interface DamagedFilesEvent {
  * conoce la duración (sin audio reproducible, típico de descargas fallidas). Exigir las dos cosas
  * evita tocar audios en formatos raros que no se leen pero sí suenan.
  */
-fun damagedTracks(library: LibraryRepository, bulkTags: BulkTagsDownloader): Flow<List<LocalTrack>> =
-    combine(library.observeTracks(), bulkTags.unreadableIds) { tracks, ids ->
-        if (ids.isEmpty()) emptyList() else tracks.filter { it.id in ids && it.durationMs <= 0 }.sortedBy { it.relativePath + it.displayName }
+fun damagedTracks(library: LibraryRepository, bulkTags: BulkTagsDownloader, scanner: DamagedFileScanner): Flow<List<DamagedFile>> =
+    combine(library.observeTracks(), bulkTags.unreadableIds, scanner.found) { tracks, ids, scanned ->
+        if (ids.isEmpty() && scanned.isEmpty()) return@combine emptyList()
+        tracks.mapNotNull { t ->
+            // Lo que encontró la búsqueda manda (trae el motivo); si no, el criterio del completado
+            scanned[t.id]?.let { DamagedFile(t, it) }
+                ?: DamagedFile(t, DamageReason.NO_AUDIO).takeIf { t.id in ids && t.durationMs <= 0 }
+        }.sortedBy { it.track.relativePath + it.track.displayName }
     }.flowOn(Dispatchers.Default)
+
+/** Un archivo dañado y por qué. */
+data class DamagedFile(val track: LocalTrack, val reason: DamageReason)
 
 @HiltViewModel
 class DamagedFilesViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val bulkTags: BulkTagsDownloader,
+    private val scanner: DamagedFileScanner,
     private val access: MediaWriteAccess,
     private val messages: UiMessages,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca. */
-    val files: StateFlow<List<LocalTrack>?> = damagedTracks(library, bulkTags)
+    val files: StateFlow<List<DamagedFile>?> = damagedTracks(library, bulkTags, scanner)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Búsqueda activa de archivos dañados (botón «Buscar»). */
+    val scanState: StateFlow<DamagedScanState> = scanner.state
+
+    fun scan() = scanner.start()
+    fun cancelScan() = scanner.cancel()
 
     /** Se guardan las desmarcadas: así todas empiezan marcadas, como se espera al limpiar. */
     private val _deselected = MutableStateFlow<Set<Long>>(emptySet())
@@ -76,7 +94,7 @@ class DamagedFilesViewModel @Inject constructor(
         _deselected.update { if (track.id in it) it - track.id else it + track.id }
     }
 
-    private fun selectedTracks() = files.value.orEmpty().filter { it.id !in _deselected.value }
+    private fun selectedTracks() = files.value.orEmpty().map { it.track }.filter { it.id !in _deselected.value }
 
     fun delete() {
         val tracks = selectedTracks()
@@ -160,7 +178,10 @@ class DamagedFilesViewModel @Inject constructor(
 
     private suspend fun finish(count: Int) {
         pending = emptyList()
-        withContext(Dispatchers.IO) { bulkTags.forget(deletedIds.toSet()) }
+        withContext(Dispatchers.IO) {
+            bulkTags.forget(deletedIds.toSet())
+            scanner.forget(deletedIds.toSet())
+        }
         deletedIds.clear()
         _deselected.value = emptySet()
         library.refresh()
