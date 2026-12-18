@@ -123,6 +123,7 @@
     <string name="msg_play_next">%1$d playing next</string>
     <string name="msg_liked">Added to Favorites</string>
     <string name="msg_disliked">Removed from queue and sent to trash</string>
+    <string name="msg_voice_search_empty">“%1$s” isn’t in your library</string>
     <string name="msg_dislike_kept">File kept: the song is back in your library</string>
     <string name="msg_unliked">Removed from Favorites</string>
     <string name="msg_added_to_queue">%1$d added to queue</string>

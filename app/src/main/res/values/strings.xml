@@ -123,6 +123,7 @@
     <string name="msg_play_next">%1$d a continuación</string>
     <string name="msg_liked">Añadida a Favoritas</string>
     <string name="msg_disliked">Quitada de la cola y eliminada</string>
+    <string name="msg_voice_search_empty">No se ha encontrado «%1$s» en la biblioteca</string>
     <string name="msg_dislike_kept">No se ha borrado el archivo: la canción vuelve a la biblioteca</string>
     <string name="msg_unliked">Quitada de Favoritas</string>
     <string name="msg_added_to_queue">%1$d añadidas a la cola</string>

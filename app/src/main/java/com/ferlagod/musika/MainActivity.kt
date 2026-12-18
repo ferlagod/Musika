@@ -1,6 +1,8 @@
 package com.ferlagod.musika
 
+import android.app.SearchManager
 import android.content.Intent
+import android.provider.MediaStore
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -36,6 +38,9 @@ class MainActivity : ComponentActivity() {
             ACTION_SHUFFLE_ALL -> appViewModel.requestShortcut(AppShortcut.SHUFFLE_ALL)
             ACTION_OPEN_FAVORITES -> appViewModel.requestShortcut(AppShortcut.FAVORITES)
             ACTION_OPEN_SEARCH -> appViewModel.requestShortcut(AppShortcut.SEARCH)
+            // Asistente: «pon X en Musika»
+            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH ->
+                appViewModel.playFromSearch(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent.extras)
         }
     }
 

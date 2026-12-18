@@ -82,6 +82,9 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.domain.model.AppSettings
 import com.ferlagod.musika.domain.model.ThemeMode
 import com.ferlagod.musika.domain.playback.PlaybackController
+import com.ferlagod.musika.playback.LibraryBrowseTree
+import android.os.Bundle
+import android.provider.MediaStore
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.SettingsRepository
 import com.ferlagod.musika.ui.common.UiMessages
@@ -175,6 +178,7 @@ class AppViewModel @Inject constructor(
     private val playback: PlaybackController,
     val messages: UiMessages,
     private val deleter: TrackDeleter,
+    private val browseTree: LibraryBrowseTree,
 ) : ViewModel() {
     /** Canciones con «No me gusta» cuyo archivo falta por borrar (ver [TrackDeleter]). */
     val pendingDeletions: StateFlow<Set<Long>> =
@@ -203,6 +207,27 @@ class AppViewModel @Inject constructor(
     fun shuffleAllLibrary() = viewModelScope.launch {
         val ids = library.getAllTracks().map { it.id }.shuffled()
         if (ids.isNotEmpty()) {
+            playback.playTracks(ids, startIndex = 0, inNewQueue = false)
+            _openPlayer.value = true
+        }
+    }
+
+    /**
+     * «Pon X en Musika» desde el Asistente con la app en el móvil. Sin texto se reanuda lo que
+     * sonaba; si no se encuentra nada, se avisa.
+     */
+    fun playFromSearch(query: String, extras: Bundle?) = viewModelScope.launch {
+        if (query.isBlank() && extras?.getString(MediaStore.EXTRA_MEDIA_TITLE).isNullOrBlank() &&
+            extras?.getString(MediaStore.EXTRA_MEDIA_ARTIST).isNullOrBlank() &&
+            extras?.getString(MediaStore.EXTRA_MEDIA_ALBUM).isNullOrBlank()
+        ) {
+            playback.play()
+            return@launch
+        }
+        val ids = browseTree.tracksFromSearch(query, extras).map { it.id }
+        if (ids.isEmpty()) {
+            messages.post(R.string.msg_voice_search_empty, query)
+        } else {
             playback.playTracks(ids, startIndex = 0, inNewQueue = false)
             _openPlayer.value = true
         }

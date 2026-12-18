@@ -283,6 +283,13 @@ class LibraryBrowseTree @Inject constructor(
      * si no, se busca el texto completo. `null` si la petición viene vacía (reanudar) o no hay nada.
      */
     suspend fun playFromSearch(query: String, extras: Bundle?): MediaItemsWithStartPosition? {
+        val tracks = tracksFromSearch(query, extras)
+        if (tracks.isEmpty()) return null
+        return MediaItemsWithStartPosition(tracks.map { it.toMediaItem() }, 0, 0)
+    }
+
+    /** Pistas para una búsqueda por voz; la usan Android Auto y el Asistente en el móvil. */
+    suspend fun tracksFromSearch(query: String, extras: Bundle?): List<LocalTrack> {
         val title = extras?.getString(MediaStore.EXTRA_MEDIA_TITLE)
         val artist = extras?.getString(MediaStore.EXTRA_MEDIA_ARTIST)
         val album = extras?.getString(MediaStore.EXTRA_MEDIA_ALBUM)
@@ -292,8 +299,7 @@ class LibraryBrowseTree @Inject constructor(
             !artist.isNullOrBlank() -> search(artist)
             else -> search(query)
         }.ifEmpty { if (query.isNotBlank()) search(query) else emptyList() }
-        if (tracks.isEmpty()) return null
-        return MediaItemsWithStartPosition(tracks.map { it.toMediaItem() }, 0, 0)
+        return tracks
     }
 
     suspend fun search(query: String): List<LocalTrack> = librarySearch.tracksToPlay(query)
