@@ -179,6 +179,30 @@ class DownloadStorage @Inject constructor(
         files.scan(listOf(path))
     }
 
+    /**
+     * True si [file] no se puede leer o le falta el título o el artista: lo que dejaba una descarga
+     * mal etiquetada. Si tiene ambos no se toca (pueden ser cambios hechos a mano en el editor).
+     */
+    fun lacksTags(file: File): Boolean = runCatching {
+        JAudioTaggerSetup.ensure()
+        val tag = AudioFileIO.read(file).tag
+        tag == null || tag.getFirst(FieldKey.TITLE).isBlank() || tag.getFirst(FieldKey.ARTIST).isBlank()
+    }.getOrDefault(true)
+
+    /** Nombre real y ruta de un archivo publicado, para volver a escanearlo. */
+    fun publishedFile(uri: Uri): Pair<String, File>? = runCatching {
+        if (uri.scheme == "file") return File(uri.path!!).let { it.name to it }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val projection = arrayOf(MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.RELATIVE_PATH)
+        context.contentResolver.query(uri, projection, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return null
+            val name = c.getString(0) ?: return null
+            val relative = c.getString(1) ?: return null
+            @Suppress("DEPRECATION")
+            name to File(File(Environment.getExternalStorageDirectory(), relative), name)
+        }
+    }.getOrNull()
+
     /** MediaStore puede renombrar el archivo («(1)») si ya existía uno igual. */
     private fun actualName(uri: Uri): String? = runCatching {
         context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DISPLAY_NAME), null, null, null)?.use { c ->

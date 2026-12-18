@@ -184,6 +184,9 @@ interface DownloadTaskDao {
 
     @Query("SELECT status FROM download_tasks WHERE id = :id")
     suspend fun status(id: String): DownloadStatus?
+
+    @Query("SELECT * FROM download_tasks WHERE status = 'COMPLETED' AND output_uri IS NOT NULL")
+    suspend fun completedWithOutput(): List<DownloadTaskEntity>
 }
 
 @Dao

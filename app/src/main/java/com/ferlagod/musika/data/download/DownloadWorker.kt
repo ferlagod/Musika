@@ -111,13 +111,9 @@ class DownloadWorker @AssistedInject constructor(
             // 3. MP4 normal + etiquetas
             stage(DownloadStatus.TAGGING, R.string.download_state_tagging)
             // Entidades HTML que llegan a veces de YouTube («L&apos;Enfant Sauvage»)
-            val meta = TrackMetadata(
-                title = HtmlEntities.decode(task.title), artist = HtmlEntities.decode(task.artist),
-                album = (task.album ?: audio.album)?.let(HtmlEntities::decode),
-                albumArtist = task.albumArtist?.let(HtmlEntities::decode),
-                year = task.year ?: audio.year, trackNumber = task.trackNumber, discNumber = task.discNumber, genre = task.genre,
-                durationMs = task.durationMs ?: audio.durationMs, isrc = task.isrc,
-                artworkUrl = task.artworkUrl ?: fallbackArtwork ?: audio.thumbnailUrl,
+            val meta = metadataOf(
+                task, album = audio.album, year = audio.year, durationMs = audio.durationMs,
+                artworkUrl = fallbackArtwork ?: audio.thumbnailUrl,
             )
             val artwork = storage.fetchArtwork(meta.artworkUrl)
             var final = raw
@@ -307,6 +303,22 @@ class DownloadWorker @AssistedInject constructor(
         private const val TAG_ATTEMPTS = 2
         private const val STREAM_ATTEMPTS = 3
         private const val STREAM_RETRY_DELAY_MS = 1_500L
+
+        /** Metadatos que se escriben en el archivo: los de la tarea, completados con los de la fuente. */
+        fun metadataOf(
+            task: DownloadTaskEntity,
+            album: String? = null,
+            year: Int? = null,
+            durationMs: Long? = null,
+            artworkUrl: String? = null,
+        ) = TrackMetadata(
+            title = HtmlEntities.decode(task.title), artist = HtmlEntities.decode(task.artist),
+            album = (task.album ?: album)?.let(HtmlEntities::decode),
+            albumArtist = task.albumArtist?.let(HtmlEntities::decode),
+            year = task.year ?: year, trackNumber = task.trackNumber, discNumber = task.discNumber, genre = task.genre,
+            durationMs = task.durationMs ?: durationMs, isrc = task.isrc,
+            artworkUrl = task.artworkUrl ?: artworkUrl,
+        )
 
         /** `bytes 0-1023/4567` → 4567. */
         fun parseTotal(contentRange: String?): Long? =

@@ -7,6 +7,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.request.crossfade
+import com.ferlagod.musika.data.download.DownloadRepairWorker
 import com.ferlagod.musika.ui.artwork.TrackArtworkFetcher
 import com.ferlagod.musika.ui.artwork.TrackArtworkKeyer
 import dagger.hilt.android.HiltAndroidApp
@@ -21,6 +22,11 @@ import javax.inject.Inject
 class MusikaApp : Application(), Configuration.Provider, SingletonImageLoader.Factory {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+
+    override fun onCreate() {
+        super.onCreate()
+        DownloadRepairWorker.scheduleIfNeeded(this)
+    }
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
