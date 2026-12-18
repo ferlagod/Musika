@@ -16,5 +16,9 @@
 -dontwarn javax.script.**
 -dontwarn javax.lang.model.**
 
+# Glance crea los ActionCallback de los widgets por reflexión (Class.newInstance): sin esto R8
+# quita el constructor y ningún botón del widget funciona en la versión optimizada
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
+
 # Trazas de error legibles en los informes de fallos
 -keepattributes SourceFile,LineNumberTable
