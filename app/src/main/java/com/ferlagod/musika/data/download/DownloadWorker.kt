@@ -15,6 +15,7 @@ import com.ferlagod.musika.R
 import com.ferlagod.musika.data.discover.MusicMatching
 import com.ferlagod.musika.data.local.db.dao.DownloadTaskDao
 import com.ferlagod.musika.data.local.db.entity.DownloadTaskEntity
+import com.ferlagod.musika.data.remote.HtmlEntities
 import com.ferlagod.musika.data.remote.youtube.NewPipeDownloader
 import com.ferlagod.musika.data.remote.youtube.YouTubeMusicSource
 import com.ferlagod.musika.domain.model.DownloadStatus
@@ -94,8 +95,11 @@ class DownloadWorker @AssistedInject constructor(
 
             // 3. MP4 normal + etiquetas
             stage(DownloadStatus.TAGGING, R.string.download_state_tagging)
+            // Entidades HTML que llegan a veces de YouTube («L&apos;Enfant Sauvage»)
             val meta = TrackMetadata(
-                title = task.title, artist = task.artist, album = task.album ?: audio.album, albumArtist = task.albumArtist,
+                title = HtmlEntities.decode(task.title), artist = HtmlEntities.decode(task.artist),
+                album = (task.album ?: audio.album)?.let(HtmlEntities::decode),
+                albumArtist = task.albumArtist?.let(HtmlEntities::decode),
                 year = task.year ?: audio.year, trackNumber = task.trackNumber, discNumber = task.discNumber, genre = task.genre,
                 durationMs = task.durationMs ?: audio.durationMs, isrc = task.isrc,
                 artworkUrl = task.artworkUrl ?: fallbackArtwork ?: audio.thumbnailUrl,
@@ -130,8 +134,8 @@ class DownloadWorker @AssistedInject constructor(
 
             // 4. Publicar en la biblioteca
             stage(DownloadStatus.SCANNING, R.string.download_state_saving)
-            val name = DownloadStorage.fileName(task.artist, task.title, audio.extension)
-            val folder = storage.artistFolder(ArtistFolders.artistFor(task.artist, task.albumArtist))
+            val name = DownloadStorage.fileName(meta.artist, meta.title, audio.extension)
+            val folder = storage.artistFolder(ArtistFolders.artistFor(meta.artist, meta.albumArtist))
             val uri = storage.publish(final, name, mime, folder)
             dao.setOutputUri(id, uri.toString(), now())
             storage.scan(uri, name, folder)

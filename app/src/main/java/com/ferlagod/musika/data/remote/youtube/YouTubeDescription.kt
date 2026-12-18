@@ -1,5 +1,7 @@
 package com.ferlagod.musika.data.remote.youtube
 
+import com.ferlagod.musika.data.remote.HtmlEntities
+
 /**
  * Lee el álbum y el año de las descripciones que YouTube genera para las canciones de los sellos:
  *
@@ -39,6 +41,5 @@ object YouTubeDescription {
         .replace("\r", "")
         .replace(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE), "\n")
         .replace(Regex("""<[^>]+>"""), "")
-        .replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&nbsp;", " ").replace("&amp;", "&")
+        .let(HtmlEntities::decode)
 }
