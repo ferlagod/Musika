@@ -76,7 +76,10 @@ class OutputDeviceMonitor @Inject constructor(
         val name = d.productName?.toString()?.trim().orEmpty()
         val kind = kindOf(d.type)
         val key = when (kind) {
-            OutputDevice.Kind.BLUETOOTH -> "bt:" + name.ifEmpty { d.address.orEmpty() }
+            // getAddress() no existe en Android 8.0/8.1 (API 26-27): NoSuchMethodError
+            OutputDevice.Kind.BLUETOOTH -> "bt:" + name.ifEmpty {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) d.address.orEmpty() else ""
+            }
             OutputDevice.Kind.USB -> "usb:$name"
             OutputDevice.Kind.WIRED -> "wired"
             OutputDevice.Kind.SPEAKER -> "speaker"
