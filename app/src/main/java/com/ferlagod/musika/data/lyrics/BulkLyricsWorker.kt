@@ -1,5 +1,8 @@
 package com.ferlagod.musika.data.lyrics
 
+import com.ferlagod.musika.domain.model.LocalTrack
+import retrofit2.HttpException
+import java.io.IOException
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -43,20 +46,21 @@ class BulkLyricsWorker @AssistedInject constructor(
         var progress = BulkLyricsProgress(total = tracks.size)
         publish(progress)
         var consecutiveErrors = 0
+        var networkFailure = false
         for (track in tracks) {
             val outcome = try {
                 if (lyrics.rawLyrics(track) != null) {
                     BulkLyricsProgress.Outcome.ALREADY
                 } else {
-                    val result = lyrics.downloadBest(track).getOrElse { e ->
-                        Log.w(TAG_LOG, "Sin respuesta para ${track.displayName}", e)
-                        null
-                    }
+                    val fetched = fetchWithRetry(track)
                     delay(REQUEST_PAUSE_MS)
-                    when (result) {
-                        OnlineLyricsResult.SAVED_FILE, OnlineLyricsResult.SAVED_CACHE -> BulkLyricsProgress.Outcome.FOUND
-                        OnlineLyricsResult.NOT_FOUND -> BulkLyricsProgress.Outcome.NOT_FOUND
-                        null -> BulkLyricsProgress.Outcome.ERROR
+                    networkFailure = fetched is Fetch.NetworkFailed
+                    when (fetched) {
+                        is Fetch.Done -> when (fetched.result) {
+                            OnlineLyricsResult.SAVED_FILE, OnlineLyricsResult.SAVED_CACHE -> BulkLyricsProgress.Outcome.FOUND
+                            OnlineLyricsResult.NOT_FOUND -> BulkLyricsProgress.Outcome.NOT_FOUND
+                        }
+                        Fetch.NetworkFailed, Fetch.Failed -> BulkLyricsProgress.Outcome.ERROR
                     }
                 }
             } catch (e: CancellationException) {
@@ -66,7 +70,10 @@ class BulkLyricsWorker @AssistedInject constructor(
                 BulkLyricsProgress.Outcome.ERROR
             }
             progress = progress.record(outcome)
-            consecutiveErrors = if (outcome == BulkLyricsProgress.Outcome.ERROR) consecutiveErrors + 1 else 0
+            // Solo los fallos de red cuentan para parar: un archivo que no se puede guardar o una
+            // respuesta rara de una canción no significan que se haya perdido la conexión
+            consecutiveErrors = if (networkFailure) consecutiveErrors + 1 else 0
+            networkFailure = false
             publish(progress)
             // Sin red o el servicio caído: se para y se puede relanzar luego
             if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
@@ -74,6 +81,39 @@ class BulkLyricsWorker @AssistedInject constructor(
             }
         }
         return Result.success(progress.toData())
+    }
+
+    private sealed interface Fetch {
+        data class Done(val result: OnlineLyricsResult) : Fetch
+        /** Sin red, tiempo agotado, límite de peticiones o servidor caído, tras reintentar. */
+        data object NetworkFailed : Fetch
+        data object Failed : Fetch
+    }
+
+    /**
+     * Descarga con reintentos ante fallos pasajeros (corte de red, tiempo agotado, 429, 5xx), con
+     * esperas crecientes; ante un límite de peticiones se espera más. Antes un mal momento de la
+     * red o de LRCLIB sumaba errores hasta parar el lote entero.
+     */
+    private suspend fun fetchWithRetry(track: LocalTrack): Fetch {
+        var wait = FIRST_RETRY_MS
+        for (attempt in 1..ATTEMPTS) {
+            val result = lyrics.downloadBest(track)
+            result.getOrNull()?.let { return Fetch.Done(it) }
+            val e = result.exceptionOrNull()
+            val transient = e is IOException || (e is HttpException && (e.code() == 429 || e.code() >= 500))
+            if (!transient) {
+                Log.w(TAG_LOG, "Error con ${track.displayName}", e)
+                return Fetch.Failed
+            }
+            if (attempt == ATTEMPTS) {
+                Log.w(TAG_LOG, "Sin respuesta para ${track.displayName} tras $ATTEMPTS intentos", e)
+                return Fetch.NetworkFailed
+            }
+            delay(if (e is HttpException && e.code() == 429) RATE_LIMIT_WAIT_MS else wait)
+            wait *= 3
+        }
+        return Fetch.NetworkFailed
     }
 
     private suspend fun publish(progress: BulkLyricsProgress) {
@@ -112,6 +152,9 @@ class BulkLyricsWorker @AssistedInject constructor(
         private const val REQUEST_PAUSE_MS = 250L
         private const val NOTIFY_EVERY = 5
         private const val MAX_CONSECUTIVE_ERRORS = 8
+        private const val ATTEMPTS = 3
+        private const val FIRST_RETRY_MS = 2_000L
+        private const val RATE_LIMIT_WAIT_MS = 30_000L
 
         private fun BulkLyricsProgress.toData(stoppedOffline: Boolean = false) = workDataOf(
             KEY_TOTAL to total, KEY_DONE to done, KEY_FOUND to found,

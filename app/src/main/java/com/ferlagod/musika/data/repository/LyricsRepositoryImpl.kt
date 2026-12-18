@@ -136,11 +136,17 @@ class LyricsRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Firma exacta en LRCLIB; null si no existe (404). */
+    /**
+     * Firma exacta en LRCLIB; null si no existe (404). Si no la tiene guardada, LRCLIB la busca en
+     * otras fuentes y puede tardar más que el tiempo de espera: entonces también null, y se sigue
+     * con la búsqueda normal en vez de dar la canción por fallida.
+     */
     private suspend fun exact(q: LyricsQuery): LyricsCandidate? = try {
         lrclib.get(q.title, q.artist, q.album, (q.durationMs / 1000).takeIf { it > 0 }).toCandidate()
     } catch (e: HttpException) {
-        if (e.code() == 404) null else throw e
+        if (e.code() == 404 || e.code() >= 500) null else throw e
+    } catch (e: java.io.InterruptedIOException) {
+        null // tiempo agotado
     }
 
     private inline fun <T> catching(block: () -> T): Result<T> = try {
