@@ -36,9 +36,11 @@ object PlayerWidgetSync {
     private val LIKED = booleanPreferencesKey("liked")
     private val ART = stringPreferencesKey("art")
 
-    /** Última instantánea publicada en este proceso: la usa un widget recién añadido. */
+    /**
+     * Última instantánea del reproductor en este proceso, aunque no hubiera widgets: la usa un
+     * widget recién añadido para mostrar ya la canción actual.
+     */
     @Volatile var last: WidgetSnapshot? = null
-        private set
 
     suspend fun push(context: Context, snapshot: WidgetSnapshot) {
         last = snapshot

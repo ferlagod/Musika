@@ -63,7 +63,12 @@ class WidgetUpdater @Inject constructor(
                     // Un fallo al pintar los widgets nunca debe tumbar el servicio (ni la música)
                     try {
                         withContext(Dispatchers.Default) {
-                            if (PlayerWidgetSync.hasWidgets(context)) PlayerWidgetSync.push(context, snapshot)
+                            if (PlayerWidgetSync.hasWidgets(context)) {
+                                PlayerWidgetSync.push(context, snapshot)
+                            } else {
+                                // Sin widgets se guarda igual: uno recién colocado muestra ya la canción actual
+                                PlayerWidgetSync.last = snapshot
+                            }
                         }
                     } catch (e: CancellationException) {
                         throw e
