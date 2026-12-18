@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -352,7 +353,7 @@ private fun MainScaffold(appVm: AppViewModel) {
     // «No me gusta» pulsado fuera de la app (bloqueo, Android Auto): con la app ya a la vista se
     // borran los archivos que necesitan la confirmación del sistema
     val pendingDeletions by appVm.pendingDeletions.collectAsStateWithLifecycle()
-    var deletionInFlight by remember { mutableStateOf(false) }
+    var deletionInFlight by rememberSaveable { mutableStateOf(false) }
     val deletionScope = rememberCoroutineScope()
     val deletionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         // Hasta procesar el resultado no se vuelve a mirar la lista: si no, se pediría otra vez
