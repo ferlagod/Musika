@@ -3,6 +3,7 @@ package com.ferlagod.musika.playback
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import android.os.Looper
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -87,8 +88,17 @@ class MediaControllerPlaybackController @Inject constructor(
         }
     }
 
+    /**
+     * MediaController solo admite llamadas desde el hilo principal. Los widgets (y cualquier otro
+     * llamador en segundo plano) llegan desde otro hilo: ahí se pasa al principal.
+     */
     private fun withController(block: (MediaController) -> Unit) {
-        controller?.let(block) ?: appScope.launch(Dispatchers.Main) { awaitController()?.let(block) }
+        val c = controller
+        if (c != null && Looper.myLooper() == Looper.getMainLooper()) {
+            block(c)
+        } else {
+            appScope.launch(Dispatchers.Main) { awaitController()?.let(block) }
+        }
     }
 
     /**
