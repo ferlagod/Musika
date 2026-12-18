@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
@@ -220,14 +221,14 @@ fun SettingsScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val backupBusy by vm.backupBusy.collectAsStateWithLifecycle()
     val bulkLyricsState by vm.bulkLyricsState.collectAsStateWithLifecycle()
-    var confirmBulkLyrics by remember { mutableStateOf(false) }
+    var confirmBulkLyrics by rememberSaveable { mutableStateOf(false) }
     val bulkTagsState by vm.bulkTagsState.collectAsStateWithLifecycle()
     val bulkTagsNotFoundCount by vm.bulkTagsNotFoundCount.collectAsStateWithLifecycle()
     val damagedCount by vm.damagedCount.collectAsStateWithLifecycle()
-    var confirmBulkTags by remember { mutableStateOf(false) }
+    var confirmBulkTags by rememberSaveable { mutableStateOf(false) }
     var pendingTagsAction by remember { mutableStateOf(TagsAction.START) }
     val restoreReport by vm.restoreReport.collectAsStateWithLifecycle()
-    var confirmRestoreUri by remember { mutableStateOf<String?>(null) }
+    var confirmRestoreUri by rememberSaveable { mutableStateOf<String?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let { vm.exportBackup(it.toString()) }
     }

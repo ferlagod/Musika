@@ -53,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +91,7 @@ fun TagEditorScreen(onBack: () -> Unit, vm: TagEditorViewModel = hiltViewModel()
     val lookup by vm.lookup.collectAsStateWithLifecycle()
     val downloadingCover by vm.downloadingCover.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf<MetadataSuggestion?>(null) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     val writeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         vm.onWriteAccessResult(it.resultCode == Activity.RESULT_OK)

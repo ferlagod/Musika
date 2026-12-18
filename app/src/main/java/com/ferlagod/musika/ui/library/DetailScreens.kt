@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.filled.Delete
@@ -449,7 +450,7 @@ private fun entriesOf(tracks: List<LocalTrack>): List<PlaylistEntry> {
 fun PlaylistScreen(nav: LibraryNav, onBack: () -> Unit, vm: PlaylistViewModel = hiltViewModel()) {
     val playlist by vm.playlist.collectAsStateWithLifecycle()
     val current by vm.currentTrackId.collectAsStateWithLifecycle()
-    var confirmDelete by remember { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()

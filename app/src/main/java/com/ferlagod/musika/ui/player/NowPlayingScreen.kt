@@ -208,7 +208,7 @@ fun NowPlayingScreen(
     var showQueue by rememberSaveable { mutableStateOf(false) }
     var showSpeed by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
-    var confirmDislike by remember { mutableStateOf(false) }
+    var confirmDislike by rememberSaveable { mutableStateOf(false) }
     val dislikeAction by vm.dislikeAction.collectAsStateWithLifecycle()
     val ab by vm.abRepeat.collectAsStateWithLifecycle()
     val lyricsSearching by vm.lyricsSearching.collectAsStateWithLifecycle()

@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +64,7 @@ fun LyricsEditorScreen(onBack: () -> Unit, vm: LyricsEditorViewModel = hiltViewM
     val isPlaying by vm.isPlaying.collectAsStateWithLifecycle()
     val position by vm.positionUpdates().collectAsStateWithLifecycle(0L)
     val online by vm.online.collectAsStateWithLifecycle()
-    var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var askFolder by remember { mutableStateOf(false) }
     val pickFolder = rememberFolderPicker(vm::onFolderPicked)
 
