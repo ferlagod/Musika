@@ -63,7 +63,18 @@ class MediaControllerPlaybackController @Inject constructor(
         controller ?: connectMutex.withLock {
             controller ?: try {
                 val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-                MediaController.Builder(context, token).buildAsync().await().also { c ->
+                MediaController.Builder(context, token)
+                    .setListener(object : MediaController.Listener {
+                        // El servicio se destruyó o liberó la sesión: el siguiente comando reconecta
+                        override fun onDisconnected(c: MediaController) {
+                            if (controller === c) {
+                                c.removeListener(listener)
+                                controller = null
+                                _state.value = _state.value.copy(isConnected = false, isPlaying = false, showPause = false)
+                            }
+                        }
+                    })
+                    .buildAsync().await().also { c ->
                     controller = c
                     c.addListener(listener)
                     updateState(c)
