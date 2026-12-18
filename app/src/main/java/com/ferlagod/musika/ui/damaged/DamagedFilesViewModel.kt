@@ -82,12 +82,20 @@ class DamagedFilesViewModel @Inject constructor(
         val tracks = selectedTracks()
         if (tracks.isEmpty()) return
         pending = tracks
-        val request = access.trashRequest(tracks)
-        if (request != null) {
-            viewModelScope.launch { _events.send(DamagedFilesEvent.RequestAccess(request)) }
-        } else {
-            _confirmLegacy.value = true
-        }
+        deletedSoFar = 0
+        if (!requestNextBatch()) _confirmLegacy.value = true
+    }
+
+    /** Lote enviado al diálogo del sistema (Android 11+). */
+    private var batch: List<LocalTrack> = emptyList()
+
+    /** Pide enviar a la papelera el siguiente lote; false si no hay papelera (Android 10 o anterior). */
+    private fun requestNextBatch(): Boolean {
+        val next = pending.take(MediaWriteAccess.MAX_BATCH)
+        val request = access.trashRequest(next) ?: return false
+        batch = next
+        viewModelScope.launch { _events.send(DamagedFilesEvent.RequestAccess(request)) }
+        return true
     }
 
     fun dismissLegacyConfirm() {
@@ -106,13 +114,19 @@ class DamagedFilesViewModel @Inject constructor(
     fun onAccessResult(granted: Boolean) {
         if (!granted) {
             pending = emptyList()
+            // Lotes anteriores ya aceptados: se refresca y se informa de lo enviado a la papelera
+            if (deletedSoFar > 0) viewModelScope.launch { finish(deletedSoFar); deletedSoFar = 0 }
             return
         }
         viewModelScope.launch {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // El sistema ya los ha enviado a la papelera al aceptar
-                deletedIds += pending.map { it.id }
-                finish(pending.size)
+                // El sistema ya ha enviado el lote a la papelera al aceptar: siguiente lote, si queda
+                deletedIds += batch.map { it.id }
+                deletedSoFar += batch.size
+                pending = pending.drop(batch.size)
+                if (pending.isNotEmpty() && requestNextBatch()) return@launch
+                finish(deletedSoFar)
+                deletedSoFar = 0
             } else {
                 deleteRemaining()
             }

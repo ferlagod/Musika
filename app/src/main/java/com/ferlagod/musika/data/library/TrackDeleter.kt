@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
 import com.ferlagod.musika.core.di.IoDispatcher
+import com.ferlagod.musika.data.local.file.MediaWriteAccess
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -81,16 +82,18 @@ class TrackDeleter @Inject constructor(
             pending.remove(ids - remaining.toSet())
         }
         if (remaining.isEmpty()) return null
+        // Un lote por diálogo: al procesar el resultado, la app vuelve a pedir lo que quede
+        val batch = remaining.take(MediaWriteAccess.MAX_BATCH)
         return when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
                 try {
                     // En Android 11+ se envía a la papelera (recuperable durante 30 días) en vez de borrar sin vuelta atrás
-                    MediaStore.createTrashRequest(context.contentResolver, remaining.map(::uriOf), true).intentSender
-                        .also { requested = remaining.toSet() }
+                    MediaStore.createTrashRequest(context.contentResolver, batch.map(::uriOf), true).intentSender
+                        .also { requested = batch.toSet() }
                 } catch (e: Exception) {
                     try {
-                        MediaStore.createDeleteRequest(context.contentResolver, remaining.map(::uriOf)).intentSender
-                            .also { requested = remaining.toSet() }
+                        MediaStore.createDeleteRequest(context.contentResolver, batch.map(::uriOf)).intentSender
+                            .also { requested = batch.toSet() }
                     } catch (e2: IllegalArgumentException) {
                         Log.w(TAG, "No se pudo pedir el borrado", e2)
                         null
@@ -125,7 +128,9 @@ class TrackDeleter @Inject constructor(
             }
             return true
         }
-        pending.remove(ids.ifEmpty { pending.ids.first() })
+        // Rechazado: se renuncia a todas las pendientes, no solo al lote mostrado (si no, saldría
+        // otro diálogo con el resto justo después de decir que no)
+        pending.remove(pending.ids.first())
         return false
     }
 

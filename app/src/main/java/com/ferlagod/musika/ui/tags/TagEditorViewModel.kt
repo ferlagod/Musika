@@ -242,7 +242,8 @@ class TagEditorViewModel @Inject constructor(
     /** Respuesta del diálogo de permiso (MediaStore o el permiso clásico). */
     fun onWriteAccessResult(granted: Boolean) {
         if (granted) {
-            viewModelScope.launch { writeRemaining() }
+            // Si quedan archivos sin permiso (selecciones de más de un lote), se pide el siguiente
+            requestAccessOrWrite()
         } else {
             pendingEdit = null
             messages.post(R.string.msg_tags_no_permission)

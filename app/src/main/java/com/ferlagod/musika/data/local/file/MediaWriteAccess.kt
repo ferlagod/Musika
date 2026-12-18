@@ -34,7 +34,8 @@ class MediaWriteAccess @Inject constructor(
             ) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isEmpty()) return null
-        return MediaStore.createWriteRequest(context.contentResolver, missing).intentSender
+        // Por lotes: al aceptar, quien llama vuelve a pedir y aquí ya solo salen las que faltan
+        return MediaStore.createWriteRequest(context.contentResolver, missing.take(MAX_BATCH)).intentSender
     }
 
     /**
@@ -66,4 +67,12 @@ class MediaWriteAccess @Inject constructor(
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED
+
+    companion object {
+        /**
+         * Archivos por diálogo del sistema. Las URIs viajan por Binder dentro del PendingIntent:
+         * con miles de golpe se supera su límite de tamaño y la petición falla.
+         */
+        const val MAX_BATCH = 500
+    }
 }

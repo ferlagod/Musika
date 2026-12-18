@@ -101,12 +101,20 @@ class DuplicatesViewModel @Inject constructor(
         val tracks = groups.value.orEmpty().flatMap { it.tracks }.filter { it.id in ids }
         if (tracks.isEmpty()) return
         pending = tracks
-        val request = access.deleteRequest(tracks)
-        if (request != null) {
-            viewModelScope.launch { _events.send(DuplicatesEvent.RequestDelete(request)) }
-        } else {
-            _confirmLegacy.value = true
-        }
+        deletedSoFar = 0
+        if (!requestNextBatch()) _confirmLegacy.value = true
+    }
+
+    /** Tamaño del lote enviado al diálogo del sistema (Android 11+). */
+    private var batchSize = 0
+
+    /** Pide el borrado del siguiente lote; false si no hay diálogo del sistema (Android 10 o anterior). */
+    private fun requestNextBatch(): Boolean {
+        val batch = pending.take(MediaWriteAccess.MAX_BATCH)
+        val request = access.deleteRequest(batch) ?: return false
+        batchSize = batch.size
+        viewModelScope.launch { _events.send(DuplicatesEvent.RequestDelete(request)) }
+        return true
     }
 
     fun dismissLegacyConfirm() {
@@ -126,12 +134,18 @@ class DuplicatesViewModel @Inject constructor(
     fun onAccessResult(granted: Boolean) {
         if (!granted) {
             pending = emptyList()
+            // Lotes anteriores ya aceptados: se refresca y se informa de lo borrado
+            if (deletedSoFar > 0) viewModelScope.launch { finish(deletedSoFar); deletedSoFar = 0 }
             return
         }
         viewModelScope.launch {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // El sistema ya ha borrado los archivos al aceptar.
-                finish(pending.size)
+                // El sistema ya ha borrado el lote al aceptar: se sigue con el siguiente, si queda
+                deletedSoFar += batchSize
+                pending = pending.drop(batchSize)
+                if (pending.isNotEmpty() && requestNextBatch()) return@launch
+                finish(deletedSoFar)
+                deletedSoFar = 0
             } else {
                 deleteRemaining()
             }
