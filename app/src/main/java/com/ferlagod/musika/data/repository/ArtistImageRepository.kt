@@ -50,7 +50,8 @@ class ArtistImageRepository @Inject constructor(
         val now = System.currentTimeMillis()
         dao.get(key)?.let { row ->
             val maxAge = if (row.url != null) FOUND_TTL else MISSING_TTL
-            if (now - row.fetchedAtEpochMs < maxAge) {
+            // Las guardadas antes de exigir que el canal coincida pueden ser de otro artista: se rehacen
+            if (now - row.fetchedAtEpochMs < maxAge && row.fetchedAtEpochMs >= STRICT_MATCH_SINCE) {
                 memory[key] = Result(row.url)
                 return row.url
             }
@@ -65,5 +66,7 @@ class ArtistImageRepository @Inject constructor(
     private companion object {
         const val FOUND_TTL = 60L * 24 * 60 * 60 * 1000
         const val MISSING_TTL = 7L * 24 * 60 * 60 * 1000
+        /** 2026-12-21 15:00 UTC: desde aquí solo se acepta la foto de un canal con el mismo nombre que el artista. */
+        const val STRICT_MATCH_SINCE = 1797865200000L
     }
 }

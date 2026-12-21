@@ -64,6 +64,16 @@ class MusicMatchingTest {
         assertEquals(1f, merged.first().score)
     }
 
+    @Test
+    fun `la foto solo se toma de un canal que es el artista`() {
+        assertNull(MusicMatching.matchingArtistChannel("Rhapsody", listOf("Rapsody", "Rhapsody of Fire")))
+        assertEquals(1, MusicMatching.matchingArtistChannel("Rhapsody", listOf("Rapsody", "Rhapsody")))
+        assertEquals(0, MusicMatching.matchingArtistChannel("Saratoga", listOf("SaratogaVEVO")))
+        assertEquals(0, MusicMatching.matchingArtistChannel("Fito & Fitipaldis", listOf("Fito y Fitipaldis - Topic")))
+        assertEquals(0, MusicMatching.matchingArtistChannel("Barón Rojo", listOf("Baron Rojo")))
+        assertNull(MusicMatching.matchingArtistChannel("Queen", listOf("Queen Naija")))
+    }
+
     private fun remote(title: String, artist: String, ms: Long, url: String) =
         RemoteTrack(title = title, artist = artist, durationMs = ms, sourceUrl = url)
 

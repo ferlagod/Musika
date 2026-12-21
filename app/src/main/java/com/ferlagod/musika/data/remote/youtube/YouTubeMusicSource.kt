@@ -134,9 +134,8 @@ class YouTubeMusicSource @Inject constructor(
         val extractor = ServiceList.YouTube.getSearchExtractor(name, listOf(YoutubeSearchQueryHandlerFactory.MUSIC_ARTISTS), "")
         extractor.fetchPage()
         val channels = extractor.initialPage.items.filterIsInstance<ChannelInfoItem>()
-        val wanted = com.ferlagod.musika.data.discover.MusicMatching.normalize(name)
-        val match = channels.firstOrNull { com.ferlagod.musika.data.discover.MusicMatching.normalize(it.name) == wanted }
-            ?: channels.firstOrNull()
+        val match = com.ferlagod.musika.data.discover.MusicMatching.matchingArtistChannel(name, channels.map { it.name })
+            ?.let(channels::get)
         bestImage(match?.thumbnails)
     }
 

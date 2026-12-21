@@ -33,6 +33,20 @@ object MusicMatching {
     fun looseArtistKey(name: String): String =
         normalize(name).split(' ').filter { it.isNotEmpty() && it !in looseNoise }.joinToString("")
 
+    /**
+     * Índice del canal de YouTube Music que es de verdad el artista [wanted]: mismo nombre, o el mismo
+     * salvo acentos, conectores y coletillas de canal («SaratogaVEVO», «Fito y Fitipaldis - Topic»).
+     * Si ninguno coincide, `null`: es mejor no poner foto que poner la de otro artista que se llama
+     * parecido (buscar «Rhapsody» devuelve primero a «Rapsody»).
+     */
+    fun matchingArtistChannel(wanted: String, channels: List<String>): Int? {
+        val exact = normalize(wanted)
+        if (exact.isEmpty()) return null
+        channels.indexOfFirst { normalize(it) == exact }.takeIf { it >= 0 }?.let { return it }
+        val loose = looseArtistKey(wanted).ifEmpty { return null }
+        return channels.indexOfFirst { looseArtistKey(it).removeSuffix("vevo") == loose }.takeIf { it >= 0 }
+    }
+
     /** Título sin «(Remastered 2011)», «- Live», «feat. X»...: la canción «base». */
     fun baseTitle(title: String): String {
         val lower = title.lowercase()
