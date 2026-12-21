@@ -95,6 +95,8 @@ data class GenreDiscovery(
     val genre: String,
     val playlists: List<DiscoveredItem.Playlist>,
     val tracks: List<RemoteTrack>,
+    /** Artistas destacados del género que no tienes. */
+    val artists: List<String> = emptyList(),
 )
 
 /**

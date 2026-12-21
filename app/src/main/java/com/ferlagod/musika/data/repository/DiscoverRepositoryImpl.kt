@@ -29,6 +29,7 @@ import com.ferlagod.musika.data.remote.LastFmException
 import com.ferlagod.musika.data.remote.ListenBrainzLabsApi
 import com.ferlagod.musika.data.remote.MusicBrainzApi
 import com.ferlagod.musika.data.remote.youtube.YouTubeMusicSource
+import com.ferlagod.musika.domain.model.ArtistNames
 import com.ferlagod.musika.domain.model.DiscoveredItem
 import com.ferlagod.musika.domain.model.DiscoverySource
 import com.ferlagod.musika.domain.model.GenreDiscovery
@@ -335,12 +336,14 @@ class DiscoverRepositoryImpl @Inject constructor(
                     )
                 }
 
-                val (genreRows, releaseRows) = coroutineScope {
+                val (genreRows, releaseRows, genreArtists) = coroutineScope {
                     val genres = async { genrePlaylists(topGenres, now) }
                     val releases = async { newReleaseRows(taste, tracks, now) }
-                    genres.await() to releases.await()
+                    val recommended = merged.mapTo(HashSet()) { MusicMatching.normalize(it.name) }
+                    val byGenre = async { genreArtistRows(topGenres, key, { isKnown(it) || MusicMatching.normalize(it) in recommended }, now) }
+                    Triple(genres.await(), releases.await(), byGenre.await())
                 }
-                val rows = artistRows + mixRows + trackRows + genreRows + releaseRows
+                val rows = artistRows + mixRows + trackRows + genreRows + releaseRows + genreArtists
                 if (rows.isEmpty() && (seeds.isNotEmpty() || topGenres.isNotEmpty())) {
                     throw java.io.IOException("Sin respuesta del servicio de recomendaciones")
                 }
@@ -362,13 +365,17 @@ class DiscoverRepositoryImpl @Inject constructor(
 
         runCatchingNonCancel {
             val index = MusicMatching.LibraryIndex(library.getAllTracks())
+            val hidden = hiddenFilter(feedback.observeAll().first())
+            val isKnown: (String) -> Boolean = { index.ownsArtist(it) || hidden.isHiddenArtist(it) }
             genreCache[key]?.let { cached ->
-                return@runCatchingNonCancel cached.copy(tracks = cached.tracks.map(index::mark))
+                return@runCatchingNonCancel cached.copy(tracks = cached.tracks.map(index::mark), artists = cached.artists.filterNot(isKnown))
             }
-            val (playlists, songs) = coroutineScope {
+            val apiKey = settings.settings.first().lastFmApiKey
+            val (playlists, songs, tagArtists) = coroutineScope {
                 val pl = async { runCatchingNonCancel { youtube.searchPlaylists("$clean music", limit = 8) }.getOrDefault(emptyList()) }
                 val tr = async { runCatchingNonCancel { youtube.searchSongs("$clean music", limit = 25) }.getOrDefault(emptyList()) }
-                pl.await() to tr.await()
+                val ar = async { apiKey?.let { k -> runCatchingNonCancel { genreArtistsFromLastFm(clean, k) }.getOrNull() }.orEmpty() }
+                Triple(pl.await(), tr.await(), ar.await())
             }
             val mappedPlaylists = playlists.mapIndexed { i, p ->
                 DiscoveredItem.Playlist(
@@ -387,11 +394,56 @@ class DiscoverRepositoryImpl @Inject constructor(
                 .distinctBy { MusicMatching.trackKey(it.title, it.artist) }
                 .map(index::mark)
                 .sortedBy { it.isOwned } // primero las canciones nuevas que no tienes en tu biblioteca
-            val result = GenreDiscovery(clean, mappedPlaylists, marked)
+            // Con Last.fm, los artistas más escuchados con esa etiqueta; si no, los de las canciones del género
+            val artists = tagArtists.ifEmpty { songs.map { ArtistNames.split(it.artist).first() } }
+                .filterNot { isKnown(it) || MusicMatching.normalize(it).isEmpty() }
+                .distinctBy { MusicMatching.normalize(it) }
+                .take(GENRE_ARTISTS)
+            val result = GenreDiscovery(clean, mappedPlaylists, marked, artists)
             if (mappedPlaylists.isNotEmpty() || marked.isNotEmpty()) {
                 genreCache[key] = result
             }
             result
+        }
+    }
+
+    /** Artistas más escuchados con la etiqueta [genre] en Last.fm (sus etiquetas van en minúsculas). */
+    private suspend fun genreArtistsFromLastFm(genre: String, apiKey: String): List<String> {
+        val response = lastFmCall { lastFm.tagTopArtists(genre.lowercase(), apiKey) }
+        response.error?.let { throw LastFmException(it, response.message) }
+        return response.topArtists?.artist.orEmpty().map { it.name }
+    }
+
+    /**
+     * Artistas destacados de tus géneros principales que no tienes (solo con clave de Last.fm: sin
+     * ella no hay una fuente fiable de popularidad por género).
+     */
+    private suspend fun genreArtistRows(genres: List<String>, apiKey: String?, isKnown: (String) -> Boolean, now: Long): List<DiscoveredItemEntity> {
+        if (apiKey == null) return emptyList()
+        return coroutineScope {
+            genres.mapIndexed { gi, genre ->
+                async {
+                    runCatchingNonCancel { genreArtistsFromLastFm(genre, apiKey) }.getOrDefault(emptyList())
+                        .filterNot(isKnown)
+                        .take(GENRE_ARTISTS)
+                        .mapIndexed { i, name ->
+                            DiscoveredItemEntity(
+                                key = "lastfm:genre_artist:${MusicMatching.normalize(genre)}:${MusicMatching.normalize(name)}",
+                                type = DiscoveredItemType.ARTIST,
+                                source = DiscoverySource.LASTFM,
+                                reasonType = ReasonType.POPULAR_IN_GENRE,
+                                reasonSeed = genre,
+                                title = name,
+                                subtitle = null, album = null, year = null, trackCount = null, durationMs = null,
+                                artworkUrl = null, externalId = null, isrc = null, url = null, tags = null,
+                                localTrackId = null,
+                                // Por debajo de los parecidos a tus artistas: estos son más genéricos
+                                score = 0.5f - gi * 0.05f - i * 0.01f,
+                                fetchedAtEpochMs = now,
+                            )
+                        }
+                }
+            }.awaitAll().flatten()
         }
     }
 
@@ -599,6 +651,7 @@ class DiscoverRepositoryImpl @Inject constructor(
         const val RELEASE_ARTISTS = 30
         const val RELEASE_WINDOW_DAYS = 120L
         const val MAX_RELEASES = 20
+        const val GENRE_ARTISTS = 12
         const val RADIO_TRACKS = 50
         const val RETRY_DELAY_MS = 1_500L
         const val TAG = "DiscoverRepository"

@@ -21,10 +21,25 @@ interface LastFmApi {
         @Query("limit") limit: Int = 25,
     ): LfTopTracksResponse
 
+    /** Artistas más escuchados con una etiqueta (género) en Last.fm. */
+    @GET("2.0/?method=tag.gettopartists&format=json")
+    suspend fun tagTopArtists(
+        @Query("tag") tag: String,
+        @Query("api_key") apiKey: String,
+        @Query("limit") limit: Int = 50,
+    ): LfTagTopArtistsResponse
+
     companion object {
         const val BASE_URL = "https://ws.audioscrobbler.com/"
     }
 }
+
+@Serializable
+data class LfTagTopArtistsResponse(
+    @SerialName("topartists") val topArtists: LfArtistList? = null,
+    val error: Int? = null,
+    val message: String? = null,
+)
 
 @Serializable
 data class LfSimilarResponse(

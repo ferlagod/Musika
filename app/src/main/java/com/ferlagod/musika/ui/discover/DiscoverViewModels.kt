@@ -187,7 +187,8 @@ fun discoverErrorRes(e: Throwable?): Int = when {
     else -> R.string.discover_error_generic
 }
 
-data class RecommendationGroup(val seed: String, val artists: List<DiscoveredItem.Artist>, val fromLikes: Boolean)
+/** Artistas con el mismo motivo: parecidos a [seed] o, si [byGenre], destacados del género [seed]. */
+data class RecommendationGroup(val seed: String, val artists: List<DiscoveredItem.Artist>, val fromLikes: Boolean, val byGenre: Boolean = false)
 
 data class GenrePlaylistGroup(val genre: String, val playlists: List<DiscoveredItem.Playlist>)
 
@@ -262,9 +263,14 @@ class DiscoverViewModel @Inject constructor(
     val groups: StateFlow<List<RecommendationGroup>> = discover.observeRecommendations()
         .map { items ->
             items.filterIsInstance<DiscoveredItem.Artist>()
-                .groupBy { it.reason.seed }
-                .map { (seed, artists) ->
-                    RecommendationGroup(seed, artists.take(MAX_PER_GROUP), artists.first().reason is RecommendationReason.SimilarToLiked)
+                .groupBy { (it.reason is RecommendationReason.PopularInGenre) to it.reason.seed }
+                .map { (group, artists) ->
+                    RecommendationGroup(
+                        seed = group.second,
+                        artists = artists.take(MAX_PER_GROUP),
+                        fromLikes = artists.first().reason is RecommendationReason.SimilarToLiked,
+                        byGenre = group.first,
+                    )
                 }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

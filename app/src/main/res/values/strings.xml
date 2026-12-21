@@ -287,6 +287,8 @@
     <string name="discover_hide_release">Ocultar este disco</string>
     <string name="discover_release_album">Álbum</string>
     <string name="discover_release_single">Sencillo</string>
+    <string name="discover_genre_artists_overline">Lo más escuchado de</string>
+    <string name="discover_genre_artists">Artistas de %1$s</string>
     <plurals name="discover_hidden_count">
         <item quantity="one">%1$d recomendación oculta</item>
         <item quantity="other">%1$d recomendaciones ocultas</item>

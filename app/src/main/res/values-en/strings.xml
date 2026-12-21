@@ -286,6 +286,8 @@
     <string name="discover_hide_release">Hide this release</string>
     <string name="discover_release_album">Album</string>
     <string name="discover_release_single">Single</string>
+    <string name="discover_genre_artists_overline">Most played in</string>
+    <string name="discover_genre_artists">%1$s artists</string>
     <plurals name="discover_hidden_count">
         <item quantity="one">%1$d hidden recommendation</item>
         <item quantity="other">%1$d hidden recommendations</item>

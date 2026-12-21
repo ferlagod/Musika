@@ -196,6 +196,7 @@ fun DiscoverScreen(
                         onDownload = { requestDownload(it, null) },
                         onPlayLocal = vm::playLocal,
                         onOpenPlaylist = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl, false) },
+                        onOpenArtist = { onOpenArtist(it, null) },
                         onRetry = vm::retryGenre,
                     )
                 } else {
@@ -403,6 +404,7 @@ private fun GenreExploreContent(
     onDownload: (List<RemoteTrack>) -> Unit,
     onPlayLocal: (Long) -> Unit,
     onOpenPlaylist: (DiscoveredItem.Playlist) -> Unit,
+    onOpenArtist: (String) -> Unit,
     onRetry: () -> Unit,
 ) {
     when (state) {
@@ -425,6 +427,14 @@ private fun GenreExploreContent(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 items(d.playlists, key = { it.key }) { pl -> MixCard(pl) { onOpenPlaylist(pl) } }
+                            }
+                        }
+                    }
+                    if (d.artists.isNotEmpty()) {
+                        item(key = "genre_artists") {
+                            SectionHeader(stringResource(R.string.discover_genre_artists, d.genre), Modifier.padding(top = 16.dp))
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                items(d.artists, key = { it.lowercase() }) { name -> NameArtistCard(name) { onOpenArtist(name) } }
                             }
                         }
                     }
@@ -552,14 +562,20 @@ private fun Recommendations(
                     items(gp.playlists, key = { it.key }) { pl -> MixCard(pl, onHide = { hide.item(pl) }) { onOpenMix(pl) } }
                 }
             }
-            items(groups, key = { it.seed }) { g ->
+            items(groups, key = { (if (it.byGenre) "genre_artists_" else "seed_") + it.seed }) { g ->
                 SectionHeader(
                     title = g.seed,
-                    overline = stringResource(if (g.fromLikes) R.string.discover_because_liked_overline else R.string.discover_because_overline),
+                    overline = stringResource(
+                        when {
+                            g.byGenre -> R.string.discover_genre_artists_overline
+                            g.fromLikes -> R.string.discover_because_liked_overline
+                            else -> R.string.discover_because_overline
+                        },
+                    ),
                     modifier = Modifier.padding(top = 16.dp),
                 )
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(g.artists, key = { it.key }) { a -> ArtistCard(a, onHide = { hide.artist(a.name) }) { onOpenArtist(a, g.seed) } }
+                    items(g.artists, key = { it.key }) { a -> ArtistCard(a, onHide = { hide.artist(a.name) }) { onOpenArtist(a, if (g.byGenre) null else g.seed) } }
                 }
             }
             item {
@@ -614,6 +630,21 @@ private fun ArtistCard(artist: DiscoveredItem.Artist, onHide: (() -> Unit)? = nu
 }
 
 private const val NEW_TRACKS_PREVIEW = 8
+
+@Composable
+private fun NameArtistCard(name: String, onClick: () -> Unit) {
+    Column(
+        Modifier.width(128.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ArtistAvatar(name, 120.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2,
+            textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
 
 /** Disco nuevo de un artista que escuchas: portada, título, artista y «Álbum · 3 nov». */
 @OptIn(ExperimentalFoundationApi::class)
