@@ -10,6 +10,9 @@ import java.time.temporal.TemporalAdjusters
 /** Una escucha registrada en el historial. */
 data class PlayEvent(val trackId: Long, val playedAtEpochMs: Long, val listenedMs: Long)
 
+/** Escuchas de siempre de una pista y cuándo sonó por última vez. */
+data class TrackPlayStats(val plays: Int, val lastPlayedAtEpochMs: Long)
+
 /** Una canción saltada a los pocos segundos de empezar. */
 data class SkipEvent(val trackId: Long, val skippedAtEpochMs: Long)
 

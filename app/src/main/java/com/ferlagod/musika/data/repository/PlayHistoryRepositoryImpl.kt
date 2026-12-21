@@ -27,6 +27,9 @@ class PlayHistoryRepositoryImpl @Inject constructor(
     override suspend fun skipsSince(sinceEpochMs: Long): List<SkipEvent> =
         skips.since(sinceEpochMs).map { SkipEvent(it.trackId, it.skippedAt) }
 
+    override suspend fun trackStats(): Map<Long, com.ferlagod.musika.domain.stats.TrackPlayStats> =
+        dao.trackStats().associate { it.trackId to com.ferlagod.musika.domain.stats.TrackPlayStats(it.plays, it.lastPlayed) }
+
     override suspend fun eventsSince(sinceEpochMs: Long): List<PlayEvent> =
         dao.eventsSince(sinceEpochMs).map { PlayEvent(it.trackId, it.playedAt, it.listenedMs) }
 

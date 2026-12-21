@@ -88,8 +88,8 @@ class HomeViewModel @Inject constructor(
      * Reproducciones por pista (de siempre). Se vuelve a leer cada vez que cambia el historial
      * reciente, es decir, al escuchar algo nuevo.
      */
-    private val playCounts: Flow<Map<Long, Int>> = history.observeRecentTrackIds(1)
-        .mapLatest { history.playCountsSince(0) }
+    private val playStats: Flow<Map<Long, com.ferlagod.musika.domain.stats.TrackPlayStats>> = history.observeRecentTrackIds(1)
+        .mapLatest { history.trackStats() }
 
     private val counts: Flow<HomeCounts> = combine(
         favorites.observeLikedIds(),
@@ -135,7 +135,8 @@ class HomeViewModel @Inject constructor(
     }.flowOn(Dispatchers.Default)
 
     /** `null` mientras carga. */
-    val state: StateFlow<HomeState?> = combine(base, playCounts, counts, allTracks) { s, plays, c, tracks ->
+    val state: StateFlow<HomeState?> = combine(base, playStats, counts, allTracks, likedIds) { s, stats, c, tracks, liked ->
+        val plays = stats.mapValues { it.value.plays }
         val byId = tracks.associateBy { it.id }
         val top = plays.entries.filter { it.value >= MIN_PLAYS }.sortedByDescending { it.value }
         // Por artista principal: así las colaboraciones suman al artista, no a «A feat. B»
@@ -144,12 +145,18 @@ class HomeViewModel @Inject constructor(
             val name = byId[id]?.artistNames?.firstOrNull() ?: continue
             artistPlays[name] = (artistPlays[name] ?: 0) + n
         }
-        // Redescubre: canciones de la biblioteca que no han sonado últimamente (barajado estable por día)
-        val recentSet = s.recentTracks.mapTo(HashSet()) { it.id }
+        // Redescubre: lo que escuchabas mucho y lleva meses sin sonar, más alguna sorpresa poco escuchada
+        // (cambia una vez al día, no en cada escucha)
         val daySeed = java.time.LocalDate.now().toEpochDay()
-        val rediscoverPool = tracks.filter { it.id !in recentSet && (plays[it.id] ?: 0) <= 1 }
-            .ifEmpty { tracks.filter { it.id !in recentSet } }
-        val rediscover = rediscoverPool.shuffled(kotlin.random.Random(daySeed)).take(REDISCOVER)
+        val rediscover = com.ferlagod.musika.data.discover.Rediscover.pick(
+            tracks = tracks,
+            stats = stats,
+            likedIds = liked,
+            recentIds = s.recentTracks.mapTo(HashSet()) { it.id },
+            now = System.currentTimeMillis(),
+            random = kotlin.random.Random(daySeed),
+            n = REDISCOVER,
+        )
 
         s.copy(
             mostPlayed = top.mapNotNull { byId[it.key] }.take(MOST_PLAYED),

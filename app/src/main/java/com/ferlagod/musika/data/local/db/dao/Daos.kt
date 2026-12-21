@@ -93,6 +93,9 @@ interface PlayEventDao {
     @Insert
     suspend fun insert(event: PlayEventEntity)
 
+    @Query("SELECT track_id AS trackId, COUNT(*) AS plays, MAX(played_at) AS lastPlayed FROM play_events GROUP BY track_id")
+    suspend fun trackStats(): List<TrackStatsRow>
+
     @Query("SELECT track_id AS trackId, COUNT(*) AS plays FROM play_events WHERE played_at >= :since GROUP BY track_id")
     suspend fun playCountsSince(since: Long): List<TrackPlayCount>
 
@@ -114,6 +117,8 @@ interface PlayEventDao {
 }
 
 data class TrackPlayCount(val trackId: Long, val plays: Int)
+
+data class TrackStatsRow(val trackId: Long, val plays: Int, val lastPlayed: Long)
 
 @Dao
 interface SkipEventDao {

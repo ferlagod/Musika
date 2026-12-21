@@ -238,6 +238,8 @@ interface PlayHistoryRepository {
     suspend fun allEvents(): List<PlayEvent>
     /** Inserta las escuchas que no estén ya (misma pista y mismo instante); devuelve cuántas añadió. */
     suspend fun insertMissing(events: List<PlayEvent>): Int
+    /** Escuchas de siempre y última escucha de cada pista que ha sonado alguna vez. */
+    suspend fun trackStats(): Map<Long, com.ferlagod.musika.domain.stats.TrackPlayStats>
     /** Reproducciones por ID de pista desde [sinceEpochMs]. */
     suspend fun playCountsSince(sinceEpochMs: Long): Map<Long, Int>
     /** IDs de las últimas [limit] pistas distintas escuchadas (para «Recientes» e Inicio/Android Auto). */
