@@ -16,6 +16,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.ferlagod.musika.domain.model.HiddenRecommendation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,6 +135,8 @@ fun DiscoverScreen(
     val active by vm.activeDownloads.collectAsStateWithLifecycle()
     val usingLastFm by vm.usingLastFm.collectAsStateWithLifecycle()
     val hasLibrary by vm.hasLibrary.collectAsStateWithLifecycle()
+    val hidden by vm.hidden.collectAsStateWithLifecycle()
+    var showHidden by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val requestDownload = rememberDownloadRequester(vm)
     // Cada vez que se vuelve a Descubrir: si han cambiado las Favoritas, se recalcula (si no, no hace nada).
@@ -208,8 +218,15 @@ fun DiscoverScreen(
                             usingLastFm = usingLastFm,
                             hasLibrary = hasLibrary,
                             onRetry = { vm.refresh(force = true) },
-                            onOpenArtist = onOpenArtist,
-                            onOpenMix = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
+                            onOpenArtist = { a, seed -> vm.opened(a); onOpenArtist(a.name, seed) },
+                            onOpenMix = { m -> vm.opened(m); onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
+                            hide = HideActions(
+                                artist = vm::hideArtist,
+                                item = vm::hideItem,
+                                track = vm::hideTrack,
+                            ),
+                            hiddenCount = hidden.size,
+                            onShowHidden = { showHidden = true },
                         )
                     }
                 }
@@ -239,6 +256,72 @@ fun DiscoverScreen(
     }
     }
     DownloadNotice(vm)
+    if (showHidden) {
+        HiddenDialog(
+            hidden = hidden,
+            onRestore = vm::unhide,
+            onRestoreAll = { vm.clearHidden(); showHidden = false },
+            onDismiss = { showHidden = false },
+        )
+    }
+}
+
+/** Acciones de «No me interesa» de la pantalla principal de Descubrir. */
+class HideActions(
+    val artist: (String) -> Unit,
+    val item: (DiscoveredItem) -> Unit,
+    val track: (RemoteTrack) -> Unit,
+)
+
+/** Menú al mantener pulsado: cada entrada es un texto y lo que hace. */
+@Composable
+private fun LongPressMenu(expanded: Boolean, onDismiss: () -> Unit, entries: List<Pair<String, () -> Unit>>) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        entries.forEach { (label, action) ->
+            DropdownMenuItem(
+                text = { Text(label) },
+                leadingIcon = { Icon(Icons.Default.VisibilityOff, null) },
+                onClick = { onDismiss(); action() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HiddenDialog(
+    hidden: List<HiddenRecommendation>,
+    onRestore: (HiddenRecommendation) -> Unit,
+    onRestoreAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.discover_hidden_title)) },
+        text = {
+            if (hidden.isEmpty()) {
+                Text(stringResource(R.string.discover_hidden_empty))
+            } else {
+                LazyColumn {
+                    items(hidden, key = { (if (it.isArtist) "a:" else "i:") + it.target }) { h ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f)) {
+                                Text(h.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    stringResource(if (h.isArtist) R.string.discover_hidden_kind_artist else R.string.discover_hidden_kind_item),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = { onRestore(h) }) { Text(stringResource(R.string.discover_hidden_restore)) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+        dismissButton = {
+            if (hidden.size > 1) TextButton(onClick = onRestoreAll) { Text(stringResource(R.string.discover_hidden_restore_all)) }
+        },
+    )
 }
 
 @Composable
@@ -375,8 +458,11 @@ private fun Recommendations(
     usingLastFm: Boolean,
     hasLibrary: Boolean,
     onRetry: () -> Unit,
-    onOpenArtist: (String, String?) -> Unit,
+    onOpenArtist: (DiscoveredItem.Artist, String?) -> Unit,
     onOpenMix: (DiscoveredItem.Playlist) -> Unit,
+    hide: HideActions,
+    hiddenCount: Int,
+    onShowHidden: () -> Unit,
 ) {
     val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty() && genrePlaylists.isEmpty()
     var showAllNew by rememberSaveable { mutableStateOf(false) }
@@ -407,7 +493,7 @@ private fun Recommendations(
                 item(key = "mixes") {
                     SectionHeader(stringResource(R.string.discover_mixes), Modifier.padding(top = 8.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(mixes, key = { it.key }) { m -> MixCard(m) { onOpenMix(m) } }
+                        items(mixes, key = { it.key }) { m -> MixCard(m, onHide = { hide.item(m) }) { onOpenMix(m) } }
                     }
                 }
             }
@@ -422,7 +508,10 @@ private fun Recommendations(
                     }
                 }
                 val shown = if (showAllNew) newTracks else newTracks.take(NEW_TRACKS_PREVIEW)
-                remoteTracks(shown, statuses, onDownload = { onDownload(listOf(it)) }, onPlayLocal = onPlayLocal)
+                remoteTracks(
+                    shown, statuses, onDownload = { onDownload(listOf(it)) }, onPlayLocal = onPlayLocal,
+                    onHide = hide.track, onHideArtist = hide.artist,
+                )
                 if (newTracks.size > NEW_TRACKS_PREVIEW) {
                     item(key = "new_more") {
                         TextButton(onClick = { showAllNew = !showAllNew }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -441,7 +530,7 @@ private fun Recommendations(
                     modifier = Modifier.padding(top = 16.dp),
                 )
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(gp.playlists, key = { it.key }) { pl -> MixCard(pl) { onOpenMix(pl) } }
+                    items(gp.playlists, key = { it.key }) { pl -> MixCard(pl, onHide = { hide.item(pl) }) { onOpenMix(pl) } }
                 }
             }
             items(groups, key = { it.seed }) { g ->
@@ -451,7 +540,7 @@ private fun Recommendations(
                     modifier = Modifier.padding(top = 16.dp),
                 )
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(g.artists, key = { it.key }) { a -> ArtistCard(a) { onOpenArtist(a.name, g.seed) } }
+                    items(g.artists, key = { it.key }) { a -> ArtistCard(a, onHide = { hide.artist(a.name) }) { onOpenArtist(a, g.seed) } }
                 }
             }
             item {
@@ -460,6 +549,13 @@ private fun Recommendations(
                         stringResource(R.string.discover_like_hint), style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
                     )
+                }
+                if (hiddenCount > 0) {
+                    TextButton(onClick = onShowHidden, modifier = Modifier.padding(start = 8.dp, top = 16.dp)) {
+                        Icon(Icons.Default.VisibilityOff, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(pluralStringResource(R.plurals.discover_hidden_count, hiddenCount, hiddenCount))
+                    }
                 }
                 Text(
                     stringResource(if (usingLastFm) R.string.discover_source_lastfm else R.string.discover_source_listenbrainz),
@@ -472,12 +568,23 @@ private fun Recommendations(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ArtistCard(artist: DiscoveredItem.Artist, onClick: () -> Unit) {
+private fun ArtistCard(artist: DiscoveredItem.Artist, onHide: (() -> Unit)? = null, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     Column(
-        Modifier.width(128.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 4.dp),
+        Modifier.width(128.dp).clip(MaterialTheme.shapes.small)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onHide?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true } },
+            )
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (onHide != null) {
+            LongPressMenu(menu, { menu = false }, listOf(stringResource(R.string.discover_hide_artist, artist.name) to onHide))
+        }
         ArtistAvatar(artist.name, 120.dp)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -490,9 +597,23 @@ private fun ArtistCard(artist: DiscoveredItem.Artist, onClick: () -> Unit) {
 private const val NEW_TRACKS_PREVIEW = 8
 
 /** Tarjeta cuadrada de un mix: carátula de la canción semilla con el nombre del mix encima. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MixCard(mix: DiscoveredItem.Playlist, onClick: () -> Unit) {
-    Column(Modifier.width(160.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick)) {
+private fun MixCard(mix: DiscoveredItem.Playlist, onHide: (() -> Unit)? = null, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Column(
+        Modifier.width(160.dp).clip(MaterialTheme.shapes.small).combinedClickable(
+            onClick = onClick,
+            onLongClick = onHide?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true } },
+        ),
+    ) {
+        if (onHide != null) {
+            val label = stringResource(
+                if (mix.reason is com.ferlagod.musika.domain.model.RecommendationReason.PopularInGenre) R.string.discover_hide_playlist else R.string.discover_hide_mix,
+            )
+            LongPressMenu(menu, { menu = false }, listOf(label to onHide))
+        }
         Box(Modifier.size(160.dp)) {
             RemoteArtwork(mix.artworkUrl, Modifier.fillMaxSize())
             Box(
@@ -555,29 +676,59 @@ fun LazyListScope.remoteTracks(
     onDownload: (RemoteTrack) -> Unit,
     onPlayLocal: (Long) -> Unit,
     numbered: Boolean = false,
+    onHide: ((RemoteTrack) -> Unit)? = null,
+    onHideArtist: ((String) -> Unit)? = null,
 ) {
     items(tracks.size, key = { i -> "${tracks[i].sourceUrl ?: tracks[i].key()}#$i" }) { i ->
         val t = tracks[i]
-        RemoteTrackRow(t, statuses[t.key()], number = if (numbered) i + 1 else null, onDownload = { onDownload(t) }, onPlayLocal = onPlayLocal)
+        RemoteTrackRow(
+            t, statuses[t.key()], number = if (numbered) i + 1 else null, onDownload = { onDownload(t) }, onPlayLocal = onPlayLocal,
+            onHide = onHide?.let { { it(t) } },
+            onHideArtist = onHideArtist?.let { { it(com.ferlagod.musika.domain.model.ArtistNames.split(t.artist).first()) } },
+        )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun RemoteTrackRow(track: RemoteTrack, status: DownloadStatus?, number: Int?, onDownload: () -> Unit, onPlayLocal: (Long) -> Unit) {
+fun RemoteTrackRow(
+    track: RemoteTrack,
+    status: DownloadStatus?,
+    number: Int?,
+    onDownload: () -> Unit,
+    onPlayLocal: (Long) -> Unit,
+    onHide: (() -> Unit)? = null,
+    onHideArtist: (() -> Unit)? = null,
+) {
     val owned = track.localTrackId
     val preview = LocalTrackPreview.current
     val previewState = preview?.state?.value
     val canPreview = preview != null && owned == null
     val previewing = canPreview && previewState?.key == track.key()
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val hasMenu = onHide != null || onHideArtist != null
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = owned != null || canPreview) {
-                if (owned != null) onPlayLocal(owned) else preview?.toggle?.invoke(track)
-            }
+            .combinedClickable(
+                enabled = owned != null || canPreview || hasMenu,
+                onClick = { if (owned != null) onPlayLocal(owned) else if (canPreview) preview?.toggle?.invoke(track) },
+                onLongClick = if (hasMenu) ({ haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true }) else null,
+            )
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (hasMenu) {
+            val artistName = com.ferlagod.musika.domain.model.ArtistNames.split(track.artist).first()
+            LongPressMenu(
+                menu, { menu = false },
+                buildList {
+                    onHide?.let { add(stringResource(R.string.discover_hide_track) to it) }
+                    onHideArtist?.let { add(stringResource(R.string.discover_hide_artist, artistName) to it) }
+                },
+            )
+        }
         val showArtwork = track.artworkUrl != null || number == null
         if (number != null) {
             Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {

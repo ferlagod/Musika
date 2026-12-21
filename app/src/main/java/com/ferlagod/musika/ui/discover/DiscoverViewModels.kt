@@ -10,6 +10,7 @@ import com.ferlagod.musika.data.discover.MusicMatching
 import com.ferlagod.musika.data.remote.LastFmException
 import com.ferlagod.musika.domain.model.DiscoveredItem
 import com.ferlagod.musika.domain.model.GenreDiscovery
+import com.ferlagod.musika.domain.model.HiddenRecommendation
 import com.ferlagod.musika.domain.model.RecommendationReason
 import com.ferlagod.musika.domain.model.DiscoverySource
 import com.ferlagod.musika.domain.model.DownloadStatus
@@ -39,6 +40,51 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
 
+/**
+ * «No me interesa» con opción de deshacer, y aviso al motor de recomendaciones de lo que te llamó
+ * la atención. Se ejecuta en el ámbito de la app: el «Deshacer» puede pulsarse tras salir de la pantalla.
+ */
+class DiscoverFeedback @Inject constructor(
+    private val discover: DiscoverRepository,
+    private val messages: UiMessages,
+    @com.ferlagod.musika.core.di.ApplicationScope private val scope: kotlinx.coroutines.CoroutineScope,
+) {
+    val hidden: Flow<List<HiddenRecommendation>> = discover.observeHidden()
+
+    fun hideArtist(name: String) {
+        scope.launch {
+            discover.hideArtist(name)
+            val target = MusicMatching.normalize(name)
+            messages.postWithAction(R.string.discover_hidden_artist, R.string.action_undo, {
+                scope.launch { discover.unhide(HiddenRecommendation(target, name, isArtist = true)) }
+            }, name)
+        }
+    }
+
+    fun hideItem(item: DiscoveredItem) {
+        scope.launch {
+            discover.hideItem(item)
+            messages.postWithAction(R.string.discover_hidden_item, R.string.action_undo, {
+                scope.launch { discover.unhide(HiddenRecommendation(item.key, "", isArtist = false)) }
+            })
+        }
+    }
+
+    fun unhide(hidden: HiddenRecommendation) {
+        scope.launch { discover.unhide(hidden) }
+    }
+
+    fun clearHidden() {
+        scope.launch { discover.clearHidden() }
+    }
+
+    fun engaged(key: String) {
+        scope.launch { discover.markEngaged(key) }
+    }
+
+    fun engaged(track: RemoteTrack) = engaged(discover.trackKey(track))
+}
+
 /** Descargas desde «Descubrir»: aviso de uso personal, estado por canción y reproducción local. */
 class DiscoverDownloads @Inject constructor(
     private val downloads: DownloadRepository,
@@ -46,6 +92,7 @@ class DiscoverDownloads @Inject constructor(
     private val playback: PlaybackController,
     private val messages: UiMessages,
     val preview: com.ferlagod.musika.data.discover.TrackPreview,
+    val feedback: DiscoverFeedback,
 ) {
     /** Último estado de descarga por canción (`artista|título` normalizados). */
     val statusByKey: Flow<Map<String, DownloadStatus>> = downloads.observeDownloads().map { list ->
@@ -60,6 +107,7 @@ class DiscoverDownloads @Inject constructor(
     suspend fun acceptNotice() = settings.setDownloadNoticeAccepted()
 
     suspend fun enqueue(tracks: List<RemoteTrack>, originUrl: String?) {
+        tracks.forEach(feedback::engaged)
         val origin = if (tracks.all { it.sourceUrl != null }) DiscoverySource.YOUTUBE_MUSIC else DiscoverySource.LASTFM
         val ids = downloads.enqueue(tracks, origin, originUrl)
         if (ids.isNotEmpty()) messages.post(R.string.msg_download_queued, ids.size)
@@ -120,7 +168,10 @@ abstract class DownloadingViewModel(private val dl: DiscoverDownloads) : ViewMod
 
     /** Escucha previa (sin descargar) de las canciones de YouTube Music. */
     val preview: StateFlow<com.ferlagod.musika.data.discover.PreviewState> get() = dl.preview.state
-    fun togglePreview(track: RemoteTrack) = dl.preview.toggle(track)
+    fun togglePreview(track: RemoteTrack) {
+        dl.feedback.engaged(track)
+        dl.preview.toggle(track)
+    }
     fun stopPreview() = dl.preview.stop(resume = false)
 }
 
@@ -154,8 +205,29 @@ class DiscoverViewModel @Inject constructor(
     private val discover: DiscoverRepository,
     settings: SettingsRepository,
     library: LibraryRepository,
-    dl: DiscoverDownloads,
+    private val dl: DiscoverDownloads,
 ) : DownloadingViewModel(dl) {
+
+    private val feedback get() = dl.feedback
+
+    /** Lo marcado como «No me interesa», para poder recuperarlo. */
+    val hidden: StateFlow<List<HiddenRecommendation>> = feedback.hidden
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Canciones recomendadas tal y como se guardan, para ocultarlas por su clave. */
+    private val trackItems: StateFlow<Map<String, DiscoveredItem.Track>> = discover.observeRecommendations()
+        .map { items -> items.filterIsInstance<DiscoveredItem.Track>().associateBy { it.key } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun hideArtist(name: String) = feedback.hideArtist(name)
+    fun hideItem(item: DiscoveredItem) = feedback.hideItem(item)
+    fun hideTrack(track: RemoteTrack) {
+        trackItems.value[discover.trackKey(track)]?.let(feedback::hideItem)
+    }
+    fun unhide(hidden: HiddenRecommendation) = feedback.unhide(hidden)
+    fun clearHidden() = feedback.clearHidden()
+    /** Abrir un artista o un mix es señal de interés: no se retira aunque salga muchos días. */
+    fun opened(item: DiscoveredItem) = feedback.engaged(item.key)
 
     /** Artistas agrupados por la semilla que los motivó; los grupos, por su mejor recomendación. */
     val groups: StateFlow<List<RecommendationGroup>> = discover.observeRecommendations()

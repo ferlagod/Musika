@@ -10,6 +10,9 @@ import java.time.temporal.TemporalAdjusters
 /** Una escucha registrada en el historial. */
 data class PlayEvent(val trackId: Long, val playedAtEpochMs: Long, val listenedMs: Long)
 
+/** Una canción saltada a los pocos segundos de empezar. */
+data class SkipEvent(val trackId: Long, val skippedAtEpochMs: Long)
+
 /** Periodo del resumen. Las semanas empiezan en lunes, como en el calendario español. */
 enum class StatsPeriod {
     WEEK, MONTH, YEAR, ALL;

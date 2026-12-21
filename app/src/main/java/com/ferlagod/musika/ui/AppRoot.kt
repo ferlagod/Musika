@@ -403,7 +403,13 @@ private fun MainScaffold(appVm: AppViewModel) {
     LaunchedEffect(Unit) {
         appVm.messages.messages.collect { m ->
             snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(context.resources.getString(m.res, *m.args.toTypedArray()))
+            val result = snackbar.showSnackbar(
+                message = context.resources.getString(m.res, *m.args.toTypedArray()),
+                actionLabel = m.actionRes?.let(context.resources::getString),
+                // Con botón, Material lo dejaría fijo hasta pulsarlo: se quita solo como los demás
+                duration = if (m.actionRes != null) androidx.compose.material3.SnackbarDuration.Long else androidx.compose.material3.SnackbarDuration.Short,
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) m.onAction?.invoke()
         }
     }
 

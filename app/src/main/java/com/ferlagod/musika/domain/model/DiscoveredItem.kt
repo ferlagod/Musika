@@ -90,3 +90,9 @@ data class GenreDiscovery(
     val playlists: List<DiscoveredItem.Playlist>,
     val tracks: List<RemoteTrack>,
 )
+
+/**
+ * Algo que el usuario ha pedido no volver a ver en «Descubrir»: un artista entero ([isArtist]) o
+ * un elemento concreto (canción, mix, lista...). [target] es lo que se compara al filtrar.
+ */
+data class HiddenRecommendation(val target: String, val label: String, val isArtist: Boolean)

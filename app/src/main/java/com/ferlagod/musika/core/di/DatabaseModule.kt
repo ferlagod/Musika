@@ -30,4 +30,7 @@ object DatabaseModule {
     @Provides fun provideLikedTrackDao(db: MusikaDatabase) = db.likedTrackDao()
     @Provides fun providePlaylistDao(db: MusikaDatabase) = db.playlistDao()
     @Provides fun provideLyricsCacheDao(db: MusikaDatabase) = db.lyricsCacheDao()
+    @Provides fun provideDiscoverFeedbackDao(db: MusikaDatabase) = db.discoverFeedbackDao()
+    @Provides fun provideSkipEventDao(db: MusikaDatabase) = db.skipEventDao()
+    @Provides fun provideDiscoverImpressionDao(db: MusikaDatabase) = db.discoverImpressionDao()
 }

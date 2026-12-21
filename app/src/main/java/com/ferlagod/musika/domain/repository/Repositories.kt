@@ -226,6 +226,12 @@ interface SettingsRepository {
 /** Historial de escuchas: alimenta «más escuchados» del analizador y «Tu resumen». */
 interface PlayHistoryRepository {
     suspend fun recordPlay(trackId: Long, listenedMs: Long)
+    /** Canción saltada a los pocos segundos (señal negativa para las recomendaciones). */
+    suspend fun recordSkip(trackId: Long, listenedMs: Long)
+    /** Saltos desde [sinceEpochMs]: pista e instante. */
+    suspend fun skipsSince(sinceEpochMs: Long): List<com.ferlagod.musika.domain.stats.SkipEvent>
+    /** Todas las escuchas desde [sinceEpochMs], con su instante (para pesar más lo reciente). */
+    suspend fun eventsSince(sinceEpochMs: Long): List<PlayEvent>
     /** Escuchas desde [sinceEpochMs], actualizadas con cada nueva reproducción. */
     fun observeEventsSince(sinceEpochMs: Long): Flow<List<PlayEvent>>
     /** Todo el historial (copia de seguridad). */
@@ -260,6 +266,19 @@ interface DiscoverRepository {
     suspend fun topTracks(artist: String): Result<List<RemoteTrack>>
     /** Busca canciones en YouTube Music. Acepta también enlaces de vídeo o de lista de YouTube. */
     suspend fun search(query: String): Result<RemoteResults>
+
+    /** Lo marcado como «No me interesa», de lo más reciente a lo más antiguo. */
+    fun observeHidden(): Flow<List<com.ferlagod.musika.domain.model.HiddenRecommendation>>
+    /** No volver a recomendar a [artist] (ni sus canciones, mixes o discos). */
+    suspend fun hideArtist(artist: String)
+    /** No volver a mostrar este elemento concreto. */
+    suspend fun hideItem(item: DiscoveredItem)
+    suspend fun unhide(hidden: com.ferlagod.musika.domain.model.HiddenRecommendation)
+    suspend fun clearHidden()
+    /** El usuario abrió, escuchó o descargó esta recomendación: no se retira por repetida. */
+    suspend fun markEngaged(key: String)
+    /** Clave con la que se guarda una canción recomendada (para ocultarla o marcar interés). */
+    fun trackKey(track: RemoteTrack): String
 }
 
 /** Cola de descargas (WorkManager + Room). */

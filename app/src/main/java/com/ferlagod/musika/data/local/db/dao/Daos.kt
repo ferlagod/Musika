@@ -19,6 +19,10 @@ import com.ferlagod.musika.data.local.db.entity.QueueEntity
 import com.ferlagod.musika.data.local.db.entity.QueueItemEntity
 import com.ferlagod.musika.data.local.db.entity.QueueWithItems
 import com.ferlagod.musika.data.local.db.entity.LyricsCacheEntity
+import com.ferlagod.musika.data.local.db.entity.DiscoverFeedbackEntity
+import com.ferlagod.musika.data.local.db.entity.DiscoverImpressionEntity
+import com.ferlagod.musika.data.local.db.entity.FeedbackKind
+import com.ferlagod.musika.data.local.db.entity.SkipEventEntity
 import com.ferlagod.musika.domain.model.DownloadStatus
 import com.ferlagod.musika.domain.model.RepeatMode
 import kotlinx.coroutines.flow.Flow
@@ -98,6 +102,9 @@ interface PlayEventDao {
     @Query("SELECT track_id AS trackId, played_at AS playedAt, listened_ms AS listenedMs FROM play_events ORDER BY played_at")
     suspend fun all(): List<PlayEventRow>
 
+    @Query("SELECT track_id AS trackId, played_at AS playedAt, listened_ms AS listenedMs FROM play_events WHERE played_at >= :since")
+    suspend fun eventsSince(since: Long): List<PlayEventRow>
+
     @Insert
     suspend fun insertAll(events: List<PlayEventEntity>)
 
@@ -107,6 +114,54 @@ interface PlayEventDao {
 }
 
 data class TrackPlayCount(val trackId: Long, val plays: Int)
+
+@Dao
+interface SkipEventDao {
+    @Insert
+    suspend fun insert(event: SkipEventEntity)
+
+    @Query("SELECT track_id AS trackId, skipped_at AS skippedAt FROM skip_events WHERE skipped_at >= :since")
+    suspend fun since(since: Long): List<SkipRow>
+
+    /** Los saltos solo cuentan unos meses: se borran los viejos para que la tabla no crezca sin fin. */
+    @Query("DELETE FROM skip_events WHERE skipped_at < :olderThan")
+    suspend fun deleteOlderThan(olderThan: Long)
+}
+
+data class SkipRow(val trackId: Long, val skippedAt: Long)
+
+@Dao
+interface DiscoverFeedbackDao {
+    @Query("SELECT * FROM discover_feedback ORDER BY created_at DESC")
+    fun observeAll(): Flow<List<DiscoverFeedbackEntity>>
+
+    @Query("SELECT * FROM discover_feedback WHERE kind = :kind ORDER BY created_at DESC")
+    suspend fun byKind(kind: FeedbackKind): List<DiscoverFeedbackEntity>
+
+    @Upsert
+    suspend fun upsertAll(rows: List<DiscoverFeedbackEntity>)
+
+    @Query("DELETE FROM discover_feedback WHERE kind = :kind AND target = :target")
+    suspend fun delete(kind: FeedbackKind, target: String)
+
+    @Query("DELETE FROM discover_feedback WHERE kind IN ('HIDDEN_ARTIST', 'HIDDEN_ITEM')")
+    suspend fun clearHidden()
+}
+
+@Dao
+interface DiscoverImpressionDao {
+    @Query("SELECT * FROM discover_impressions WHERE `key` IN (:keys)")
+    suspend fun byKeys(keys: List<String>): List<DiscoverImpressionEntity>
+
+    @Upsert
+    suspend fun upsertAll(rows: List<DiscoverImpressionEntity>)
+
+    @Query("UPDATE discover_impressions SET engaged = 1 WHERE `key` = :key")
+    suspend fun markEngaged(key: String)
+
+    @Query("DELETE FROM discover_impressions WHERE last_shown_at < :olderThan")
+    suspend fun deleteOlderThan(olderThan: Long)
+}
 
 data class PlayEventRow(val trackId: Long, val playedAt: Long, val listenedMs: Long)
 

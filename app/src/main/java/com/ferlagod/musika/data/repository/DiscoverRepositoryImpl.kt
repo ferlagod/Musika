@@ -11,6 +11,13 @@ import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.repository.FavoritesRepository
 import com.ferlagod.musika.data.discover.MusicMatching
 import com.ferlagod.musika.data.local.db.dao.DiscoveredItemDao
+import com.ferlagod.musika.data.local.db.dao.DiscoverFeedbackDao
+import com.ferlagod.musika.data.local.db.dao.DiscoverImpressionDao
+import com.ferlagod.musika.data.local.db.entity.DiscoverFeedbackEntity
+import com.ferlagod.musika.data.local.db.entity.FeedbackKind
+import com.ferlagod.musika.data.discover.Freshness
+import com.ferlagod.musika.data.discover.HiddenFilter
+import com.ferlagod.musika.domain.model.HiddenRecommendation
 import com.ferlagod.musika.data.local.db.entity.DiscoveredItemEntity
 import com.ferlagod.musika.data.local.db.entity.DiscoveredItemType
 import com.ferlagod.musika.data.local.db.entity.ReasonType
@@ -60,6 +67,8 @@ class DiscoverRepositoryImpl @Inject constructor(
     private val listenBrainz: ListenBrainzLabsApi,
     private val youtube: YouTubeMusicSource,
     private val favorites: FavoritesRepository,
+    private val feedback: DiscoverFeedbackDao,
+    private val impressions: DiscoverImpressionDao,
     private val prefs: DataStore<Preferences>,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : DiscoverRepository {
@@ -71,7 +80,47 @@ class DiscoverRepositoryImpl @Inject constructor(
     private val genreCache = ConcurrentHashMap<String, GenreDiscovery>()
 
     override fun observeRecommendations(): Flow<List<DiscoveredItem>> =
-        dao.observeAll().map { rows -> rows.sortedByDescending { it.score }.map { it.toDomain() } }
+        combine(dao.observeAll(), feedback.observeAll()) { rows, notes ->
+            val hidden = hiddenFilter(notes)
+            rows.sortedByDescending { it.score }.map { it.toDomain() }.filter(hidden::keep)
+        }.flowOn(io)
+
+    private fun hiddenFilter(notes: List<DiscoverFeedbackEntity>) = HiddenFilter(
+        hiddenArtists = notes.filter { it.kind == FeedbackKind.HIDDEN_ARTIST }.map { it.target },
+        hiddenItems = notes.filter { it.kind == FeedbackKind.HIDDEN_ITEM }.mapTo(HashSet()) { it.target },
+    )
+
+    override fun observeHidden(): Flow<List<HiddenRecommendation>> = feedback.observeAll().map { notes ->
+        notes.filter { it.kind != FeedbackKind.DOWNLOADED }
+            .map { HiddenRecommendation(it.target, it.label, isArtist = it.kind == FeedbackKind.HIDDEN_ARTIST) }
+    }
+
+    override suspend fun hideArtist(artist: String) = withContext(io) {
+        val name = artist.trim()
+        val target = MusicMatching.normalize(name)
+        if (target.isEmpty()) return@withContext
+        feedback.upsertAll(listOf(DiscoverFeedbackEntity(FeedbackKind.HIDDEN_ARTIST, target, name, name, System.currentTimeMillis())))
+    }
+
+    override suspend fun hideItem(item: DiscoveredItem) = withContext(io) {
+        val (label, artist) = when (item) {
+            is DiscoveredItem.Artist -> item.name to item.name
+            is DiscoveredItem.Track -> "${item.title} · ${item.artist}" to item.artist
+            is DiscoveredItem.Album -> "${item.title} · ${item.artist}" to item.artist
+            is DiscoveredItem.Playlist -> item.title to null
+        }
+        feedback.upsertAll(listOf(DiscoverFeedbackEntity(FeedbackKind.HIDDEN_ITEM, item.key, label, artist, System.currentTimeMillis())))
+    }
+
+    override suspend fun unhide(hidden: HiddenRecommendation) = withContext(io) {
+        feedback.delete(if (hidden.isArtist) FeedbackKind.HIDDEN_ARTIST else FeedbackKind.HIDDEN_ITEM, hidden.target)
+    }
+
+    override suspend fun clearHidden() = withContext(io) { feedback.clearHidden() }
+
+    override suspend fun markEngaged(key: String) = withContext(io) { impressions.markEngaged(key) }
+
+    override fun trackKey(track: RemoteTrack): String = "youtube_music:track:${MusicMatching.trackKey(track.title, track.artist)}"
 
     override fun observeTopGenres(limit: Int): Flow<List<String>> {
         val since = System.currentTimeMillis() - PLAYS_WINDOW_MS
@@ -99,6 +148,9 @@ class DiscoverRepositoryImpl @Inject constructor(
             }
             runCatchingNonCancel {
                 val index = MusicMatching.LibraryIndex(tracks)
+                val hidden = hiddenFilter(feedback.observeAll().first())
+                // Lo que no te interesa cuenta como si ya lo tuvieras: ni se recomienda ni se usa de semilla
+                val isKnown: (String) -> Boolean = { index.ownsArtist(it) || hidden.isHiddenArtist(it) }
                 val key = settings.settings.first().lastFmApiKey
                 val source = if (key != null) DiscoverySource.LASTFM else DiscoverySource.MUSICBRAINZ
 
@@ -106,9 +158,9 @@ class DiscoverRepositoryImpl @Inject constructor(
                 val fromLikes = liked.isNotEmpty()
                 val reasonType = if (fromLikes) ReasonType.SIMILAR_TO_LIKED else ReasonType.SIMILAR_TO_ARTIST
                 val seeds = if (fromLikes) {
-                    FavoritesTaste.seedArtists(liked, SEEDS)
+                    FavoritesTaste.seedArtists(liked.filterNot { hidden.isHiddenArtist(it.artist) }, SEEDS)
                 } else {
-                    profile.topArtists.take(SEEDS)
+                    profile.topArtists.filterNot { hidden.isHiddenArtist(it.name) }.take(SEEDS)
                 }
 
                 val perSeed = seeds.mapNotNull { seed ->
@@ -119,7 +171,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                     similar?.let { seed to it }
                 }
 
-                val merged = LibraryAnalyzer.mergeSimilar(perSeed, isOwned = index::ownsArtist)
+                val merged = LibraryAnalyzer.mergeSimilar(perSeed, isOwned = isKnown)
                 val artistRows = merged.map { m ->
                     DiscoveredItemEntity(
                         key = "${source.name.lowercase()}:artist:${MusicMatching.normalize(m.name)}",
@@ -140,8 +192,8 @@ class DiscoverRepositoryImpl @Inject constructor(
                 val similarBySeed = perSeed.associate { (seed, list) -> seed.name to list.map { it.first } }
                 val mixRows = radios.mapIndexed { i, r ->
                     // Debajo del mix, artistas que suenan en él y que no tienes; si la radio no cargó, los parecidos.
-                    val names = FavoritesTaste.newArtists(r.tracks, index).ifEmpty {
-                        similarBySeed[r.artist].orEmpty().filterNot(index::ownsArtist)
+                    val names = FavoritesTaste.newArtists(r.tracks, index).filterNot(hidden::isHiddenArtist).ifEmpty {
+                        similarBySeed[r.artist].orEmpty().filterNot(isKnown)
                     }.take(3)
                     DiscoveredItemEntity(
                         key = "youtube_music:mix:${MusicMatching.normalize(r.artist)}|${MusicMatching.normalize(r.label)}",
@@ -164,6 +216,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                 val fromRadios = FavoritesTaste.newTracks(radios.map { it.label to it.tracks }, index, NEW_TRACKS)
                 val fromArtists = topSongsOf(merged.take(TOP_ARTISTS_FOR_SONGS), index)
                 val newTracks = (fromRadios + fromArtists)
+                    .filterNot { hidden.isHiddenArtist(it.track.artist) }
                     .distinctBy { MusicMatching.trackKey(it.track.title, it.track.artist) }
                     .sortedByDescending { it.score }
                     .take(NEW_TRACKS)
@@ -190,9 +243,13 @@ class DiscoverRepositoryImpl @Inject constructor(
                 if (rows.isEmpty() && (seeds.isNotEmpty() || topGenres.isNotEmpty())) {
                     throw java.io.IOException("Sin respuesta del servicio de recomendaciones")
                 }
-                dao.replaceAll(rows, now)
+                val previous = impressions.byKeys(rows.map { it.key }).associateBy { it.key }
+                val fresh = Freshness.apply(rows, previous, now)
+                dao.replaceAll(fresh.rows, now)
+                impressions.upsertAll(fresh.impressions)
+                impressions.deleteOlderThan(now - IMPRESSIONS_TTL_MS)
                 saveSignature(signature)
-                rows.size
+                fresh.rows.size
             }
         }
     }
@@ -433,6 +490,8 @@ class DiscoverRepositoryImpl @Inject constructor(
         const val RETRY_DELAY_MS = 1_500L
         const val TAG = "DiscoverRepository"
         const val NEW_TRACKS = 30
+        /** Lo retirado por repetido vuelve a poder salir pasados dos meses. */
+        const val IMPRESSIONS_TTL_MS = 60L * 24 * 60 * 60 * 1000
         const val TOP_ARTISTS_FOR_SONGS = 10
         const val SONGS_PER_ARTIST = 2
         const val ARTIST_SONG_WEIGHT = 0.6f

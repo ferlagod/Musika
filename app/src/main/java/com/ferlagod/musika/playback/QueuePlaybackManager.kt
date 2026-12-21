@@ -387,7 +387,7 @@ class QueuePlaybackManager @Inject constructor(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            listenTracker.onTransition(mediaItem)
+            listenTracker.onTransition(mediaItem, byUser = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
             savePosition()
             restoreLongTrackIfNeeded(mediaItem)
         }
@@ -443,9 +443,10 @@ class QueuePlaybackManager @Inject constructor(
             if (isPlaying) playingSince = SystemClock.elapsedRealtime() else flush()
         }
 
-        fun onTransition(item: MediaItem?) {
+        fun onTransition(item: MediaItem?, byUser: Boolean) {
             flush()
             maybeRecord()
+            if (byUser) maybeRecordSkip()
             reset(item)
             if (player.isPlaying) playingSince = SystemClock.elapsedRealtime()
         }
@@ -478,6 +479,19 @@ class QueuePlaybackManager @Inject constructor(
             }
         }
 
+        /**
+         * Pasar a otra canción a mano tras unos segundos y antes de medio minuto cuenta como salto.
+         * Los primeros segundos no: pasar varias seguidas buscando una concreta no es rechazo.
+         */
+        private fun maybeRecordSkip() {
+            val id = trackId ?: return
+            if (recorded) return
+            val duration = durationMs.takeIf { it > 0 } ?: return
+            if (duration < MIN_SKIPPABLE_MS || accumulatedMs !in SKIP_MIN_MS until SKIP_MAX_MS) return
+            val listened = accumulatedMs
+            appScope.launch { history.recordSkip(id, listened) }
+        }
+
         private fun reset(item: MediaItem?) {
             trackId = item?.mediaId?.let(MediaIds::trackIdOf)
             durationMs = item?.mediaMetadata?.durationMs ?: 0L
@@ -488,6 +502,9 @@ class QueuePlaybackManager @Inject constructor(
     }
 
     private companion object {
+        const val SKIP_MIN_MS = 3_000L
+        const val SKIP_MAX_MS = 30_000L
+        const val MIN_SKIPPABLE_MS = 60_000L
         const val TAG = "QueuePlaybackManager"
         const val MAX_CONSECUTIVE_ERRORS = 20
     }

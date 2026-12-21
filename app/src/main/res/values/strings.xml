@@ -270,6 +270,23 @@
         <item quantity="one">Descargar %1$d</item>
         <item quantity="other">Descargar %1$d</item>
     </plurals>
+    <string name="action_undo">Deshacer</string>
+    <string name="discover_hide_artist">No me interesa %1$s</string>
+    <string name="discover_hide_track">Ocultar esta canción</string>
+    <string name="discover_hide_mix">Ocultar este mix</string>
+    <string name="discover_hide_playlist">Ocultar esta lista</string>
+    <string name="discover_hidden_artist">No volverás a ver a %1$s en Descubrir</string>
+    <string name="discover_hidden_item">Oculta. No volverá a salir.</string>
+    <string name="discover_hidden_title">Recomendaciones ocultas</string>
+    <string name="discover_hidden_empty">No has ocultado nada.</string>
+    <string name="discover_hidden_kind_artist">Artista</string>
+    <string name="discover_hidden_kind_item">Recomendación</string>
+    <string name="discover_hidden_restore">Mostrar</string>
+    <string name="discover_hidden_restore_all">Mostrar todo</string>
+    <plurals name="discover_hidden_count">
+        <item quantity="one">%1$d recomendación oculta</item>
+        <item quantity="other">%1$d recomendaciones ocultas</item>
+    </plurals>
     <string name="download_notice_title">Solo para uso personal</string>
     <string name="download_notice_text">Las canciones se obtienen de YouTube. Descargar contenido puede ir contra sus condiciones de uso y los derechos de autor de los artistas. Úsalo solo con música que tengas derecho a guardar y para escucharla tú.</string>
     <string name="download_notice_accept">Entendido</string>

@@ -1,6 +1,9 @@
 package com.ferlagod.musika.data.repository
 
 import com.ferlagod.musika.data.local.db.dao.PlayEventDao
+import com.ferlagod.musika.data.local.db.dao.SkipEventDao
+import com.ferlagod.musika.data.local.db.entity.SkipEventEntity
+import com.ferlagod.musika.domain.stats.SkipEvent
 import com.ferlagod.musika.data.local.db.entity.PlayEventEntity
 import com.ferlagod.musika.domain.repository.PlayHistoryRepository
 import com.ferlagod.musika.domain.stats.PlayEvent
@@ -12,7 +15,20 @@ import javax.inject.Singleton
 @Singleton
 class PlayHistoryRepositoryImpl @Inject constructor(
     private val dao: PlayEventDao,
+    private val skips: SkipEventDao,
 ) : PlayHistoryRepository {
+
+    override suspend fun recordSkip(trackId: Long, listenedMs: Long) {
+        val now = System.currentTimeMillis()
+        skips.insert(SkipEventEntity(trackId = trackId, skippedAtEpochMs = now, listenedMs = listenedMs))
+        skips.deleteOlderThan(now - SKIP_RETENTION_MS)
+    }
+
+    override suspend fun skipsSince(sinceEpochMs: Long): List<SkipEvent> =
+        skips.since(sinceEpochMs).map { SkipEvent(it.trackId, it.skippedAt) }
+
+    override suspend fun eventsSince(sinceEpochMs: Long): List<PlayEvent> =
+        dao.eventsSince(sinceEpochMs).map { PlayEvent(it.trackId, it.playedAt, it.listenedMs) }
 
     override suspend fun recordPlay(trackId: Long, listenedMs: Long) {
         dao.insert(PlayEventEntity(trackId = trackId, playedAtEpochMs = System.currentTimeMillis(), listenedMs = listenedMs))
@@ -38,5 +54,9 @@ class PlayHistoryRepositoryImpl @Inject constructor(
             dao.insertAll(chunk.map { PlayEventEntity(trackId = it.trackId, playedAtEpochMs = it.playedAtEpochMs, listenedMs = it.listenedMs) })
         }
         return fresh.size
+    }
+
+    private companion object {
+        const val SKIP_RETENTION_MS = 180L * 24 * 60 * 60 * 1000
     }
 }

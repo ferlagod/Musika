@@ -23,6 +23,12 @@ import com.ferlagod.musika.data.local.db.entity.QueueEntity
 import com.ferlagod.musika.data.local.db.entity.QueueItemEntity
 import com.ferlagod.musika.data.local.db.entity.LyricsCacheEntity
 import com.ferlagod.musika.data.local.db.dao.LyricsCacheDao
+import com.ferlagod.musika.data.local.db.dao.DiscoverFeedbackDao
+import com.ferlagod.musika.data.local.db.dao.DiscoverImpressionDao
+import com.ferlagod.musika.data.local.db.dao.SkipEventDao
+import com.ferlagod.musika.data.local.db.entity.DiscoverFeedbackEntity
+import com.ferlagod.musika.data.local.db.entity.DiscoverImpressionEntity
+import com.ferlagod.musika.data.local.db.entity.SkipEventEntity
 
 /**
  * Base de datos de la app. La biblioteca de pistas NO se duplica aquí: MediaStore es la fuente
@@ -41,9 +47,12 @@ import com.ferlagod.musika.data.local.db.dao.LyricsCacheDao
         PlaylistEntity::class,
         PlaylistItemEntity::class,
         LyricsCacheEntity::class,
+        DiscoverFeedbackEntity::class,
+        SkipEventEntity::class,
+        DiscoverImpressionEntity::class,
     ],
-    // 5 → 6 con migración explícita (Migrations.MIGRATION_5_6)
-    version = 6,
+    // 5 → 6 y 6 → 7 con migraciones explícitas (Migrations)
+    version = 7,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
@@ -57,6 +66,9 @@ abstract class MusikaDatabase : RoomDatabase() {
     abstract fun likedTrackDao(): LikedTrackDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun lyricsCacheDao(): LyricsCacheDao
+    abstract fun discoverFeedbackDao(): DiscoverFeedbackDao
+    abstract fun skipEventDao(): SkipEventDao
+    abstract fun discoverImpressionDao(): DiscoverImpressionDao
 
     companion object {
         const val NAME = "musika.db"
