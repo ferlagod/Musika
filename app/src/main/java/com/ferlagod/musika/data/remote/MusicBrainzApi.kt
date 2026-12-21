@@ -10,6 +10,10 @@ interface MusicBrainzApi {
     @GET("ws/2/artist/?fmt=json")
     suspend fun searchArtist(@Query("query") query: String, @Query("limit") limit: Int = 5): MbArtistSearch
 
+    /** Discos (grupos de ediciones) en sintaxis Lucene: `(artist:"A" OR artist:"B") AND firstreleasedate:[...]`. */
+    @GET("ws/2/release-group/?fmt=json")
+    suspend fun searchReleaseGroups(@Query("query") query: String, @Query("limit") limit: Int = 100): MbReleaseGroupSearch
+
     companion object {
         const val BASE_URL = "https://musicbrainz.org/"
     }
@@ -20,6 +24,20 @@ data class MbArtistSearch(val artists: List<MbArtist> = emptyList())
 
 @Serializable
 data class MbArtist(val id: String, val name: String, val score: Int = 0)
+
+@Serializable
+data class MbReleaseGroupSearch(@SerialName("release-groups") val releaseGroups: List<MbReleaseGroupHit> = emptyList())
+
+@Serializable
+data class MbReleaseGroupHit(
+    val id: String,
+    val title: String,
+    @SerialName("primary-type") val primaryType: String? = null,
+    @SerialName("secondary-types") val secondaryTypes: List<String> = emptyList(),
+    /** `AAAA`, `AAAA-MM` o `AAAA-MM-DD`. */
+    @SerialName("first-release-date") val firstReleaseDate: String? = null,
+    @SerialName("artist-credit") val artistCredit: List<MbArtistCredit> = emptyList(),
+)
 
 /** Artistas similares calculados por ListenBrainz a partir de sesiones de escucha. Sin clave. */
 interface ListenBrainzLabsApi {

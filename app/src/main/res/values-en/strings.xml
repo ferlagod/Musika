@@ -282,6 +282,10 @@
     <string name="discover_hidden_kind_item">Recommendation</string>
     <string name="discover_hidden_restore">Show</string>
     <string name="discover_hidden_restore_all">Show all</string>
+    <string name="discover_new_releases">New from your artists</string>
+    <string name="discover_hide_release">Hide this release</string>
+    <string name="discover_release_album">Album</string>
+    <string name="discover_release_single">Single</string>
     <plurals name="discover_hidden_count">
         <item quantity="one">%1$d hidden recommendation</item>
         <item quantity="other">%1$d hidden recommendations</item>

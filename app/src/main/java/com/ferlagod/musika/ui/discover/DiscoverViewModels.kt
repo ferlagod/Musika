@@ -83,6 +83,10 @@ class DiscoverFeedback @Inject constructor(
     }
 
     fun engaged(track: RemoteTrack) = engaged(discover.trackKey(track))
+
+    fun downloaded(tracks: List<RemoteTrack>) {
+        scope.launch { discover.recordDownloaded(tracks) }
+    }
 }
 
 /** Descargas desde «Descubrir»: aviso de uso personal, estado por canción y reproducción local. */
@@ -108,6 +112,7 @@ class DiscoverDownloads @Inject constructor(
 
     suspend fun enqueue(tracks: List<RemoteTrack>, originUrl: String?) {
         tracks.forEach(feedback::engaged)
+        feedback.downloaded(tracks)
         val origin = if (tracks.all { it.sourceUrl != null }) DiscoverySource.YOUTUBE_MUSIC else DiscoverySource.LASTFM
         val ids = downloads.enqueue(tracks, origin, originUrl)
         if (ids.isNotEmpty()) messages.post(R.string.msg_download_queued, ids.size)
@@ -228,6 +233,30 @@ class DiscoverViewModel @Inject constructor(
     fun clearHidden() = feedback.clearHidden()
     /** Abrir un artista o un mix es señal de interés: no se retira aunque salga muchos días. */
     fun opened(item: DiscoveredItem) = feedback.engaged(item.key)
+
+    /** «Novedades de tus artistas»: discos recientes, del más destacado al menos. */
+    val newReleases: StateFlow<List<DiscoveredItem.Album>> = discover.observeRecommendations()
+        .map { items -> items.filterIsInstance<DiscoveredItem.Album>() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private var releaseJob: Job? = null
+
+    /**
+     * Abre el álbum en YouTube Music para escucharlo o descargarlo. Si no aparece como álbum, busca
+     * sus canciones con el buscador de Descubrir.
+     */
+    fun openRelease(release: DiscoveredItem.Album, open: (DiscoveredItem.Playlist) -> Unit) {
+        releaseJob?.cancel()
+        releaseJob = viewModelScope.launch {
+            val album = discover.findAlbum(release.artist, release.title).getOrNull()
+            if (album != null) {
+                open(album)
+            } else {
+                _query.value = "${release.artist} ${release.title}"
+                search()
+            }
+        }
+    }
 
     /** Artistas agrupados por la semilla que los motivó; los grupos, por su mejor recomendación. */
     val groups: StateFlow<List<RecommendationGroup>> = discover.observeRecommendations()

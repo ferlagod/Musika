@@ -114,7 +114,7 @@ import kotlin.math.abs
 @Composable
 fun DiscoverScreen(
     onOpenArtist: (name: String, seed: String?) -> Unit,
-    onOpenPlaylist: (url: String, title: String, subtitle: String?, artworkUrl: String?) -> Unit,
+    onOpenPlaylist: (url: String, title: String, subtitle: String?, artworkUrl: String?, isMix: Boolean) -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit = {},
     vm: DiscoverViewModel = hiltViewModel(),
@@ -136,6 +136,7 @@ fun DiscoverScreen(
     val usingLastFm by vm.usingLastFm.collectAsStateWithLifecycle()
     val hasLibrary by vm.hasLibrary.collectAsStateWithLifecycle()
     val hidden by vm.hidden.collectAsStateWithLifecycle()
+    val newReleases by vm.newReleases.collectAsStateWithLifecycle()
     var showHidden by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val requestDownload = rememberDownloadRequester(vm)
@@ -194,7 +195,7 @@ fun DiscoverScreen(
                         pendingCount = { vm.downloadable(it).size },
                         onDownload = { requestDownload(it, null) },
                         onPlayLocal = vm::playLocal,
-                        onOpenPlaylist = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
+                        onOpenPlaylist = { m -> onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl, false) },
                         onRetry = vm::retryGenre,
                     )
                 } else {
@@ -219,7 +220,15 @@ fun DiscoverScreen(
                             hasLibrary = hasLibrary,
                             onRetry = { vm.refresh(force = true) },
                             onOpenArtist = { a, seed -> vm.opened(a); onOpenArtist(a.name, seed) },
-                            onOpenMix = { m -> vm.opened(m); onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl) },
+                            onOpenMix = { m ->
+                                vm.opened(m)
+                                onOpenPlaylist(m.url, m.title, m.owner, m.artworkUrl, m.reason !is com.ferlagod.musika.domain.model.RecommendationReason.PopularInGenre)
+                            },
+                            newReleases = newReleases,
+                            onOpenRelease = { r ->
+                                vm.opened(r)
+                                vm.openRelease(r) { album -> onOpenPlaylist(album.url, album.title, album.owner, album.artworkUrl ?: r.artworkUrl, false) }
+                            },
                             hide = HideActions(
                                 artist = vm::hideArtist,
                                 item = vm::hideItem,
@@ -463,8 +472,10 @@ private fun Recommendations(
     hide: HideActions,
     hiddenCount: Int,
     onShowHidden: () -> Unit,
+    newReleases: List<DiscoveredItem.Album>,
+    onOpenRelease: (DiscoveredItem.Album) -> Unit,
 ) {
-    val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty() && genrePlaylists.isEmpty()
+    val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty() && genrePlaylists.isEmpty() && newReleases.isEmpty()
     var showAllNew by rememberSaveable { mutableStateOf(false) }
     when {
         empty && refreshing -> Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
@@ -494,6 +505,14 @@ private fun Recommendations(
                     SectionHeader(stringResource(R.string.discover_mixes), Modifier.padding(top = 8.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(mixes, key = { it.key }) { m -> MixCard(m, onHide = { hide.item(m) }) { onOpenMix(m) } }
+                    }
+                }
+            }
+            if (newReleases.isNotEmpty()) {
+                item(key = "releases") {
+                    SectionHeader(stringResource(R.string.discover_new_releases), Modifier.padding(top = 16.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(newReleases, key = { it.key }) { r -> ReleaseCard(r, onHide = { hide.item(r) }) { onOpenRelease(r) } }
                     }
                 }
             }
@@ -595,6 +614,47 @@ private fun ArtistCard(artist: DiscoveredItem.Artist, onHide: (() -> Unit)? = nu
 }
 
 private const val NEW_TRACKS_PREVIEW = 8
+
+/** Disco nuevo de un artista que escuchas: portada, título, artista y «Álbum · 3 nov». */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReleaseCard(release: DiscoveredItem.Album, onHide: () -> Unit, onClick: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    Column(
+        Modifier.width(140.dp).clip(MaterialTheme.shapes.small).combinedClickable(
+            onClick = onClick,
+            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true },
+        ),
+    ) {
+        LongPressMenu(menu, { menu = false }, listOf(stringResource(R.string.discover_hide_release) to onHide))
+        RemoteArtwork(release.artworkUrl, Modifier.size(140.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(release.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(release.artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            releaseLine(release), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun releaseLine(release: DiscoveredItem.Album): String {
+    val kind = when (release.kind?.lowercase()) {
+        "album" -> stringResource(R.string.discover_release_album)
+        "ep" -> "EP"
+        "single" -> stringResource(R.string.discover_release_single)
+        else -> null
+    }
+    val date = release.releaseDate?.let { raw ->
+        com.ferlagod.musika.data.discover.NewReleases.parseDate(raw)?.let { d ->
+            val pattern = if (raw.count { it == '-' } >= 2) "d MMM" else "MMM yyyy"
+            d.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.getDefault()))
+        }
+    }
+    return listOfNotNull(kind, date).joinToString(" · ")
+}
 
 /** Tarjeta cuadrada de un mix: carátula de la canción semilla con el nombre del mix encima. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -962,7 +1022,7 @@ fun DiscoverPlaylistScreen(onBack: () -> Unit, vm: DiscoverPlaylistViewModel = h
                     RemoteArtwork(route.artworkUrl, Modifier.size(220.dp))
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        stringResource(R.string.discover_mix_of, route.title), style = MaterialTheme.typography.headlineSmall,
+                        if (route.isMix) stringResource(R.string.discover_mix_of, route.title) else route.title, style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center,
                     )
                     route.subtitle?.let {

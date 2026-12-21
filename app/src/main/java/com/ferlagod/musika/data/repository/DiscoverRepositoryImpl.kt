@@ -18,6 +18,7 @@ import com.ferlagod.musika.data.local.db.entity.FeedbackKind
 import com.ferlagod.musika.data.discover.Freshness
 import com.ferlagod.musika.data.discover.HiddenFilter
 import com.ferlagod.musika.data.discover.TasteModel
+import com.ferlagod.musika.data.discover.NewReleases
 import com.ferlagod.musika.domain.model.WeightedName
 import com.ferlagod.musika.domain.model.HiddenRecommendation
 import com.ferlagod.musika.data.local.db.entity.DiscoveredItemEntity
@@ -123,6 +124,82 @@ class DiscoverRepositoryImpl @Inject constructor(
     override suspend fun markEngaged(key: String) = withContext(io) { impressions.markEngaged(key) }
 
     override fun trackKey(track: RemoteTrack): String = "youtube_music:track:${MusicMatching.trackKey(track.title, track.artist)}"
+
+    override suspend fun recordDownloaded(tracks: List<RemoteTrack>) = withContext(io) {
+        val now = System.currentTimeMillis()
+        feedback.upsertAll(tracks.map { t ->
+            DiscoverFeedbackEntity(FeedbackKind.DOWNLOADED, MusicMatching.trackKey(t.title, t.artist), t.title, t.artist, now)
+        })
+    }
+
+    override suspend fun findAlbum(artist: String, title: String): Result<DiscoveredItem.Playlist?> = withContext(io) {
+        runCatchingNonCancel {
+            val wantedArtist = MusicMatching.artistKey(artist)
+            val wantedTitle = MusicMatching.baseTitle(title)
+            val found = youtube.searchAlbums("$artist $title", limit = 6)
+            // El título tiene que coincidir; el artista va en «owner» si YouTube lo da
+            val best = found.firstOrNull { MusicMatching.baseTitle(it.title) == wantedTitle && it.owner?.let { o -> wantedArtist in MusicMatching.normalize(o) } != false }
+                ?: found.firstOrNull { MusicMatching.baseTitle(it.title) == wantedTitle }
+            best?.let { p ->
+                DiscoveredItem.Playlist(
+                    key = "youtube_music:album:${p.url.hashCode()}", source = DiscoverySource.YOUTUBE_MUSIC,
+                    reason = RecommendationReason.NewRelease(artist), artworkUrl = p.artworkUrl, score = 1f,
+                    title = p.title, owner = p.owner ?: artist, url = p.url, trackCount = p.trackCount,
+                )
+            }
+        }
+    }
+
+    /**
+     * Discos de los últimos meses de los artistas que más escuchas. Un fallo de MusicBrainz (que va a
+     * menudo saturado) solo deja la sección vacía: no impide el resto de recomendaciones.
+     */
+    private suspend fun newReleaseRows(taste: TasteModel.Taste, tracks: List<LocalTrack>, now: Long): List<DiscoveredItemEntity> {
+        val artists = taste.artists.take(RELEASE_ARTISTS)
+        if (artists.isEmpty()) return emptyList()
+        val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val from = today.minusDays(RELEASE_WINDOW_DAYS)
+        val hits = NewReleases.queries(artists.map { it.name }, from, today).flatMap { q ->
+            runCatchingNonCancel { musicBrainzThrottled { musicBrainz.searchReleaseGroups(q).releaseGroups } }
+                .onFailure { android.util.Log.w(TAG, "Novedades de MusicBrainz", it) }
+                .getOrDefault(emptyList())
+        }
+        val releases = NewReleases.select(hits, artists.associate { it.name to it.weight }, tracks, from, today)
+        return releases.take(MAX_RELEASES).map { r ->
+            DiscoveredItemEntity(
+                key = "musicbrainz:release:${r.releaseGroupId}",
+                type = DiscoveredItemType.ALBUM,
+                source = DiscoverySource.MUSICBRAINZ,
+                reasonType = ReasonType.NEW_RELEASE,
+                reasonSeed = r.artist,
+                title = r.title,
+                subtitle = r.artist,
+                album = r.date, year = r.date.take(4).toIntOrNull(), trackCount = null, durationMs = null,
+                artworkUrl = r.artworkUrl, externalId = r.releaseGroupId, isrc = null, url = null, tags = r.kind,
+                localTrackId = null,
+                score = r.score,
+                fetchedAtEpochMs = now,
+            )
+        }
+    }
+
+    /** Una petición por segundo como pide MusicBrainz; si responde «ocupado» (503), un reintento. */
+    private suspend fun <T> musicBrainzThrottled(block: suspend () -> T): T {
+        repeat(2) { attempt ->
+            mbLock.withLock {
+                val wait = lastMbCall + MB_INTERVAL_MS - System.currentTimeMillis()
+                if (wait > 0) delay(wait)
+                lastMbCall = System.currentTimeMillis()
+            }
+            try {
+                return block()
+            } catch (e: HttpException) {
+                if (e.code() != 503 || attempt == 1) throw e
+                delay(MB_BUSY_RETRY_MS)
+            }
+        }
+        error("inalcanzable")
+    }
 
     override fun observeTopGenres(limit: Int): Flow<List<String>> {
         val since = System.currentTimeMillis() - TASTE_WINDOW_MS
@@ -258,8 +335,12 @@ class DiscoverRepositoryImpl @Inject constructor(
                     )
                 }
 
-                val genreRows = genrePlaylists(topGenres, now)
-                val rows = artistRows + mixRows + trackRows + genreRows
+                val (genreRows, releaseRows) = coroutineScope {
+                    val genres = async { genrePlaylists(topGenres, now) }
+                    val releases = async { newReleaseRows(taste, tracks, now) }
+                    genres.await() to releases.await()
+                }
+                val rows = artistRows + mixRows + trackRows + genreRows + releaseRows
                 if (rows.isEmpty() && (seeds.isNotEmpty() || topGenres.isNotEmpty())) {
                     throw java.io.IOException("Sin respuesta del servicio de recomendaciones")
                 }
@@ -475,12 +556,18 @@ class DiscoverRepositoryImpl @Inject constructor(
         val reason = when (reasonType) {
             ReasonType.SIMILAR_TO_LIKED -> RecommendationReason.SimilarToLiked(reasonSeed)
             ReasonType.POPULAR_IN_GENRE -> RecommendationReason.PopularInGenre(reasonSeed)
+            ReasonType.NEW_RELEASE -> RecommendationReason.NewRelease(reasonSeed)
             else -> RecommendationReason.SimilarToArtist(reasonSeed)
         }
         return when (type) {
             DiscoveredItemType.PLAYLIST -> DiscoveredItem.Playlist(
                 key = key, source = source, reason = reason, artworkUrl = artworkUrl, score = score,
                 title = title, owner = subtitle, url = url.orEmpty(), trackCount = trackCount,
+            )
+            DiscoveredItemType.ALBUM -> DiscoveredItem.Album(
+                key = key, source = source, reason = reason, artworkUrl = artworkUrl, score = score,
+                title = title, artist = subtitle.orEmpty(), year = year, trackCount = trackCount, musicBrainzId = externalId,
+                releaseDate = album, kind = tags,
             )
             DiscoveredItemType.TRACK -> DiscoveredItem.Track(
                 key = key, source = source, reason = reason, artworkUrl = artworkUrl, score = score,
@@ -507,6 +594,11 @@ class DiscoverRepositoryImpl @Inject constructor(
         /** Escuchas y saltos que cuentan para los gustos (pesan menos cuanto más antiguos). */
         const val TASTE_WINDOW_MS = 180L * 24 * 60 * 60 * 1000
         const val MB_INTERVAL_MS = 1_100L
+        const val MB_BUSY_RETRY_MS = 2_500L
+        /** Novedades: de tus 30 artistas principales, lo publicado en los últimos 4 meses. */
+        const val RELEASE_ARTISTS = 30
+        const val RELEASE_WINDOW_DAYS = 120L
+        const val MAX_RELEASES = 20
         const val RADIO_TRACKS = 50
         const val RETRY_DELAY_MS = 1_500L
         const val TAG = "DiscoverRepository"

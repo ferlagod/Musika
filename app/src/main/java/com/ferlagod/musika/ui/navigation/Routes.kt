@@ -26,7 +26,8 @@ import kotlinx.serialization.Serializable
 // Descubrir y descargas
 @Serializable data object DiscoverRoute
 @Serializable data class DiscoverArtistRoute(val name: String, val seed: String? = null)
-@Serializable data class DiscoverPlaylistRoute(val url: String, val title: String, val subtitle: String? = null, val artworkUrl: String? = null)
+/** [isMix]: radio de YouTube Music («Mix de …»); si no, una lista o un álbum que se muestra con su nombre tal cual. */
+@Serializable data class DiscoverPlaylistRoute(val url: String, val title: String, val subtitle: String? = null, val artworkUrl: String? = null, val isMix: Boolean = true)
 @Serializable data object DownloadsRoute
 @Serializable data object DuplicatesRoute
 @Serializable data object DamagedFilesRoute

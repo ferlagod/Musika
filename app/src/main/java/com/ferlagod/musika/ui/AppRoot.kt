@@ -642,7 +642,7 @@ private fun MainScaffold(appVm: AppViewModel) {
                 screen<DiscoverRoute> {
                     DiscoverScreen(
                         onOpenArtist = { name, seed -> nav.navigate(DiscoverArtistRoute(name, seed)) },
-                        onOpenPlaylist = { url, title, subtitle, art -> nav.navigate(DiscoverPlaylistRoute(url, title, subtitle, art)) },
+                        onOpenPlaylist = { url, title, subtitle, art, isMix -> nav.navigate(DiscoverPlaylistRoute(url, title, subtitle, art, isMix)) },
                         onOpenDownloads = { nav.navigate(DownloadsRoute) },
                         onOpenSettings = { nav.navigate(SettingsRoute) },
                     )

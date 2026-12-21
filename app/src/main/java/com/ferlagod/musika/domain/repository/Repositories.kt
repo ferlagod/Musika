@@ -279,6 +279,10 @@ interface DiscoverRepository {
     suspend fun markEngaged(key: String)
     /** Clave con la que se guarda una canción recomendada (para ocultarla o marcar interés). */
     fun trackKey(track: RemoteTrack): String
+    /** Recuerda lo descargado desde Descubrir: si luego lo escuchas, cuenta a favor de ese artista. */
+    suspend fun recordDownloaded(tracks: List<RemoteTrack>)
+    /** El álbum de una novedad en YouTube Music, para abrirlo y descargarlo; `null` si no aparece. */
+    suspend fun findAlbum(artist: String, title: String): Result<DiscoveredItem.Playlist?>
 }
 
 /** Cola de descargas (WorkManager + Room). */

@@ -35,6 +35,10 @@ sealed interface DiscoveredItem {
         val year: Int?,
         val trackCount: Int?,
         val musicBrainzId: String?,
+        /** Fecha de publicación `AAAA-MM[-DD]` (novedades). */
+        val releaseDate: String? = null,
+        /** «Album», «EP» o «Single». */
+        val kind: String? = null,
     ) : DiscoveredItem
 
     data class Track(
@@ -82,6 +86,8 @@ sealed interface RecommendationReason {
     data class TopTrackOf(override val seed: String) : RecommendationReason
     data class PopularInGenre(override val seed: String) : RecommendationReason
     data class FromImportedPlaylist(override val seed: String) : RecommendationReason
+    /** Disco reciente de un artista que escuchas. */
+    data class NewRelease(override val seed: String) : RecommendationReason
 }
 
 /** Contenido explorado bajo demanda para un género musical concreto en «Descubrir». */

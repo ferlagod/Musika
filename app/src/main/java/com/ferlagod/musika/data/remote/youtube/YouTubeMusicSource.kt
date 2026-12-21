@@ -99,6 +99,23 @@ class YouTubeMusicSource @Inject constructor(
             }
     }
 
+    /** Álbumes de YouTube Music (son listas): para abrir una novedad y poder descargarla. */
+    suspend fun searchAlbums(query: String, limit: Int = 5): List<RemotePlaylist> = withContext(io) {
+        ensureInit()
+        searchPlaylistItems(query, YoutubeSearchQueryHandlerFactory.MUSIC_ALBUMS)
+            .filter { it.url.isNotBlank() && it.name.isNotBlank() }
+            .take(limit)
+            .map { item ->
+                RemotePlaylist(
+                    title = item.name.trim(),
+                    owner = item.uploaderName?.trim()?.takeIf { it.isNotEmpty() },
+                    url = item.url,
+                    artworkUrl = bestImage(item.thumbnails),
+                    trackCount = item.streamCount.takeIf { it > 0 }?.toInt(),
+                )
+            }
+    }
+
     private fun searchPlaylistItems(query: String, filter: String): List<PlaylistInfoItem> {
         val extractor = ServiceList.YouTube.getSearchExtractor(query, listOf(filter), "")
         extractor.fetchPage()
