@@ -17,8 +17,8 @@ android {
         applicationId = "com.ferlagod.musika"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.0.1"
+        versionCode = 9
+        versionName = "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
