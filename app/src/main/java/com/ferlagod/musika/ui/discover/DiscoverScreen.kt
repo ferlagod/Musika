@@ -793,7 +793,7 @@ fun RemoteTrackRow(
                 status != null && status in DownloadStatus.ACTIVE ->
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 else -> IconButton(onClick = onDownload) {
-                    Icon(Icons.Default.Download, stringResource(R.string.action_download), tint = if (status == DownloadStatus.FAILED) MaterialTheme.colorScheme.error else Color.Unspecified)
+                    Icon(Icons.Default.Download, stringResource(R.string.action_download), tint = if (status == DownloadStatus.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
