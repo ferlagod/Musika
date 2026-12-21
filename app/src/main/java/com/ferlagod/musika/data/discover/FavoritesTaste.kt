@@ -42,12 +42,27 @@ object FavoritesTaste {
         val candidates = buildList {
             leadingArtist.find(title)?.let { add(it.groupValues[1]) }
             trailingArtist.find(title)?.let { add(it.groupValues[1]) }
-        }
+        }.flatMap { listOf(it, stripVideoNoise(it)) }
         if (candidates.any { MusicMatching.normalize(it).length >= 3 && index.ownsArtist(it) }) return true
         // Sin separador («Mägo de oz LETRA»): el título empieza por un artista tuyo de dos palabras o más.
         val words = MusicMatching.normalize(title).split(' ').filter { it.isNotEmpty() }
         return (2..minOf(4, words.size)).any { n -> words.take(n).joinToString(" ") in index.multiWordArtists }
     }
+
+    /** «Extremoduro con letra», «Saurom (Lyrics)», «Barón Rojo en directo» → el nombre solo. */
+    private fun stripVideoNoise(text: String): String {
+        var t = text.replace(bracketed, "").trim()
+        while (true) {
+            val next = t.replace(videoNoise, "").trim()
+            if (next == t) return t
+            t = next
+        }
+    }
+
+    private val videoNoise = Regex(
+        """\s+(?:con letra|letra|lyrics?|lyric video|video oficial|v[ií]deo oficial|official video|official audio|audio oficial|en directo|en vivo|live|hd|hq|4k|remastered|remasterizado)$""",
+        RegexOption.IGNORE_CASE,
+    )
 
     private val leadingArtist = Regex("""^\s*([^-–—:|"“«]+?)\s*[-–—:|"“«]""")
     private val trailingArtist = Regex("""[-–—|]\s*([^-–—|]+?)\s*$""")

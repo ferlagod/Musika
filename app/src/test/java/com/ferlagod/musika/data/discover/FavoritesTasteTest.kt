@@ -58,6 +58,13 @@ class FavoritesTasteTest {
         assertEquals(false, index.ownsArtist("Fitipaldis Tribute"))
     }
 
+    @Test
+    fun `reconoce a un artista tuyo tras el guion aunque lleve coletilla`() {
+        val lib = MusicMatching.LibraryIndex(listOf(local(20, "Extremoduro", "So payaso")))
+        assertTrue(!FavoritesTaste.isNew(RemoteTrack("Locura Transitoria-Extremoduro con letra", "Ana SR"), lib))
+        assertTrue(!FavoritesTaste.isNew(RemoteTrack("Salir - Extremoduro (Lyrics) HD", "Canal"), lib))
+        assertTrue(FavoritesTaste.isNew(RemoteTrack("Locura Transitoria - Otro Grupo con letra", "Ana SR"), lib))
+    }
 }
 
 class CreditsTest {
