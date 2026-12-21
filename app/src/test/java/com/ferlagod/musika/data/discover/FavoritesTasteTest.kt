@@ -28,19 +28,6 @@ class FavoritesTasteTest {
     private val index = MusicMatching.LibraryIndex(library)
 
     @Test
-    fun `seed artists weigh liked artists`() {
-        val seeds = FavoritesTaste.seedArtists(listOf(library[0], library[3], library[2]))
-        assertEquals(listOf("Saratoga", "Led Zeppelin"), seeds.map { it.name })
-        assertEquals(1f, seeds[0].weight)
-    }
-
-    @Test
-    fun `seed songs do not repeat artists`() {
-        val songs = FavoritesTaste.seedSongs(listOf(library[0], library[3], library[1]))
-        assertEquals(listOf(1L, 2L), songs.map { it.id })
-    }
-
-    @Test
     fun `new tracks skip owned songs and owned artists`() {
         val radioA = listOf(
             RemoteTrack("Vientos de Guerra", "Saratoga"),          // la semilla, ya la tienes
@@ -70,6 +57,7 @@ class FavoritesTasteTest {
         assertEquals(true, index.ownsArtist("Fito & Fitipaldis"))
         assertEquals(false, index.ownsArtist("Fitipaldis Tribute"))
     }
+
 }
 
 class CreditsTest {

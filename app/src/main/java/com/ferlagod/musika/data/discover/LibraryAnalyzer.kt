@@ -1,90 +1,78 @@
 package com.ferlagod.musika.data.discover
 
-import com.ferlagod.musika.data.tags.MetadataFill
-import com.ferlagod.musika.domain.model.LibraryProfile
-import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.WeightedName
 
 /**
- * Calcula los gustos del usuario: cada pista en local cuenta 1 y cada escucha reciente cuenta 3,
- * de modo que lo que suena a menudo pesa más que lo que solo ocupa espacio.
+ * Junta los artistas parecidos a cada semilla en una sola lista. Los gustos de los que parten las
+ * semillas se calculan en [TasteModel].
  */
 object LibraryAnalyzer {
 
-    private const val PLAY_WEIGHT = 3f
-    private val unknown = setOf("<unknown>", "unknown", "desconocido", "artista desconocido", "various artists", "varios artistas", "va")
-
-    fun profile(tracks: List<LocalTrack>, playCounts: Map<Long, Int>, now: Long, topN: Int = 10): LibraryProfile {
-        val artistWeight = HashMap<String, Float>()
-        val artistName = HashMap<String, String>()
-        val genreWeight = HashMap<String, Float>()
-        val genreName = HashMap<String, String>()
-        val owned = HashSet<String>()
-
-        for (t in tracks) {
-            val w = 1f + PLAY_WEIGHT * (playCounts[t.id] ?: 0)
-            t.artistNames.forEach { owned += MusicMatching.normalize(it) }
-            val primary = t.artistNames.first()
-            val key = MusicMatching.normalize(primary)
-            if (key.isNotEmpty() && key !in unknown) {
-                artistWeight[key] = (artistWeight[key] ?: 0f) + w
-                artistName.putIfAbsent(key, primary)
-            }
-            t.genre?.split(';', '/', ',')?.mapNotNull { MetadataFill.cleanGenre(it) }?.forEach { g ->
-                val gk = MusicMatching.normalize(g)
-                if (gk.isNotEmpty() && gk !in unknown) {
-                    genreWeight[gk] = (genreWeight[gk] ?: 0f) + w
-                    genreName.putIfAbsent(gk, g)
-                }
-            }
-        }
-        return LibraryProfile(
-            topArtists = top(artistWeight, artistName, topN),
-            topGenres = top(genreWeight, genreName, topN),
-            ownedArtists = owned,
-            totalTracks = tracks.size,
-            generatedAtEpochMs = now,
-        )
-    }
-
-    private fun top(weights: Map<String, Float>, names: Map<String, String>, n: Int): List<WeightedName> {
-        val max = weights.values.maxOrNull() ?: return emptyList()
-        return weights.entries
-            .sortedByDescending { it.value }
-            .take(n)
-            .map { WeightedName(names.getValue(it.key), it.value / max) }
-    }
+    /** Parecidos que aporta como mucho cada semilla: una sola no puede llenarlo todo. */
+    const val PER_SEED = 12
 
     /**
-     * Combina los similares de cada semilla: la puntuación de un artista es la suma de
-     * peso de la semilla × parecido, y su motivo es la semilla que más aportó.
+     * Combina los similares de cada semilla. Cada semilla aporta sus [perSeed] más parecidos (de los
+     * que no tienes) con peso de la semilla × parecido. Un artista que sale en varias semillas suma,
+     * pero cada aparición extra vale la mitad que la anterior: así los artistas muy populares, que se
+     * parecen a casi todo, no copan la lista. Su motivo es la semilla que más aportó.
      */
     fun mergeSimilar(
         perSeed: List<Pair<WeightedName, List<Pair<String, Float>>>>,
         isOwned: (String) -> Boolean,
         limit: Int = 40,
+        perSeedLimit: Int = PER_SEED,
     ): List<MergedArtist> {
-        data class Acc(var name: String, var total: Float, var bestSeed: String, var bestContribution: Float)
+        class Acc(val name: String) {
+            val contributions = ArrayList<Pair<Float, String>>()
+        }
         val acc = LinkedHashMap<String, Acc>()
         for ((seed, similar) in perSeed) {
-            for ((name, match) in similar) {
-                if (isOwned(name)) continue
-                val key = MusicMatching.normalize(name)
-                if (key.isEmpty()) continue
-                val contribution = seed.weight * match.coerceIn(0f, 1f)
-                val a = acc.getOrPut(key) { Acc(name, 0f, seed.name, 0f) }
-                a.total += contribution
-                if (contribution > a.bestContribution) {
-                    a.bestContribution = contribution
-                    a.bestSeed = seed.name
+            similar.asSequence()
+                .filterNot { (name, _) -> isOwned(name) || MusicMatching.normalize(name).isEmpty() }
+                .sortedByDescending { it.second }
+                .distinctBy { MusicMatching.normalize(it.first) }
+                .take(perSeedLimit)
+                .forEach { (name, match) ->
+                    val contribution = seed.weight * match.coerceIn(0f, 1f)
+                    acc.getOrPut(MusicMatching.normalize(name)) { Acc(name) }.contributions += contribution to seed.name
                 }
+        }
+        val scored = acc.values.map { a ->
+            val sorted = a.contributions.sortedByDescending { it.first }
+            var factor = 1f
+            var total = 0f
+            for ((c, _) in sorted) {
+                total += c * factor
+                factor *= 0.5f
+            }
+            Triple(a.name, sorted.first().second, total)
+        }
+        val max = scored.maxOfOrNull { it.third }?.takeIf { it > 0f } ?: return emptyList()
+        return scored
+            .sortedByDescending { it.third }
+            .take(limit)
+            .map { (name, seed, total) -> MergedArtist(name, seed, total / max) }
+    }
+
+    /**
+     * Reordena para variar: recorre la lista por puntuación y aplaza lo que ya tiene [maxPerSeed]
+     * artistas de la misma semilla. Lo aplazado va al final, en su orden.
+     */
+    fun diversify(artists: List<MergedArtist>, maxPerSeed: Int): List<MergedArtist> {
+        val count = HashMap<String, Int>()
+        val first = ArrayList<MergedArtist>()
+        val later = ArrayList<MergedArtist>()
+        for (a in artists) {
+            val n = count[a.seed] ?: 0
+            if (n < maxPerSeed) {
+                first += a
+                count[a.seed] = n + 1
+            } else {
+                later += a
             }
         }
-        val max = acc.values.maxOfOrNull { it.total }?.takeIf { it > 0f } ?: return emptyList()
-        return acc.values
-            .sortedByDescending { it.total }
-            .take(limit)
-            .map { MergedArtist(it.name, it.bestSeed, it.total / max) }
+        return first + later
     }
 
     data class MergedArtist(val name: String, val seed: String, val score: Float)

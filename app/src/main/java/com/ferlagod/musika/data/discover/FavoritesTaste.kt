@@ -1,42 +1,12 @@
 package com.ferlagod.musika.data.discover
 
-import com.ferlagod.musika.domain.model.LocalTrack
 import com.ferlagod.musika.domain.model.RemoteTrack
-import com.ferlagod.musika.domain.model.WeightedName
 
 /**
- * Gustos a partir de Favoritas: de qué artistas y canciones partir, y qué canciones de las radios
- * de YouTube Music son de verdad nuevas (ni la canción ni su artista están en la biblioteca).
+ * Qué canciones de las radios de YouTube Music son de verdad nuevas (ni la canción ni su artista
+ * están en la biblioteca), y cómo se juntan las de varias radios.
  */
 object FavoritesTaste {
-
-    /** Los «me gusta» más recientes cuentan el doble: reflejan mejor lo que apetece ahora. */
-    private const val RECENT = 20
-    private val unknown = setOf("<unknown>", "unknown", "desconocido", "artista desconocido", "various artists", "varios artistas", "va")
-
-    /** Artistas semilla; [liked] va del «me gusta» más reciente al más antiguo. */
-    fun seedArtists(liked: List<LocalTrack>, topN: Int = 6): List<WeightedName> {
-        val weight = LinkedHashMap<String, Float>()
-        val names = HashMap<String, String>()
-        liked.forEachIndexed { i, t ->
-            val name = t.artistNames.first()
-            val key = MusicMatching.normalize(name)
-            if (key.isEmpty() || key in unknown) return@forEachIndexed
-            weight[key] = (weight[key] ?: 0f) + if (i < RECENT) 2f else 1f
-            names.putIfAbsent(key, name)
-        }
-        val max = weight.values.maxOrNull() ?: return emptyList()
-        return weight.entries.sortedByDescending { it.value }.take(topN).map { WeightedName(names.getValue(it.key), it.value / max) }
-    }
-
-    /** Canciones semilla para las radios: las más recientes, sin repetir artista para variar los mixes. */
-    fun seedSongs(liked: List<LocalTrack>, n: Int = 6): List<LocalTrack> {
-        val seen = HashSet<String>()
-        return liked.filter { t ->
-            val key = MusicMatching.normalize(t.artistNames.first())
-            key.isNotEmpty() && key !in unknown && seen.add(key)
-        }.take(n)
-    }
 
     fun isNew(track: RemoteTrack, index: MusicMatching.LibraryIndex): Boolean =
         index.find(track.title, track.artist) == null &&

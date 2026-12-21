@@ -17,6 +17,8 @@ import com.ferlagod.musika.data.local.db.entity.DiscoverFeedbackEntity
 import com.ferlagod.musika.data.local.db.entity.FeedbackKind
 import com.ferlagod.musika.data.discover.Freshness
 import com.ferlagod.musika.data.discover.HiddenFilter
+import com.ferlagod.musika.data.discover.TasteModel
+import com.ferlagod.musika.domain.model.WeightedName
 import com.ferlagod.musika.domain.model.HiddenRecommendation
 import com.ferlagod.musika.data.local.db.entity.DiscoveredItemEntity
 import com.ferlagod.musika.data.local.db.entity.DiscoveredItemType
@@ -123,14 +125,27 @@ class DiscoverRepositoryImpl @Inject constructor(
     override fun trackKey(track: RemoteTrack): String = "youtube_music:track:${MusicMatching.trackKey(track.title, track.artist)}"
 
     override fun observeTopGenres(limit: Int): Flow<List<String>> {
-        val since = System.currentTimeMillis() - PLAYS_WINDOW_MS
-        return combine(library.observeTracks(), history.observeEventsSince(since)) { tracks, events ->
-            val counts = events.groupingBy { it.trackId }.eachCount()
-            LibraryAnalyzer.profile(tracks, counts, System.currentTimeMillis(), topN = limit)
-                .topGenres.map { it.name }
+        val since = System.currentTimeMillis() - TASTE_WINDOW_MS
+        return combine(library.observeTracks(), history.observeEventsSince(since), favorites.observeFavorites()) { tracks, events, liked ->
+            TasteModel.build(tracks, liked, events, emptyList(), System.currentTimeMillis()).genres.take(limit).map { it.name }
         }
             .flowOn(io)
             .distinctUntilChanged()
+    }
+
+    /** Gustos actuales: Favoritas, escuchas recientes, saltos y lo descubierto aquí que has escuchado. */
+    private suspend fun currentTaste(tracks: List<LocalTrack>, liked: List<LocalTrack>, hidden: HiddenFilter, now: Long): TasteModel.Taste {
+        val since = now - TASTE_WINDOW_MS
+        val hits = feedback.byKind(FeedbackKind.DOWNLOADED).mapTo(HashSet()) { it.target }
+        return TasteModel.build(
+            tracks = tracks,
+            liked = liked,
+            plays = history.eventsSince(since),
+            skips = history.skipsSince(since),
+            now = now,
+            discoverHits = hits,
+            isHidden = hidden::isHiddenArtist,
+        )
     }
 
     override suspend fun refreshRecommendations(force: Boolean): Result<Int> = withContext(io) {
@@ -138,37 +153,38 @@ class DiscoverRepositoryImpl @Inject constructor(
             val now = System.currentTimeMillis()
             val liked = favorites.observeFavorites().first()
             val tracks = library.getAllTracks()
-            val profile = LibraryAnalyzer.profile(tracks, history.playCountsSince(now - PLAYS_WINDOW_MS), now)
-            val topGenres = profile.topGenres.take(GENRE_SEEDS).map { it.name }
-            // Si cambian las Favoritas o tus géneros principales, se recalculan aunque la caché sea reciente.
-            val signature = "${liked.map { it.id }.sorted().hashCode()}|${topGenres.joinToString(",")}"
+            val hidden = hiddenFilter(feedback.observeAll().first())
+            val taste = currentTaste(tracks, liked, hidden, now)
+            val topGenres = taste.genres.take(GENRE_SEEDS).map { it.name }
+            // Si cambian las Favoritas, tus artistas o tus géneros principales, se recalcula aunque la caché sea reciente.
+            val signature = listOf(
+                liked.map { it.id }.sorted().hashCode().toString(),
+                taste.artists.take(SIGNATURE_ARTISTS).joinToString(",") { MusicMatching.normalize(it.name) },
+                topGenres.joinToString(","),
+            ).joinToString("|")
             val newest = dao.newestFetchedAt()
             if (!force && newest != null && now - newest < MAX_AGE_MS && signature == storedSignature()) {
                 return@withLock Result.success(-1)
             }
             runCatchingNonCancel {
                 val index = MusicMatching.LibraryIndex(tracks)
-                val hidden = hiddenFilter(feedback.observeAll().first())
                 // Lo que no te interesa cuenta como si ya lo tuvieras: ni se recomienda ni se usa de semilla
                 val isKnown: (String) -> Boolean = { index.ownsArtist(it) || hidden.isHiddenArtist(it) }
                 val key = settings.settings.first().lastFmApiKey
                 val source = if (key != null) DiscoverySource.LASTFM else DiscoverySource.MUSICBRAINZ
 
-                // Con Favoritas se parte de lo que te gusta; sin ellas, de lo que más escuchas.
-                val fromLikes = liked.isNotEmpty()
-                val reasonType = if (fromLikes) ReasonType.SIMILAR_TO_LIKED else ReasonType.SIMILAR_TO_ARTIST
-                val seeds = if (fromLikes) {
-                    FavoritesTaste.seedArtists(liked.filterNot { hidden.isHiddenArtist(it.artist) }, SEEDS)
-                } else {
-                    profile.topArtists.filterNot { hidden.isHiddenArtist(it.name) }.take(SEEDS)
-                }
+                // Cada recarga parte de tus artistas principales y de otros sorteados entre los que te gustan
+                val seeds = TasteModel.pickSeeds(taste.artists, SEEDS, fixed = FIXED_SEEDS, pool = SEED_POOL, random = kotlin.random.Random(now))
+                val bySeed = seeds.associateBy { it.name }
+                fun reasonFor(seed: String) =
+                    if (bySeed[seed]?.fromLikes == true) ReasonType.SIMILAR_TO_LIKED else ReasonType.SIMILAR_TO_ARTIST
 
                 val perSeed = seeds.mapNotNull { seed ->
                     val similar = runCatchingNonCancel {
                         if (key != null) similarFromLastFm(seed.name, key) else similarFromListenBrainz(seed.name)
                     }.onFailure { if (it is LastFmException && it.isInvalidKey) throw it }
                         .getOrNull()
-                    similar?.let { seed to it }
+                    similar?.let { WeightedName(seed.name, seed.weight) to it }
                 }
 
                 val merged = LibraryAnalyzer.mergeSimilar(perSeed, isOwned = isKnown)
@@ -177,7 +193,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                         key = "${source.name.lowercase()}:artist:${MusicMatching.normalize(m.name)}",
                         type = DiscoveredItemType.ARTIST,
                         source = source,
-                        reasonType = reasonType,
+                        reasonType = reasonFor(m.seed),
                         reasonSeed = m.seed,
                         title = m.name,
                         subtitle = null, album = null, year = null, trackCount = null, durationMs = null,
@@ -188,7 +204,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                     )
                 }
 
-                val radios = if (fromLikes) songRadios(FavoritesTaste.seedSongs(liked, SEEDS)) else artistRadios(seeds.map { it.name })
+                val radios = seedRadios(seeds)
                 val similarBySeed = perSeed.associate { (seed, list) -> seed.name to list.map { it.first } }
                 val mixRows = radios.mapIndexed { i, r ->
                     // Debajo del mix, artistas que suenan en él y que no tienes; si la radio no cargó, los parecidos.
@@ -199,7 +215,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                         key = "youtube_music:mix:${MusicMatching.normalize(r.artist)}|${MusicMatching.normalize(r.label)}",
                         type = DiscoveredItemType.PLAYLIST,
                         source = DiscoverySource.YOUTUBE_MUSIC,
-                        reasonType = reasonType,
+                        reasonType = reasonFor(r.artist),
                         reasonSeed = r.artist,
                         title = r.label,
                         subtitle = names.joinToString(", ").ifEmpty { null },
@@ -213,8 +229,12 @@ class DiscoverRepositoryImpl @Inject constructor(
 
                 // Las radios suelen estar llenas del propio artista; se completan con lo más popular de
                 // los artistas parecidos que no tienes, con menos peso que lo que sale en las radios.
+                // Para esas canciones se reparten los artistas entre semillas: así no salen todas de la misma.
+                val artistOfRadio = radios.associate { it.label to it.artist }
                 val fromRadios = FavoritesTaste.newTracks(radios.map { it.label to it.tracks }, index, NEW_TRACKS)
-                val fromArtists = topSongsOf(merged.take(TOP_ARTISTS_FOR_SONGS), index)
+                    .map { it.copy(seed = artistOfRadio[it.seed] ?: it.seed) }
+                val songArtists = LibraryAnalyzer.diversify(merged, MAX_SONG_ARTISTS_PER_SEED).take(TOP_ARTISTS_FOR_SONGS)
+                val fromArtists = topSongsOf(songArtists, index)
                 val newTracks = (fromRadios + fromArtists)
                     .filterNot { hidden.isHiddenArtist(it.track.artist) }
                     .distinctBy { MusicMatching.trackKey(it.track.title, it.track.artist) }
@@ -226,7 +246,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                         key = "youtube_music:track:${MusicMatching.trackKey(t.title, t.artist)}",
                         type = DiscoveredItemType.TRACK,
                         source = DiscoverySource.YOUTUBE_MUSIC,
-                        reasonType = reasonType,
+                        reasonType = reasonFor(n.seed),
                         reasonSeed = n.seed,
                         title = t.title,
                         subtitle = t.artist,
@@ -324,23 +344,18 @@ class DiscoverRepositoryImpl @Inject constructor(
     /** Radio de YouTube Music ya cargada: [label] es la canción (o el artista) de la que parte. */
     private class Radio(val label: String, val artist: String, val url: String, val artworkUrl: String?, val tracks: List<RemoteTrack>)
 
-    /** Radios a partir de canciones de Favoritas. Un fallo en una no impide las demás. */
-    private suspend fun songRadios(songs: List<LocalTrack>): List<Radio> = coroutineScope {
-        songs.map { song ->
+    /**
+     * Un mix por semilla: a partir de su canción que más te gusta o más escuchas; si no hay ninguna
+     * clara, de una canción popular del artista. Un fallo en una no impide las demás.
+     */
+    private suspend fun seedRadios(seeds: List<TasteModel.TasteArtist>): List<Radio> = coroutineScope {
+        seeds.map { seed ->
             async {
-                val (url, seed) = runCatchingNonCancel { youtube.mixForSong(song.title, song.artistNames.first(), song.durationMs) }
-                    .getOrNull() ?: return@async null
-                Radio(song.title, song.artistNames.first(), url, seed.artworkUrl, radioTracks(url))
-            }
-        }.awaitAll().filterNotNull()
-    }
-
-    /** Sin Favoritas: radios a partir de una canción de cada artista que más escuchas. */
-    private suspend fun artistRadios(artists: List<String>): List<Radio> = coroutineScope {
-        artists.map { artist ->
-            async {
-                val (url, seed) = runCatchingNonCancel { youtube.mixFor(artist) }.getOrNull() ?: return@async null
-                Radio(artist, artist, url, seed.artworkUrl, radioTracks(url))
+                val song = seed.bestSong
+                val (url, first) = runCatchingNonCancel {
+                    if (song != null) youtube.mixForSong(song.title, seed.name, song.durationMs) else youtube.mixFor(seed.name)
+                }.getOrNull() ?: return@async null
+                Radio(song?.title ?: seed.name, seed.name, url, first.artworkUrl, radioTracks(url))
             }
         }.awaitAll().filterNotNull()
     }
@@ -481,10 +496,16 @@ class DiscoverRepositoryImpl @Inject constructor(
 
     private companion object {
         const val SEEDS = 6
+        /** Semillas fijas (tus artistas principales); el resto se sortea entre las [SEED_POOL] siguientes. */
+        const val FIXED_SEEDS = 2
+        const val SEED_POOL = 20
+        const val SIGNATURE_ARTISTS = 3
+        const val MAX_SONG_ARTISTS_PER_SEED = 3
         const val GENRE_SEEDS = 2
         const val PLAYLISTS_PER_GENRE = 4
         const val MAX_AGE_MS = 24L * 60 * 60 * 1000
-        const val PLAYS_WINDOW_MS = 90L * 24 * 60 * 60 * 1000
+        /** Escuchas y saltos que cuentan para los gustos (pesan menos cuanto más antiguos). */
+        const val TASTE_WINDOW_MS = 180L * 24 * 60 * 60 * 1000
         const val MB_INTERVAL_MS = 1_100L
         const val RADIO_TRACKS = 50
         const val RETRY_DELAY_MS = 1_500L
