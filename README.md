@@ -5,7 +5,7 @@
   Diseñado para bibliotecas grandes, sin anuncios ni cuentas, rápido, personalizable y 100 % tuyo.</p>
 </div>
 
-> **Estado actual:** pre-release **`0.1.4`** (en desarrollo activo). Totalmente usable a diario; se recomienda hacer copia de seguridad periódica desde *Ajustes → Copia de seguridad* antes de actualizar entre versiones tempranas.
+> **Estado actual:** versión estable **`1.0.3`**. Lista para el día a día; puedes guardar tus listas, colas y ajustes en cualquier momento desde *Ajustes → Copia de seguridad*.
 
 ## Capturas
 
@@ -32,8 +32,7 @@ La forma más cómoda de instalar Musika y mantenerlo actualizado automáticamen
    ```text
    https://github.com/ferlagod/Musika
    ```
-3. Mientras Musika siga en versión `0.1.x` (pre-release), activa **«Incluir pre-releases»** (*Include prereleases*) en las opciones de la fuente.
-4. Pulsa **Añadir** y luego **Instalar**.
+3. Pulsa **Añadir** y luego **Instalar**.
 
 A partir de ese momento Obtainium comprobará nuevas versiones automáticamente y las instalará encima conservando tus colas, listas, favoritas y ajustes.
 
