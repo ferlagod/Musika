@@ -30,7 +30,7 @@ class TrackActions @Inject constructor(
         report(playback.playTracks(tracks.map { it.id }, index, inNewQueue = false), newQueue = false)
 
     suspend fun playShuffled(tracks: List<LocalTrack>) =
-        report(playback.playTracks(tracks.map { it.id }.shuffled(), 0, inNewQueue = false), newQueue = false)
+        report(playback.playShuffled(tracks.map { it.id }), newQueue = false)
 
     suspend fun playInNewQueue(tracks: List<LocalTrack>, index: Int) =
         report(playback.playTracks(tracks.map { it.id }, index, inNewQueue = true), newQueue = true)

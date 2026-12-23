@@ -65,6 +65,9 @@ interface QueueDao {
     @Query("UPDATE queues SET repeat_mode = :repeatMode, shuffle_enabled = :shuffle, updated_at = :now WHERE id = :id")
     suspend fun updateModes(id: Long, repeatMode: RepeatMode, shuffle: Boolean, now: Long)
 
+    @Query("UPDATE queues SET shuffle_order = :order WHERE id = :id")
+    suspend fun updateShuffleOrder(id: Long, order: String?)
+
     @Query("UPDATE queues SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
 

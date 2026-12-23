@@ -118,6 +118,8 @@ interface QueueRepository {
     suspend fun replaceTracks(queueId: Long, trackIds: List<Long>, currentIndex: Int, positionMs: Long)
     suspend fun savePlaybackState(queueId: Long, currentIndex: Int, positionMs: Long)
     suspend fun setModes(queueId: Long, repeatMode: RepeatMode, shuffleEnabled: Boolean)
+    /** Orden aleatorio en curso (posiciones de la lista); null lo borra. */
+    suspend fun saveShuffleOrder(queueId: Long, order: List<Int>?)
     suspend fun setActiveQueue(queueId: Long)
     suspend fun renameQueue(queueId: Long, name: String)
     /** Borra la cola; si era la activa, pasa a activa la de menor posición que quede. */

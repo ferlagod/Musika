@@ -8,6 +8,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import com.ferlagod.musika.core.di.ApplicationScope
 import com.ferlagod.musika.data.playback.LongTrackPositions
@@ -50,7 +51,7 @@ class QueuePlaybackManager @Inject constructor(
     private val longTrackPositions: LongTrackPositions,
     @ApplicationScope private val appScope: CoroutineScope,
 ) {
-    private lateinit var player: Player
+    private lateinit var player: ExoPlayer
     private lateinit var scope: CoroutineScope
 
     private val mutex = Mutex()
@@ -65,10 +66,19 @@ class QueuePlaybackManager @Inject constructor(
     private val listenTracker = ListenTracker()
     /** Errores seguidos sin que nada llegue a sonar: evita saltar sin fin si todo falla (SD expulsada...). */
     private var consecutiveErrors = 0
+    /**
+     * Orden aleatorio guardado de la cola que se está cargando: se aplica en cuanto el reproductor
+     * tiene esas pistas (a veces las carga Media3, p. ej. desde Android Auto).
+     */
+    private var pendingShuffle: PendingShuffle? = null
 
-    fun attach(player: Player, scope: CoroutineScope) {
+    private class PendingShuffle(val trackIds: List<Long>, val order: List<Int>)
+
+    fun attach(player: ExoPlayer, scope: CoroutineScope) {
         this.player = player
         this.scope = scope
+        // Aún vacío: a partir de aquí cada lista nueva empieza por la pista elegida
+        player.setShuffleOrder(StartFirstShuffleOrder())
         player.addListener(listener)
         // La primera emisión restaura la cola activa al arrancar; las siguientes reflejan cambios
         // hechos fuera del servicio (p. ej. la UI borra la cola activa).
@@ -159,7 +169,13 @@ class QueuePlaybackManager @Inject constructor(
      * también `onSetMediaItems` cuando Android Auto elige una cola: allí es Media3 quien carga.
      */
     suspend fun prepareActivation(queueId: Long): MediaItemsWithStartPosition? = mutex.withLock {
-        if (queueId == loadedQueueId) return@withLock currentAsStartPosition()
+        if (queueId == loadedQueueId) {
+            // Media3 volverá a cargar estas mismas pistas: se conserva el orden aleatorio en curso
+            if (player.shuffleModeEnabled) {
+                pendingShuffle = PendingShuffle(playerTrackIds(), StartFirstShuffleOrder.playOrder(player.currentTimeline))
+            }
+            return@withLock currentAsStartPosition()
+        }
         persistAllLocked()
         val queue = queues.getQueue(queueId) ?: return@withLock null
         loadedQueueId = queueId
@@ -263,7 +279,32 @@ class QueuePlaybackManager @Inject constructor(
         val currentExists = queue.currentTrackId in existing
         val index = keptBefore.coerceAtMost((tracks.size - 1).coerceAtLeast(0))
         val position = if (currentExists) queue.positionMs else 0L
+        pendingShuffle = savedShuffleOrder(queue, existing)?.let { PendingShuffle(tracks.map { it.id }, it) }
         return MediaItemsWithStartPosition(tracks.map { it.toMediaItem() }, index, position)
+    }
+
+    /**
+     * El orden aleatorio guardado, adaptado a las pistas que siguen existiendo; null si la cola no
+     * va en aleatorio o el orden no corresponde a su lista.
+     */
+    private fun savedShuffleOrder(queue: PlaybackQueue, existing: Set<Long>): List<Int>? {
+        val order = queue.shuffleOrder ?: return null
+        if (!queue.shuffleEnabled) return null
+        val n = queue.trackIds.size
+        if (order.size != n || order.any { it !in 0 until n } || order.toSet().size != n) return null
+        var kept = 0
+        val newIndex = IntArray(n) { i -> if (queue.trackIds[i] in existing) kept++ else -1 }
+        return order.map { newIndex[it] }.filter { it >= 0 }
+    }
+
+    /** Aplica el orden aleatorio guardado si el reproductor ya tiene las pistas de esa cola. */
+    private fun applyPendingShuffle() {
+        val pending = pendingShuffle ?: return
+        if (playerTrackIds() != pending.trackIds) return
+        pendingShuffle = null
+        if (player.shuffleModeEnabled && pending.order.size == player.mediaItemCount) {
+            player.setShuffleOrder(StartFirstShuffleOrder(pending.order.toIntArray()))
+        }
     }
 
     private fun currentAsStartPosition() = MediaItemsWithStartPosition(
@@ -298,6 +339,8 @@ class QueuePlaybackManager @Inject constructor(
             return
         }
         queues.replaceTracks(qid, ids, player.currentMediaItemIndex, player.currentPosition)
+        // Con aleatorio se guarda también el orden, para reanudar sin repetir ni saltarse canciones
+        queues.saveShuffleOrder(qid, if (player.shuffleModeEnabled) StartFirstShuffleOrder.playOrder(player.currentTimeline) else null)
     }
 
     private fun schedulePersistItems() {
@@ -383,7 +426,10 @@ class QueuePlaybackManager @Inject constructor(
 
     private val listener = object : Player.Listener {
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) schedulePersistItems()
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+                applyPendingShuffle()
+                schedulePersistItems()
+            }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -412,7 +458,16 @@ class QueuePlaybackManager @Inject constructor(
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) = saveModes()
-        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = saveModes()
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            saveModes()
+            // Activado a mano: orden nuevo que empieza por la canción actual (el que tenía
+            // ExoPlayer la dejaba en un punto cualquiera). Al cargar una cola no: ya trae el suyo.
+            if (shuffleModeEnabled && !mutex.isLocked && player.mediaItemCount > 0) {
+                player.setShuffleOrder(
+                    StartFirstShuffleOrder(StartFirstShuffleOrder.startingWith(player.mediaItemCount, player.currentMediaItemIndex)),
+                )
+            }
+        }
 
         override fun onPlayerError(error: PlaybackException) {
             // Archivo borrado o ilegible: se salta a la siguiente en vez de quedarse parado

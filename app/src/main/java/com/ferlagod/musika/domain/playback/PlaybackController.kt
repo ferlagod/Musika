@@ -41,6 +41,13 @@ interface PlaybackController {
      */
     suspend fun playTracks(trackIds: List<Long>, startIndex: Int, inNewQueue: Boolean): PlayTracksResult
 
+    /**
+     * «Aleatorio» de una lista: la cola activa pasa a ser [trackIds] barajadas, en ese orden y con
+     * el modo aleatorio del reproductor apagado. Así el orden es la propia cola guardada: se
+     * reanuda igual tras reiniciar o conectar Android Auto, y quitar canciones no repite ninguna.
+     */
+    suspend fun playShuffled(trackIds: List<Long>): PlayTracksResult
+
     /** Cambia a otra cola y reanuda en la pista y el milisegundo donde se quedó. */
     suspend fun activateQueue(queueId: Long, play: Boolean): Boolean
 

@@ -18,6 +18,8 @@ data class PlaybackQueue(
     val repeatMode: RepeatMode,
     val shuffleEnabled: Boolean,
     val updatedAtEpochMs: Long,
+    /** Con aleatorio, posiciones de [trackIds] en el orden en que suenan; null si no se guardó. */
+    val shuffleOrder: List<Int>? = null,
 ) {
     val currentTrackId: Long? get() = trackIds.getOrNull(currentIndex)
     val isEmpty: Boolean get() = trackIds.isEmpty()

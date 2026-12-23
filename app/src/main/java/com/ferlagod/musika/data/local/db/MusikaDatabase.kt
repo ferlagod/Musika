@@ -52,9 +52,9 @@ import com.ferlagod.musika.data.local.db.entity.SkipEventEntity
         DiscoverImpressionEntity::class,
     ],
     // 5 → 6 y 6 → 7 con migraciones explícitas (Migrations)
-    version = 7,
+    version = 8,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 7, to = 8)],
 )
 abstract class MusikaDatabase : RoomDatabase() {
     abstract fun queueDao(): QueueDao

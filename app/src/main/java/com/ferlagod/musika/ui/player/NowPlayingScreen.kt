@@ -16,6 +16,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ModalBottomSheet
@@ -885,14 +886,23 @@ private fun ArtworkPager(pages: ArtworkPages, fallbackUri: String?, isPlaying: B
     // Lo que se ve y la página en la que está cambian juntos, así no asoma la carátula equivocada
     var shown by remember { mutableStateOf(pages) }
     val pagerState = rememberPagerState(initialPage = pages.currentPage) { shown.pages.size.coerceAtLeast(1) }
+    // Solo salta si lo movió el usuario: al cambiar las páginas (p. ej. al activar aleatorio
+    // desaparece la anterior) la página asentada cambia sin arrastre y no debe saltar de pista
+    var userDragged by remember { mutableStateOf(false) }
     LaunchedEffect(pages) {
+        userDragged = false
         shown = pages
         pagerState.scrollToPage(pages.currentPage)
     }
     val latest by rememberUpdatedState(shown)
     LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.collect { if (it is DragInteraction.Start) userDragged = true }
+    }
+    LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             val s = latest
+            if (!userDragged) return@collect
+            userDragged = false
             if (page != s.currentPage) s.pages.getOrNull(page)?.let { onSkipTo(it.queueIndex) }
         }
     }

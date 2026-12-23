@@ -209,6 +209,13 @@ class MediaControllerPlaybackController @Inject constructor(
         }
     }
 
+    override suspend fun playShuffled(trackIds: List<Long>): PlayTracksResult {
+        if (trackIds.isEmpty()) return PlayTracksResult.EMPTY
+        val c = awaitController() ?: return PlayTracksResult.NOT_CONNECTED
+        withContext(Dispatchers.Main.immediate) { c.shuffleModeEnabled = false }
+        return playTracks(trackIds.shuffled(), 0, inNewQueue = false)
+    }
+
     override suspend fun activateQueue(queueId: Long, play: Boolean): Boolean {
         val c = awaitController() ?: return false
         return withContext(Dispatchers.Main.immediate) {

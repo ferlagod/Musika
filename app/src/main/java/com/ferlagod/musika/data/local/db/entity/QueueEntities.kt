@@ -23,6 +23,11 @@ data class QueueEntity(
     @ColumnInfo(name = "shuffle_enabled") val shuffleEnabled: Boolean,
     @ColumnInfo(name = "is_active") val isActive: Boolean,
     @ColumnInfo(name = "updated_at") val updatedAtEpochMs: Long,
+    /**
+     * Con aleatorio: posiciones de la lista en el orden en que suenan, separadas por comas. Se
+     * guarda para reanudar con el mismo orden; null sin aleatorio.
+     */
+    @ColumnInfo(name = "shuffle_order") val shuffleOrder: String? = null,
 )
 
 /**

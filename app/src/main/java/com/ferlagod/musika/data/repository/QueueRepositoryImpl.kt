@@ -67,6 +67,10 @@ class QueueRepositoryImpl @Inject constructor(
         dao.updateModes(queueId, repeatMode, shuffleEnabled, now())
     }
 
+    override suspend fun saveShuffleOrder(queueId: Long, order: List<Int>?) {
+        dao.updateShuffleOrder(queueId, order?.joinToString(","))
+    }
+
     override suspend fun setActiveQueue(queueId: Long) {
         db.withTransaction { if (dao.exists(queueId)) dao.setActive(queueId) }
     }
@@ -97,4 +101,5 @@ internal fun QueueWithItems.toDomain(): PlaybackQueue = PlaybackQueue(
     repeatMode = queue.repeatMode,
     shuffleEnabled = queue.shuffleEnabled,
     updatedAtEpochMs = queue.updatedAtEpochMs,
+    shuffleOrder = queue.shuffleOrder?.split(',')?.mapNotNull { it.toIntOrNull() },
 )

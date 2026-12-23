@@ -205,9 +205,9 @@ class AppViewModel @Inject constructor(
     fun consumeShortcut() { _shortcut.value = null }
 
     fun shuffleAllLibrary() = viewModelScope.launch {
-        val ids = library.getAllTracks().map { it.id }.shuffled()
+        val ids = library.getAllTracks().map { it.id }
         if (ids.isNotEmpty()) {
-            playback.playTracks(ids, startIndex = 0, inNewQueue = false)
+            playback.playShuffled(ids)
             _openPlayer.value = true
         }
     }
