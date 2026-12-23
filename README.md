@@ -7,6 +7,22 @@
 
 > **Estado actual:** pre-release **`0.1.4`** (en desarrollo activo). Totalmente usable a diario; se recomienda hacer copia de seguridad periódica desde *Ajustes → Copia de seguridad* antes de actualizar entre versiones tempranas.
 
+## Capturas
+
+<p align="center">
+  <img src="docs/capturas/inicio.webp" alt="Inicio" width="200" />
+  <img src="docs/capturas/reproductor.webp" alt="Reproductor" width="200" />
+  <img src="docs/capturas/letra.webp" alt="Letras sincronizadas" width="200" />
+  <img src="docs/capturas/biblioteca.webp" alt="Biblioteca" width="200" />
+</p>
+<p align="center">
+  <img src="docs/capturas/descubrir.webp" alt="Descubrir" width="200" />
+  <img src="docs/capturas/resumen.webp" alt="Tu resumen" width="200" />
+  <img src="docs/capturas/ecualizador.webp" alt="Ecualizador" width="200" />
+</p>
+
+Más información en [ferlagod.eu/musika](https://ferlagod.eu/musika).
+
 ## Instalación y actualizaciones con Obtainium
 
 La forma más cómoda de instalar Musika y mantenerlo actualizado automáticamente desde GitHub Releases es mediante **[Obtainium](https://github.com/ImranR98/Obtainium)**:
