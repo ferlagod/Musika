@@ -52,3 +52,4 @@ Thumbs.db
 *.bak
 *.orig
 *.log
+app/src/main/assets/adi-registration.properties
