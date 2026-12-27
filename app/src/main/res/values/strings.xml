@@ -590,6 +590,7 @@
     </plurals>
     <string name="stats_top_tracks">Canciones más escuchadas</string>
     <string name="stats_top_artists">Artistas más escuchados</string>
+    <string name="stats_top_liked_artists">Artistas con más favoritas</string>
     <string name="stats_top_albums">Álbumes más escuchados</string>
     <string name="stats_genres">Géneros</string>
     <string name="stats_unknown_genre">Sin género</string>

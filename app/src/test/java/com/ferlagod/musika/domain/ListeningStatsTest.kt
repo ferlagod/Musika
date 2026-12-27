@@ -60,6 +60,16 @@ class ListeningStatsTest {
     }
 
     @Test
+    fun `artistas con mas favoritas`() {
+        val e = testTrack(5, title = "Cinco", artist = "ROSALÍA")
+        val top = ListeningStats.topLikedArtists(listOf(a, b, c, e))
+        // Sin distinguir mayúsculas; la colaboración suma para ambos y los empates van por nombre
+        assertEquals(listOf("Rosalía" to 3, "Bad Bunny" to 1, "Extremoduro" to 1), top.map { it.name to it.likedTracks })
+        assertEquals(1, ListeningStats.topLikedArtists(listOf(a, c), topCount = 1).size)
+        assertTrue(ListeningStats.topLikedArtists(emptyList()).isEmpty())
+    }
+
+    @Test
     fun `sin escuchas el resumen esta vacio`() {
         val s = ListeningStats.compute(emptyList(), byId)
         assertTrue(s.isEmpty)

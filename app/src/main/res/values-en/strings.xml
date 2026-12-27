@@ -590,6 +590,7 @@
     </plurals>
     <string name="stats_top_tracks">Top songs</string>
     <string name="stats_top_artists">Top artists</string>
+    <string name="stats_top_liked_artists">Artists with the most favorites</string>
     <string name="stats_top_albums">Top albums</string>
     <string name="stats_genres">Genres</string>
     <string name="stats_unknown_genre">Unknown genre</string>

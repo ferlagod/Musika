@@ -35,6 +35,8 @@ enum class StatsPeriod {
 
 data class TrackStat(val track: LocalTrack, val plays: Int, val listenedMs: Long)
 data class ArtistStat(val name: String, val plays: Int, val listenedMs: Long)
+/** Canciones de un artista marcadas con «Me gusta». */
+data class LikedArtistStat(val name: String, val likedTracks: Int)
 data class AlbumStat(val albumKey: Long, val album: String, val artist: String, val coverTrack: LocalTrack, val plays: Int)
 /** Parte de las escuchas (0..1) de un género. [name] null = sin género en las etiquetas. */
 data class GenreStat(val name: String?, val plays: Int, val share: Float)
@@ -47,6 +49,8 @@ data class ListeningSummary(
     val topArtists: List<ArtistStat>,
     val topAlbums: List<AlbumStat>,
     val genres: List<GenreStat>,
+    /** Artistas con más canciones en Favoritas. No depende del periodo: cuenta las favoritas actuales. */
+    val topLikedArtists: List<LikedArtistStat> = emptyList(),
 ) {
     val isEmpty: Boolean get() = plays == 0
 
@@ -115,4 +119,13 @@ object ListeningStats {
             genres = genres,
         )
     }
+
+    /** Artistas con más canciones en [favorites]. Como en las escuchas, una colaboración cuenta para cada artista. */
+    fun topLikedArtists(favorites: List<LocalTrack>, topCount: Int = 5): List<LikedArtistStat> =
+        favorites
+            .flatMap { t -> t.artistNames.distinctBy { it.lowercase() } }
+            .groupBy { it.lowercase() }
+            .map { (_, names) -> LikedArtistStat(names.first(), names.size) }
+            .sortedWith(compareByDescending<LikedArtistStat> { it.likedTracks }.thenBy { it.name.lowercase() })
+            .take(topCount)
 }

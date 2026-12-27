@@ -53,10 +53,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.ferlagod.musika.R
+import com.ferlagod.musika.domain.repository.FavoritesRepository
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.PlayHistoryRepository
 import com.ferlagod.musika.domain.stats.AlbumStat
-import com.ferlagod.musika.domain.stats.ArtistStat
 import com.ferlagod.musika.domain.stats.GenreStat
 import com.ferlagod.musika.domain.stats.ListeningStats
 import com.ferlagod.musika.domain.stats.ListeningSummary
@@ -92,16 +92,18 @@ class StatsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     history: PlayHistoryRepository,
     library: LibraryRepository,
+    favorites: FavoritesRepository,
     actions: TrackActions,
 ) : TrackListViewModel(actions) {
 
     val period: StateFlow<StatsPeriod> = savedState.getStateFlow(KEY_PERIOD, StatsPeriod.MONTH)
 
-    /** null mientras se calcula el primero. Se actualiza con cada nueva escucha. */
+    /** null mientras se calcula el primero. Se actualiza con cada nueva escucha o cambio en Favoritas. */
     val summary: StateFlow<ListeningSummary?> = combine(
         period.flatMapLatest { p -> history.observeEventsSince(p.startEpochMs(System.currentTimeMillis(), ZoneId.systemDefault())) },
         library.observeAllTracks().map { list -> list.associateBy { it.id } },
-    ) { events, byId -> ListeningStats.compute(events, byId) }
+        favorites.observeFavorites().map { ListeningStats.topLikedArtists(it) },
+    ) { events, byId, likedArtists -> ListeningStats.compute(events, byId).copy(topLikedArtists = likedArtists) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -138,7 +140,7 @@ fun StatsScreen(
         val s = summary
         when {
             s == null -> ShimmerTrackList(Modifier.fillMaxSize())
-            s.isEmpty -> EmptyState(stringResource(R.string.stats_empty), Modifier.fillMaxSize(), icon = Icons.Default.Insights)
+            s.isEmpty && s.topLikedArtists.isEmpty() -> EmptyState(stringResource(R.string.stats_empty), Modifier.fillMaxSize(), icon = Icons.Default.Insights)
             else -> AnimatedContent(s to period, transitionSpec = { fadeIn() togetherWith fadeOut() }, contentKey = { it.second }, label = "stats") { (data, _) ->
                 StatsContent(
                     s = data,
@@ -173,7 +175,14 @@ private fun StatsContent(
         contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { HeroCard(s) }
+        item {
+            // Sin escuchas en el periodo, las favoritas se siguen mostrando debajo del aviso
+            if (s.isEmpty) {
+                EmptyState(stringResource(R.string.stats_empty), Modifier.fillMaxWidth(), icon = Icons.Default.Insights)
+            } else {
+                HeroCard(s)
+            }
+        }
         if (s.topTracks.isNotEmpty()) {
             item {
                 Row(
@@ -201,7 +210,17 @@ private fun StatsContent(
             item { SectionTitle(stringResource(R.string.stats_top_artists)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(s.topArtists, key = { it.name }) { a -> ArtistItem(a) { onOpenArtist(a.name) } }
+                    items(s.topArtists, key = { it.name }) { a -> ArtistItem(a.name, pluralStringResource(R.plurals.stats_times, a.plays, a.plays)) { onOpenArtist(a.name) } }
+                }
+            }
+        }
+        if (s.topLikedArtists.isNotEmpty()) {
+            item { SectionTitle(stringResource(R.string.stats_top_liked_artists)) }
+            item {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items(s.topLikedArtists, key = { it.name }) { a ->
+                        ArtistItem(a.name, pluralStringResource(R.plurals.songs_count, a.likedTracks, a.likedTracks)) { onOpenArtist(a.name) }
+                    }
                 }
             }
         }
@@ -298,16 +317,16 @@ private fun TopTrackRow(rank: Int, t: TrackStat, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ArtistItem(a: ArtistStat, onClick: () -> Unit) {
+private fun ArtistItem(name: String, detail: String, onClick: () -> Unit) {
     Column(
         Modifier.width(96.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ArtistAvatar(a.name, 88.dp)
+        ArtistAvatar(name, 88.dp)
         Spacer(Modifier.height(8.dp))
-        Text(a.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            pluralStringResource(R.plurals.stats_times, a.plays, a.plays),
+            detail,
             style = MaterialTheme.typography.labelSmall.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
