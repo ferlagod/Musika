@@ -1,5 +1,7 @@
 package com.ferlagod.musika.data
 
+import com.ferlagod.musika.data.lyrics.LyricsOffsets
+import com.ferlagod.musika.domain.model.DislikeAction
 import android.content.Context
 import com.ferlagod.musika.data.local.db.dao.EqProfileDao
 import com.ferlagod.musika.data.local.db.dao.LikedTrackDao
@@ -132,17 +134,18 @@ class BackupTest {
         playlists: PlaylistRepository = mockk(relaxed = true),
         queues: QueueRepository = mockk(relaxed = true),
         eqProfiles: EqProfileRepository = mockk(relaxed = true),
+        lyricsOffsets: LyricsOffsets = mockk(relaxed = true) { coEvery { all() } returns mapOf("Music/a.mp3" to 500L) },
     ): BackupRepositoryImpl {
         val libraryRepo = mockk<LibraryRepository> { coEvery { observeAllTracks() } returns flowOf(library) }
         return BackupRepositoryImpl(
             mockk<Context>(), Dispatchers.Unconfined, likedDao, playlistDao, queueDao, eqDao,
-            libraryRepo, history, settings, playlists, queues, eqProfiles,
+            libraryRepo, history, settings, playlists, queues, eqProfiles, lyricsOffsets,
         )
     }
 
     private fun settingsA() = mockk<SettingsRepository>(relaxed = true) {
-        coEvery { settings } returns flowOf(AppSettings(themeMode = ThemeMode.DARK, minTrackDurationSec = 30, excludedFolders = setOf("external_primary:Ringtones")))
-        coEvery { equalizer } returns flowOf(EqualizerSettings(enabled = true, bandLevels = listOf(300, 0, -200), bassBoost = 500, profileName = "Rock"))
+        coEvery { settings } returns flowOf(AppSettings(themeMode = ThemeMode.DARK, minTrackDurationSec = 30, excludedFolders = setOf("external_primary:Ringtones"), dislikeAction = DislikeAction.SKIP_ONLY, onlyMusicFolder = false))
+        coEvery { equalizer } returns flowOf(EqualizerSettings(enabled = true, bandLevels = listOf(300, 0, -200), bassBoost = 500, preamp = -300, profileName = "Rock"))
         coEvery { transitions } returns flowOf(TransitionSettings(crossfadeMs = 4000))
         coEvery { sound } returns flowOf(SoundSettings(speed = 1.25f, replayGain = ReplayGainMode.ALBUM, deviceProfiles = mapOf("bt:Coche" to "Rock")))
     }
@@ -192,17 +195,18 @@ class BackupTest {
         val events = slot<List<PlayEvent>>()
         val historyB = mockk<PlayHistoryRepository> { coEvery { insertMissing(capture(events)) } answers { events.captured.size } }
         val eqB = mockk<EqProfileRepository>(relaxed = true)
+        val offsetsB = mockk<LyricsOffsets>(relaxed = true)
         val settingsB = mockk<SettingsRepository>(relaxed = true) {
             coEvery { settings } returns flowOf(AppSettings())
         }
         val report = repository(
             library = phoneB, likedDao = likedB, history = historyB, settings = settingsB,
-            playlists = playlistsB, queues = queuesB, eqProfiles = eqB,
+            playlists = playlistsB, queues = queuesB, eqProfiles = eqB, lyricsOffsets = offsetsB,
         ).apply(backup)
 
         // «Uno» por ruta (101), «Dos» por título y artista (202), «Tres» perdida
         assertEquals(listOf(LikedTrackEntity(101, 1000)), liked.captured)
-        coVerify { playlistsB.upsert("Fiesta", listOf(202L, 101L)) }
+        coVerify { playlistsB.merge("Fiesta", listOf(202L, 101L)) }
         // Cola: [Tres, Uno, Dos] → [Uno, Dos]; la actual era «Dos» (índice 2) → índice 1, con su posición
         coVerify { queuesB.createQueue("Cola 1", listOf(101L, 202L), 1) }
         coVerify { queuesB.savePlaybackState(70L, 1, 42_000) }
@@ -211,6 +215,9 @@ class BackupTest {
         assertEquals(listOf(PlayEvent(101, 10, 100), PlayEvent(202, 20, 200)), events.captured)
         coVerify { settingsB.setThemeMode(ThemeMode.DARK) }
         coVerify { settingsB.setMinTrackDuration(30) }
+        coVerify { settingsB.setDislikeAction(DislikeAction.SKIP_ONLY) }
+        coVerify { settingsB.setOnlyMusicFolder(false) }
+        coVerify { offsetsB.addMissing(mapOf("Music/a.mp3" to 500L)) }
         coVerify { settingsB.setFolderExcluded("external_primary:Ringtones", true) }
 
         assertEquals(1, report.favorites)

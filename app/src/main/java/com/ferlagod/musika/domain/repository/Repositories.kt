@@ -68,6 +68,11 @@ interface PlaylistRepository {
      * importar la misma lista la actualiza en vez de duplicarla. Devuelve su id.
      */
     suspend fun upsert(name: String, trackIds: List<Long>): Long
+    /**
+     * Como [upsert], pero sin quitar nada: las canciones que la lista ya tenía y no están en
+     * [trackIds] se quedan al final (restaurar una copia de seguridad). Devuelve su id.
+     */
+    suspend fun merge(name: String, trackIds: List<Long>): Long
     /** Quita una aparición de la pista (si está repetida, la primera: son la misma canción). */
     suspend fun removeTrack(playlistId: Long, trackId: Long)
     suspend fun delete(playlistId: Long)
@@ -304,8 +309,8 @@ interface DownloadRepository {
 interface BackupRepository {
     suspend fun export(destinationUri: String): Result<com.ferlagod.musika.domain.backup.BackupSummary>
     /**
-     * Restaura fusionando con lo que ya hay: nada se borra. Las listas y colas con el mismo nombre
-     * se actualizan, las favoritas se suman y el historial añade solo las escuchas que faltan.
+     * Restaura fusionando con lo que ya hay: nada se borra. Las listas con el mismo nombre se
+     * completan, las colas con el mismo nombre se actualizan, las favoritas se suman y el historial añade solo las escuchas que faltan.
      */
     suspend fun restore(sourceUri: String): Result<com.ferlagod.musika.domain.backup.RestoreReport>
 }

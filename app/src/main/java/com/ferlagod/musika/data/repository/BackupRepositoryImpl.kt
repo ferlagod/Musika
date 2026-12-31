@@ -1,5 +1,7 @@
 package com.ferlagod.musika.data.repository
 
+import com.ferlagod.musika.data.lyrics.LyricsOffsets
+import com.ferlagod.musika.domain.model.DislikeAction
 import android.content.Context
 import androidx.core.net.toUri
 import com.ferlagod.musika.BuildConfig
@@ -59,6 +61,7 @@ class BackupRepositoryImpl @Inject constructor(
     private val playlists: PlaylistRepository,
     private val queues: QueueRepository,
     private val eqProfiles: EqProfileRepository,
+    private val lyricsOffsets: LyricsOffsets,
 ) : BackupRepository {
 
     override suspend fun export(destinationUri: String): Result<BackupSummary> = withContext(io) {
@@ -120,6 +123,7 @@ class BackupRepositoryImpl @Inject constructor(
             queues = queueEntries,
             eqProfiles = profiles,
             history = historyEntries,
+            lyricsOffsets = lyricsOffsets.all(),
             settings = SettingsEntry(
                 themeMode = app.themeMode.name,
                 dynamicColor = app.dynamicColor,
@@ -134,9 +138,13 @@ class BackupRepositoryImpl @Inject constructor(
                 sortFolders = app.sort.folders.name,
                 crossfadeMs = transitions.crossfadeMs,
                 gaplessAlbums = transitions.gaplessAlbums,
+                smoothPlayPause = transitions.smoothPlayPause,
+                onlyMusicFolder = app.onlyMusicFolder,
+                dislikeAction = app.dislikeAction.name,
                 eqEnabled = eq.enabled,
                 eqBandLevels = eq.bandLevels,
                 eqBassBoost = eq.bassBoost,
+                eqPreamp = eq.preamp,
                 eqProfileName = eq.profileName,
                 speed = sound.speed,
                 pitch = sound.pitch,
@@ -175,7 +183,7 @@ class BackupRepositoryImpl @Inject constructor(
         for (p in backup.playlists) {
             val trackIds = idsOf(p.tracks).filterNotNull()
             if (p.name.isBlank()) continue
-            playlists.upsert(p.name.trim(), trackIds)
+            playlists.merge(p.name.trim(), trackIds)
             playlistCount++
         }
 
@@ -187,6 +195,7 @@ class BackupRepositoryImpl @Inject constructor(
             backup.history.mapNotNull { h -> ids[h.track]?.let { PlayEvent(it, h.playedAtEpochMs, h.listenedMs) } },
         )
 
+        lyricsOffsets.addMissing(backup.lyricsOffsets)
         backup.settings?.let { restoreSettings(it) }
 
         return RestoreReport(
@@ -234,6 +243,8 @@ class BackupRepositoryImpl @Inject constructor(
         s.pureBlack?.let { settings.setPureBlack(it) }
         s.artworkAccent?.let { settings.setArtworkAccent(it) }
         s.swipeToQueue?.let { settings.setSwipeToQueue(it) }
+        s.onlyMusicFolder?.let { settings.setOnlyMusicFolder(it) }
+        s.dislikeAction?.let { name -> DislikeAction.entries.firstOrNull { it.name == name } }?.let { settings.setDislikeAction(it) }
         s.minTrackDurationSec?.let { settings.setMinTrackDuration(it) }
         s.excludedFolders?.let { wanted ->
             val current = settings.settings.first().excludedFolders
@@ -249,13 +260,18 @@ class BackupRepositoryImpl @Inject constructor(
             )
         }
         settings.updateTransitions { t ->
-            t.copy(crossfadeMs = s.crossfadeMs ?: t.crossfadeMs, gaplessAlbums = s.gaplessAlbums ?: t.gaplessAlbums)
+            t.copy(
+                crossfadeMs = s.crossfadeMs ?: t.crossfadeMs,
+                gaplessAlbums = s.gaplessAlbums ?: t.gaplessAlbums,
+                smoothPlayPause = s.smoothPlayPause ?: t.smoothPlayPause,
+            )
         }
         settings.updateEqualizer { e ->
             e.copy(
                 enabled = s.eqEnabled ?: e.enabled,
                 bandLevels = s.eqBandLevels ?: e.bandLevels,
                 bassBoost = s.eqBassBoost ?: e.bassBoost,
+                preamp = s.eqPreamp ?: e.preamp,
                 profileName = if (s.eqBandLevels != null) s.eqProfileName else e.profileName,
             )
         }

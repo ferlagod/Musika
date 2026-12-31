@@ -26,6 +26,8 @@ data class BackupFile(
     val queues: List<QueueEntry> = emptyList(),
     val eqProfiles: List<EqProfileEntry> = emptyList(),
     val history: List<HistoryEntry> = emptyList(),
+    /** Desfase de la letra sincronizada (ms) por archivo: `Music/Rock/01 - Canción.mp3`. */
+    val lyricsOffsets: Map<String, Long> = emptyMap(),
     val settings: SettingsEntry? = null,
 ) {
     companion object {
@@ -89,9 +91,13 @@ data class SettingsEntry(
     val sortFolders: String? = null,
     val crossfadeMs: Int? = null,
     val gaplessAlbums: Boolean? = null,
+    val smoothPlayPause: Boolean? = null,
+    val onlyMusicFolder: Boolean? = null,
+    val dislikeAction: String? = null,
     val eqEnabled: Boolean? = null,
     val eqBandLevels: List<Int>? = null,
     val eqBassBoost: Int? = null,
+    val eqPreamp: Int? = null,
     val eqProfileName: String? = null,
     val speed: Float? = null,
     val pitch: Float? = null,

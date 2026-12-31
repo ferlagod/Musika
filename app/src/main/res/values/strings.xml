@@ -605,7 +605,7 @@
     <string name="backup_restore">Restaurar copia de seguridad</string>
     <string name="backup_restore_desc">Se combina con lo que ya tienes: no se borra nada</string>
     <string name="backup_restore_confirm_title">¿Restaurar la copia?</string>
-    <string name="backup_restore_confirm_text">Se añadirán las favoritas, listas, colas, perfiles e historial de la copia y se aplicarán sus preferencias. Las listas y colas con el mismo nombre se actualizan; la cola que está sonando no se toca. Las canciones se buscan por su ruta o por título y artista.</string>
+    <string name="backup_restore_confirm_text">Se añadirán las favoritas, listas, colas, perfiles e historial de la copia y se aplicarán sus preferencias. Las listas con el mismo nombre se completan y las colas se actualizan; la cola que está sonando no se toca. Las canciones se buscan por su ruta o por título y artista.</string>
     <string name="action_restore">Restaurar</string>
     <string name="backup_working">Procesando la copia…</string>
     <string name="msg_backup_exported">Copia guardada: %1$d listas, %2$d favoritas y %3$d escuchas</string>

@@ -51,6 +51,12 @@ class PlaylistRepositoryImpl @Inject constructor(
         id
     }
 
+    override suspend fun merge(name: String, trackIds: List<Long>): Long = db.withTransaction {
+        val current = dao.idByName(name.trim())?.let { dao.trackIds(it) }.orEmpty()
+        val incoming = trackIds.toHashSet()
+        upsert(name, trackIds + current.filter { it !in incoming })
+    }
+
     override suspend fun create(name: String, trackIds: List<Long>): Long = db.withTransaction {
         val now = System.currentTimeMillis()
         val unique = PlaylistEdits.uniqueName(name, dao.allNames(), DEFAULT_NAME)

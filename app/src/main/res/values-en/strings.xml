@@ -605,7 +605,7 @@
     <string name="backup_restore">Restore backup</string>
     <string name="backup_restore_desc">Merges with your current data: nothing gets erased</string>
     <string name="backup_restore_confirm_title">Restore backup?</string>
-    <string name="backup_restore_confirm_text">Favorites, playlists, queues, EQ profiles, history and preferences from the backup will be merged. Matching playlists and queues are updated; the currently playing queue is untouched. Songs are matched by path or title and artist.</string>
+    <string name="backup_restore_confirm_text">Favorites, playlists, queues, EQ profiles, history and preferences from the backup will be merged. Matching playlists get the missing songs and matching queues are updated; the currently playing queue is untouched. Songs are matched by path or title and artist.</string>
     <string name="action_restore">Restore</string>
     <string name="backup_working">Processing backup…</string>
     <string name="msg_backup_exported">Backup saved: %1$d playlists, %2$d favorites and %3$d plays</string>

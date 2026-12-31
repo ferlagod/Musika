@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.lyrics
 
+import kotlinx.coroutines.flow.first
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -43,6 +44,15 @@ class LyricsOffsets @Inject constructor(
             val map = decode(p[KEY]).toMutableMap()
             if (map.remove(trackKey) != null) p[KEY] = Json.encodeToString(map)
         }
+    }
+
+    /** Todos los desfases guardados (copia de seguridad). */
+    suspend fun all(): Map<String, Long> = allOffsets.first()
+
+    /** Añade los de una copia; los que ya se ajustaron en este móvil se conservan. */
+    suspend fun addMissing(offsets: Map<String, Long>) {
+        if (offsets.isEmpty()) return
+        store.edit { p -> p[KEY] = Json.encodeToString(offsets.mapValues { clamp(it.value) } + decode(p[KEY])) }
     }
 
     companion object {
