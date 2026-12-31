@@ -2,7 +2,9 @@ package com.ferlagod.musika.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -216,12 +218,29 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                .apply { PlaybackCommands.ALL.forEach { add(it) } }
+                .apply {
+                    PlaybackCommands.PUBLIC.forEach { add(it) }
+                    if (isAllowedToEdit(session, controller)) PlaybackCommands.RESTRICTED.forEach { add(it) }
+                }
                 .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(commands)
                 .build()
         }
+
+        /**
+         * El servicio es público (Android Auto, relojes, asistentes...), pero borrar canciones o
+         * cambiar colas y favoritas queda para Musika, el sistema (notificación, pantalla de bloqueo,
+         * apps con acceso a notificaciones) y Android Auto.
+         */
+        private fun isAllowedToEdit(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
+            controller.uid == Process.myUid() ||
+                controller.isTrusted ||
+                session.isMediaNotificationController(controller) ||
+                session.isAutomotiveController(controller) ||
+                session.isAutoCompanionController(controller) ||
+                // Antes de Android 9 el sistema no dice quién llama
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.P
 
         override fun onCustomCommand(
             session: MediaSession,

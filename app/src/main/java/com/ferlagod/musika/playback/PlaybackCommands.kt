@@ -23,7 +23,11 @@ object PlaybackCommands {
     /** «No me gusta»: quita la pista actual de la cola y borra su archivo. */
     val DISLIKE = SessionCommand("${PREFIX}DISLIKE", Bundle.EMPTY)
 
-    val ALL = listOf(ACTIVATE_QUEUE, PLAY_IN_NEW_QUEUE, TOGGLE_SHUFFLE, CYCLE_REPEAT, TOGGLE_FAVORITE, DISLIKE)
+    /** Los puede usar cualquier app que controle la reproducción. */
+    val PUBLIC = listOf(TOGGLE_SHUFFLE, CYCLE_REPEAT)
+
+    /** Cambian datos del usuario o borran archivos: solo Musika, el sistema y Android Auto. */
+    val RESTRICTED = listOf(ACTIVATE_QUEUE, PLAY_IN_NEW_QUEUE, TOGGLE_FAVORITE, DISLIKE)
 
     const val KEY_QUEUE_ID = "queue_id"
     const val KEY_PLAY = "play"
