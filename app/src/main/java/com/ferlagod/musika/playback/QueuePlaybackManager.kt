@@ -515,9 +515,10 @@ class QueuePlaybackManager @Inject constructor(
             consecutiveErrors++
             // Con «repetir todo» siempre hay siguiente: tras recorrer la cola entera fallando, se para
             if (consecutiveErrors < player.mediaItemCount.coerceAtMost(MAX_CONSECUTIVE_ERRORS) && player.hasNextMediaItem()) {
+                // prepare() respeta si estaba sonando o en pausa: una cola recién restaurada con la
+                // primera pista dañada no debe ponerse a sonar sola
                 player.seekToNextMediaItem()
                 player.prepare()
-                player.play()
             }
         }
     }
