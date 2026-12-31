@@ -48,8 +48,11 @@ También puedes descargar el último archivo `.apk` directamente desde la secci�
 - **Inicio renovado:** accesos rápidos con color propio, tarjeta de estadísticas (*Tu resumen*), tus colas, escuchado recientemente y sección diaria *Redescubre*.
 - **Biblioteca completa:** canciones, álbumes, artistas, géneros, carpetas reales y listas, con búsqueda instantánea que ignora tildes y mayúsculas.
 - **Listas inteligentes automáticas:** *Añadidas este mes*, *Más escuchadas*, *Nunca escuchadas* y *Alta calidad* (lossless), además de listas propias e **importación M3U desde Musicolet**.
+- **Tus propias listas inteligentes:** elige las reglas (género, artista, años, escuchas, fecha en que se añadió, tiempo sin sonar, favoritas, sin pérdida), el orden y el máximo de canciones, y la lista se mantiene sola.
+- **Tu resumen:** semana, mes, año o todo el historial, con gráficos de actividad y por horas, comparación con el periodo anterior, rachas, novedades y tus canciones, artistas y géneros por escuchas o por tiempo.
 - **Control total de la biblioteca:** opción para limitarla a la carpeta `Music/`, filtro de duración mínima, carpetas excluidas, detector de duplicados y revisión de archivos dañados (enviables a la papelera).
-- **Copia de seguridad y restauración:** exportación e importación en JSON de listas, favoritas, colas, perfiles de ecualizador e historial de escuchas.
+- **Copia de seguridad y restauración:** exportación e importación en JSON de listas (también las inteligentes), favoritas, colas, perfiles de ecualizador, historial y preferencias. Puede hacerse **sola cada día o cada semana** en la carpeta que elijas, conservando las 7 últimas.
+- **Cambio de móvil sin pérdidas:** favoritas, listas, colas e historial se vuelven a enlazar con cada canción aunque Android le asigne otro identificador.
 
 ### Colas y reproducción
 - **Varias colas simultáneas** al estilo Musicolet, con nombre propio, reordenación arrastrando, gestos deslizables para añadir a la cola y posición guardada en cada una.
@@ -84,9 +87,12 @@ También puedes descargar el último archivo `.apk` directamente desde la secci�
 ./gradlew :app:assembleDebug        # depuración
 ./gradlew :app:assembleOptimizada   # R8 activado, firmada con la clave de debug (para probar la fluidez real)
 ./gradlew :app:testDebugUnitTest    # pruebas unitarias
+./gradlew :app:lintDebug            # análisis estático
 ```
 
 > **Nota:** no uses `connectedAndroidTest` en tu móvil personal. Desinstala la app y se pierden las colas, las listas y las favoritas.
+
+Cada `push` a `main` y cada *pull request* pasan en GitHub Actions las pruebas unitarias, el lint y la compilación optimizada ([`ci.yml`](.github/workflows/ci.yml)).
 
 ## Arquitectura
 
