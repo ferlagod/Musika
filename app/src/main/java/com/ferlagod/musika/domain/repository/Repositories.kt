@@ -122,6 +122,8 @@ interface QueueRepository {
     /** Sustituye las pistas; no hace nada si la cola ya no existe. */
     suspend fun replaceTracks(queueId: Long, trackIds: List<Long>, currentIndex: Int, positionMs: Long)
     suspend fun savePlaybackState(queueId: Long, currentIndex: Int, positionMs: Long)
+    /** Guardado periódico mientras suena: no avisa a quien observa las colas. [getQueue] lo tiene en cuenta. */
+    suspend fun saveProgress(queueId: Long, currentIndex: Int, positionMs: Long)
     suspend fun setModes(queueId: Long, repeatMode: RepeatMode, shuffleEnabled: Boolean)
     /** Orden aleatorio en curso (posiciones de la lista); null lo borra. */
     suspend fun saveShuffleOrder(queueId: Long, order: List<Int>?)

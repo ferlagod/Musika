@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.repository
 
+import com.ferlagod.musika.data.local.db.entity.QueueCheckpointEntity
 import androidx.room.withTransaction
 import com.ferlagod.musika.data.local.db.MusikaDatabase
 import com.ferlagod.musika.data.local.db.dao.QueueDao
@@ -25,7 +26,12 @@ class QueueRepositoryImpl @Inject constructor(
 
     override fun observeActiveQueueId(): Flow<Long?> = dao.observeActiveQueueId().distinctUntilChanged()
 
-    override suspend fun getQueue(id: Long): PlaybackQueue? = dao.getQueueWithItems(id)?.toDomain()
+    override suspend fun getQueue(id: Long): PlaybackQueue? = db.withTransaction {
+        val checkpoint = dao.checkpoints().firstOrNull { it.queueId == id }
+        dao.getQueueWithItems(id)?.toDomain()?.let { q ->
+            if (checkpoint == null) q else q.copy(currentIndex = checkpoint.currentIndex, positionMs = checkpoint.positionMs)
+        }
+    }
 
     override suspend fun getActiveQueue(): PlaybackQueue? =
         dao.getActiveQueueId()?.let { getQueue(it) }
@@ -61,6 +67,14 @@ class QueueRepositoryImpl @Inject constructor(
 
     override suspend fun savePlaybackState(queueId: Long, currentIndex: Int, positionMs: Long) {
         dao.updatePlaybackState(queueId, currentIndex.coerceAtLeast(0), positionMs.coerceAtLeast(0), now())
+    }
+
+    override suspend fun saveProgress(queueId: Long, currentIndex: Int, positionMs: Long) {
+        db.withTransaction {
+            if (dao.exists(queueId)) {
+                dao.saveCheckpoint(QueueCheckpointEntity(queueId, currentIndex.coerceAtLeast(0), positionMs.coerceAtLeast(0)))
+            }
+        }
     }
 
     override suspend fun setModes(queueId: Long, repeatMode: RepeatMode, shuffleEnabled: Boolean) {

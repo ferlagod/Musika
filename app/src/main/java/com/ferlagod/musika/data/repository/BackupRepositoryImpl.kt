@@ -91,7 +91,9 @@ class BackupRepositoryImpl @Inject constructor(
         val playlistEntries = playlistDao.allPlaylists().map { p ->
             PlaylistEntry(p.name, playlistDao.trackIds(p.id).mapNotNull(::ref), p.createdAtEpochMs)
         }
-        val queueEntries = queueDao.allWithItems().map { q ->
+        val checkpoints = queueDao.checkpoints().associateBy { it.queueId }
+        val queueEntries = queueDao.allWithItems().map { row ->
+            val q = checkpoints[row.queue.id]?.let { c -> row.copy(queue = row.queue.copy(currentIndex = c.currentIndex, positionMs = c.positionMs)) } ?: row
             val items = q.items.sortedBy { it.sortOrder }
             // El índice actual se recalcula sin las pistas que ya no existen
             val resolved = items.map { byId[it.trackId]?.id }

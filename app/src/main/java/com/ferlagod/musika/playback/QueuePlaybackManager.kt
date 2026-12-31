@@ -423,7 +423,8 @@ class QueuePlaybackManager @Inject constructor(
         return resolve(previous).also { loadedUnresolved = it.mediaItems.isEmpty() }
     }
 
-    private fun savePosition() {
+    /** [progress]: guardado periódico, que no obliga a releer las colas a quien las observa. */
+    private fun savePosition(progress: Boolean = false) {
         val qid = loadedQueueId ?: return
         if (player.mediaItemCount == 0) return
         val index = savedIndex()
@@ -431,7 +432,7 @@ class QueuePlaybackManager @Inject constructor(
         val dur = player.duration
         val trackId = player.currentMediaItem?.mediaId?.let(MediaIds::trackIdOf)
         scope.launch {
-            queues.savePlaybackState(qid, index, pos)
+            if (progress) queues.saveProgress(qid, index, pos) else queues.savePlaybackState(qid, index, pos)
             if (trackId != null && dur > 0) longTrackPositions.save(trackId, pos, dur)
         }
     }
@@ -461,7 +462,7 @@ class QueuePlaybackManager @Inject constructor(
         tickerJob = scope.launch {
             while (isActive) {
                 delay(10_000)
-                savePosition()
+                savePosition(progress = true)
                 listenTracker.checkThreshold()
             }
         }

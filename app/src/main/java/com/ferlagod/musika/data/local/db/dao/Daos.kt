@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.local.db.dao
 
+import com.ferlagod.musika.data.local.db.entity.QueueCheckpointEntity
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -61,7 +62,22 @@ interface QueueDao {
     suspend fun insertQueue(queue: QueueEntity): Long
 
     @Query("UPDATE queues SET current_index = :index, position_ms = :positionMs, updated_at = :now WHERE id = :id")
-    suspend fun updatePlaybackState(id: Long, index: Int, positionMs: Long, now: Long)
+    suspend fun writePlaybackState(id: Long, index: Int, positionMs: Long, now: Long)
+
+    @Query("DELETE FROM queue_checkpoints WHERE queue_id = :id")
+    suspend fun clearCheckpoint(id: Long)
+
+    @Upsert
+    suspend fun saveCheckpoint(checkpoint: QueueCheckpointEntity)
+
+    @Query("SELECT * FROM queue_checkpoints")
+    suspend fun checkpoints(): List<QueueCheckpointEntity>
+
+    @Transaction
+    suspend fun updatePlaybackState(id: Long, index: Int, positionMs: Long, now: Long) {
+        writePlaybackState(id, index, positionMs, now)
+        clearCheckpoint(id)
+    }
 
     @Query("UPDATE queues SET repeat_mode = :repeatMode, shuffle_enabled = :shuffle, updated_at = :now WHERE id = :id")
     suspend fun updateModes(id: Long, repeatMode: RepeatMode, shuffle: Boolean, now: Long)

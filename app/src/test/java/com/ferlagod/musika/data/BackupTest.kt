@@ -160,6 +160,7 @@ class BackupTest {
                 coEvery { trackIds(5) } returns listOf(2, 3, 1)
             },
             queueDao = mockk {
+                coEvery { checkpoints() } returns emptyList()
                 coEvery { allWithItems() } returns listOf(
                     QueueWithItems(
                         QueueEntity(7, "Cola 1", 0, currentIndex = 2, positionMs = 42_000, repeatMode = RepeatMode.ALL, shuffleEnabled = true, isActive = true, updatedAtEpochMs = 0),

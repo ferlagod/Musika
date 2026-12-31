@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.local.db
 
+import com.ferlagod.musika.data.local.db.entity.QueueCheckpointEntity
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -53,11 +54,12 @@ import com.ferlagod.musika.data.local.db.entity.SkipEventEntity
         SkipEventEntity::class,
         DiscoverImpressionEntity::class,
         TrackRefEntity::class,
+        QueueCheckpointEntity::class,
     ],
     // 5 → 6 y 6 → 7 con migraciones explícitas (Migrations)
-    version = 9,
+    version = 10,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
 )
 abstract class MusikaDatabase : RoomDatabase() {
     abstract fun queueDao(): QueueDao
