@@ -37,7 +37,7 @@ data class TrackStat(val track: LocalTrack, val plays: Int, val listenedMs: Long
 data class ArtistStat(val name: String, val plays: Int, val listenedMs: Long)
 /** Canciones de un artista marcadas con «Me gusta». */
 data class LikedArtistStat(val name: String, val likedTracks: Int)
-data class AlbumStat(val albumKey: Long, val album: String, val artist: String, val coverTrack: LocalTrack, val plays: Int)
+data class AlbumStat(val albumKey: Long, val album: String, val artist: String, val coverTrack: LocalTrack, val plays: Int, val listenedMs: Long = 0)
 /** Parte de las escuchas (0..1) de un género. [name] null = sin género en las etiquetas. */
 data class GenreStat(val name: String?, val plays: Int, val share: Float)
 
@@ -70,16 +70,21 @@ object ListeningStats {
         tracksById: Map<Long, LocalTrack>,
         topCount: Int = 5,
         maxGenres: Int = 6,
+        /** Ordena por tiempo escuchado en vez de por número de escuchas. */
+        byTime: Boolean = false,
     ): ListeningSummary {
         if (events.isEmpty()) return ListeningSummary.Empty
         val known = events.filter { it.trackId in tracksById }
+        fun <T> ranking(plays: (T) -> Int, time: (T) -> Long): Comparator<T> =
+            if (byTime) compareByDescending<T> { time(it) }.thenByDescending { plays(it) }
+            else compareByDescending<T> { plays(it) }.thenByDescending { time(it) }
 
         // Empates: más tiempo escuchado y después el nombre, para un orden estable
         val perTrack = known.groupBy { it.trackId }.map { (id, list) ->
             TrackStat(tracksById.getValue(id), list.size, list.sumOf { it.listenedMs })
         }
         val topTracks = perTrack
-            .sortedWith(compareByDescending<TrackStat> { it.plays }.thenByDescending { it.listenedMs }.thenBy { it.track.title.lowercase() })
+            .sortedWith(ranking<TrackStat>({ it.plays }, { it.listenedMs }).thenBy { it.track.title.lowercase() })
             .take(topCount)
 
         // Una colaboración cuenta para cada artista; se agrupan sin distinguir mayúsculas
@@ -93,15 +98,15 @@ object ListeningStats {
         }
         val topArtists = artistPlays.values
             .map { (name, acc) -> ArtistStat(name, acc[0].toInt(), acc[1]) }
-            .sortedWith(compareByDescending<ArtistStat> { it.plays }.thenByDescending { it.listenedMs }.thenBy { it.name.lowercase() })
+            .sortedWith(ranking<ArtistStat>({ it.plays }, { it.listenedMs }).thenBy { it.name.lowercase() })
             .take(topCount)
 
         val topAlbums = known.groupBy { tracksById.getValue(it.trackId).albumKey }
             .map { (key, list) ->
                 val first = tracksById.getValue(list.first().trackId)
-                AlbumStat(key, first.album, first.groupingArtist, first, list.size)
+                AlbumStat(key, first.album, first.groupingArtist, first, list.size, list.sumOf { it.listenedMs })
             }
-            .sortedWith(compareByDescending<AlbumStat> { it.plays }.thenBy { it.album.lowercase() })
+            .sortedWith(ranking<AlbumStat>({ it.plays }, { it.listenedMs }).thenBy { it.album.lowercase() })
             .take(topCount)
 
         val byGenre = known.groupingBy { tracksById.getValue(it.trackId).genre?.trim()?.takeIf { g -> g.isNotEmpty() } }.eachCount()

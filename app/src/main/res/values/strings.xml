@@ -767,4 +767,34 @@
     <string name="unknown_album">Álbum desconocido</string>
     <string name="volume_sd">Tarjeta SD (%1$s)</string>
     <string name="queue_default_name">Cola %1$d</string>
+    <string name="stats_previous">Periodo anterior</string>
+    <string name="stats_next">Periodo siguiente</string>
+    <string name="stats_more_than_week">%1$d %% más que la semana anterior</string>
+    <string name="stats_less_than_week">%1$d %% menos que la semana anterior</string>
+    <string name="stats_same_as_week">Igual que la semana anterior</string>
+    <string name="stats_more_than_month">%1$d %% más que el mes anterior</string>
+    <string name="stats_less_than_month">%1$d %% menos que el mes anterior</string>
+    <string name="stats_same_as_month">Igual que el mes anterior</string>
+    <string name="stats_more_than_year">%1$d %% más que el año anterior</string>
+    <string name="stats_less_than_year">%1$d %% menos que el año anterior</string>
+    <string name="stats_same_as_year">Igual que el año anterior</string>
+    <string name="stats_same_point">hasta la misma fecha</string>
+    <string name="stats_streak">Racha actual</string>
+    <string name="stats_longest_streak">Mejor racha</string>
+    <string name="stats_daily_average">Media por día activo</string>
+    <string name="stats_active_days">Días con música</string>
+    <string name="stats_new_tracks">Canciones nuevas</string>
+    <string name="stats_new_artists">Artistas nuevos</string>
+    <string name="stats_activity">Actividad</string>
+    <string name="stats_hours">A qué hora escuchas</string>
+    <string name="stats_peak">Máximo: %1$s</string>
+    <string name="stats_order_plays">Por escuchas</string>
+    <string name="stats_order_time">Por tiempo</string>
+    <string name="stats_show_more">Ver más</string>
+    <string name="stats_show_less">Ver menos</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
 </resources>

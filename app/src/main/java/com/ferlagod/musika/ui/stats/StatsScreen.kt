@@ -1,5 +1,8 @@
 package com.ferlagod.musika.ui.stats
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -59,7 +62,8 @@ import com.ferlagod.musika.domain.repository.PlayHistoryRepository
 import com.ferlagod.musika.domain.stats.AlbumStat
 import com.ferlagod.musika.domain.stats.GenreStat
 import com.ferlagod.musika.domain.stats.ListeningStats
-import com.ferlagod.musika.domain.stats.ListeningSummary
+import com.ferlagod.musika.domain.stats.StatsReport
+import com.ferlagod.musika.domain.stats.StatsReports
 import com.ferlagod.musika.domain.stats.StatsPeriod
 import com.ferlagod.musika.domain.stats.TrackStat
 import com.ferlagod.musika.ui.common.ArtistAvatar
@@ -74,11 +78,9 @@ import com.ferlagod.musika.ui.library.genreColor
 import com.ferlagod.musika.ui.theme.tabular
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -86,7 +88,6 @@ import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
@@ -96,23 +97,49 @@ class StatsViewModel @Inject constructor(
     actions: TrackActions,
 ) : TrackListViewModel(actions) {
 
-    val period: StateFlow<StatsPeriod> = savedState.getStateFlow(KEY_PERIOD, StatsPeriod.MONTH)
+    /** Qué se mira: el periodo, cuántos hacia atrás (0 = el actual) y cómo se ordenan los rankings. */
+    data class Selection(val period: StatsPeriod, val offset: Int, val byTime: Boolean)
+
+    val selection: StateFlow<Selection> = combine(
+        savedState.getStateFlow(KEY_PERIOD, StatsPeriod.MONTH),
+        savedState.getStateFlow(KEY_OFFSET, 0),
+        savedState.getStateFlow(KEY_BY_TIME, false),
+        ::Selection,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, Selection(StatsPeriod.MONTH, 0, false))
 
     /** null mientras se calcula el primero. Se actualiza con cada nueva escucha o cambio en Favoritas. */
-    val summary: StateFlow<ListeningSummary?> = combine(
-        period.flatMapLatest { p -> history.observeEventsSince(p.startEpochMs(System.currentTimeMillis(), ZoneId.systemDefault())) },
+    val report: StateFlow<Pair<Selection, StatsReport>?> = combine(
+        selection,
+        history.observeEventsSince(0),
         library.observeAllTracks().map { list -> list.associateBy { it.id } },
-        favorites.observeFavorites().map { ListeningStats.topLikedArtists(it) },
-    ) { events, byId, likedArtists -> ListeningStats.compute(events, byId).copy(topLikedArtists = likedArtists) }
+        favorites.observeFavorites().map { ListeningStats.topLikedArtists(it, TOP_COUNT) },
+    ) { sel, events, byId, likedArtists ->
+        val report = StatsReports.build(
+            events, byId, sel.period, sel.offset, System.currentTimeMillis(), ZoneId.systemDefault(), sel.byTime, TOP_COUNT,
+        )
+        sel to report.copy(summary = report.summary.copy(topLikedArtists = likedArtists))
+    }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setPeriod(p: StatsPeriod) {
+        savedState[KEY_OFFSET] = 0
         savedState[KEY_PERIOD] = p
+    }
+
+    fun move(by: Int) {
+        savedState[KEY_OFFSET] = (selection.value.offset + by).coerceAtMost(0)
+    }
+
+    fun setByTime(byTime: Boolean) {
+        savedState[KEY_BY_TIME] = byTime
     }
 
     private companion object {
         const val KEY_PERIOD = "period"
+        const val KEY_OFFSET = "offset"
+        const val KEY_BY_TIME = "by_time"
+        const val TOP_COUNT = 25
     }
 }
 
@@ -124,8 +151,8 @@ fun StatsScreen(
     onOpenGenre: (String) -> Unit,
     vm: StatsViewModel = hiltViewModel(),
 ) {
-    val period by vm.period.collectAsStateWithLifecycle()
-    val summary by vm.summary.collectAsStateWithLifecycle()
+    val selection by vm.selection.collectAsStateWithLifecycle()
+    val loaded by vm.report.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         BackTopBar(stringResource(R.string.stats_title), onBack)
@@ -134,17 +161,29 @@ fun StatsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(StatsPeriod.entries) { p ->
-                PillChip(stringResource(p.label), selected = p == period, onClick = { vm.setPeriod(p) })
+                PillChip(stringResource(p.label), selected = p == selection.period, onClick = { vm.setPeriod(p) })
             }
         }
-        val s = summary
-        when {
-            s == null -> ShimmerTrackList(Modifier.fillMaxSize())
-            s.isEmpty && s.topLikedArtists.isEmpty() -> EmptyState(stringResource(R.string.stats_empty), Modifier.fillMaxSize(), icon = Icons.Default.Insights)
-            else -> AnimatedContent(s to period, transitionSpec = { fadeIn() togetherWith fadeOut() }, contentKey = { it.second }, label = "stats") { (data, _) ->
+        val current = loaded
+        if (current == null) {
+            ShimmerTrackList(Modifier.fillMaxSize())
+        } else {
+            current.second.range?.let { range ->
+                PeriodNavigator(
+                    title = rangeTitle(current.first.period, range),
+                    onPrevious = if (current.second.hasOlder) ({ vm.move(-1) }) else null,
+                    onNext = if (current.first.offset < 0) ({ vm.move(1) }) else null,
+                )
+            }
+            AnimatedContent(
+                current, transitionSpec = { fadeIn() togetherWith fadeOut() },
+                contentKey = { it.first.copy(byTime = false) }, label = "stats",
+            ) { (sel, report) ->
                 StatsContent(
-                    s = data,
-                    onPlayTopTracks = { index -> vm.play(data.topTracks.map { it.track }, index) },
+                    report = report,
+                    selection = sel,
+                    onByTime = vm::setByTime,
+                    onPlayTopTracks = { index -> vm.play(report.summary.topTracks.map { it.track }, index) },
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenGenre = onOpenGenre,
@@ -162,14 +201,22 @@ private val StatsPeriod.label: Int
         StatsPeriod.ALL -> R.string.stats_all
     }
 
+/** Canciones a la vista antes de pulsar «Ver más». */
+private const val TOP_VISIBLE = 5
+
 @Composable
 private fun StatsContent(
-    s: ListeningSummary,
+    report: StatsReport,
+    selection: StatsViewModel.Selection,
+    onByTime: (Boolean) -> Unit,
     onPlayTopTracks: (Int) -> Unit,
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenGenre: (String) -> Unit,
 ) {
+    val s = report.summary
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val visibleTracks = if (showAll) s.topTracks else s.topTracks.take(TOP_VISIBLE)
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
@@ -180,7 +227,18 @@ private fun StatsContent(
             if (s.isEmpty) {
                 EmptyState(stringResource(R.string.stats_empty), Modifier.fillMaxWidth(), icon = Icons.Default.Insights)
             } else {
-                HeroCard(s)
+                HeroCard(report, selection)
+            }
+        }
+        if (!s.isEmpty) {
+            item { StatTiles(report) }
+            item { ActivityChart(report.activity) }
+            item { HoursChart(report.hours) }
+            item {
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillChip(stringResource(R.string.stats_order_plays), selected = !selection.byTime, onClick = { onByTime(false) })
+                    PillChip(stringResource(R.string.stats_order_time), selected = selection.byTime, onClick = { onByTime(true) })
+                }
             }
         }
         if (s.topTracks.isNotEmpty()) {
@@ -202,15 +260,22 @@ private fun StatsContent(
                     }
                 }
             }
-            itemsIndexed(s.topTracks, key = { _, t -> "t" + t.track.id }) { i, t ->
-                TopTrackRow(i + 1, t) { onPlayTopTracks(i) }
+            itemsIndexed(visibleTracks, key = { _, t -> "t" + t.track.id }) { i, t ->
+                TopTrackRow(i + 1, t, statDetail(t.plays, t.listenedMs, selection.byTime)) { onPlayTopTracks(i) }
+            }
+            if (s.topTracks.size > TOP_VISIBLE) {
+                item {
+                    TextButton(onClick = { showAll = !showAll }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(stringResource(if (showAll) R.string.stats_show_less else R.string.stats_show_more))
+                    }
+                }
             }
         }
         if (s.topArtists.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.stats_top_artists)) }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(s.topArtists, key = { it.name }) { a -> ArtistItem(a.name, pluralStringResource(R.plurals.stats_times, a.plays, a.plays)) { onOpenArtist(a.name) } }
+                    items(s.topArtists, key = { it.name }) { a -> ArtistItem(a.name, statDetail(a.plays, a.listenedMs, selection.byTime)) { onOpenArtist(a.name) } }
                 }
             }
         }
@@ -243,7 +308,7 @@ private fun StatsContent(
 
 /** `12 h 34 min` o `34 min`. */
 @Composable
-private fun formatListened(ms: Long): String {
+internal fun formatListened(ms: Long): String {
     val totalMin = (ms / 60_000).toInt()
     val h = totalMin / 60
     val m = totalMin % 60
@@ -251,7 +316,8 @@ private fun formatListened(ms: Long): String {
 }
 
 @Composable
-private fun HeroCard(s: ListeningSummary) {
+private fun HeroCard(report: StatsReport, selection: StatsViewModel.Selection) {
+    val s = report.summary
     val scheme = MaterialTheme.colorScheme
     val endColor = androidx.compose.ui.graphics.lerp(scheme.primaryContainer, scheme.surfaceContainerHigh, 0.45f)
     Column(
@@ -277,6 +343,10 @@ private fun HeroCard(s: ListeningSummary) {
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onPrimaryContainer.copy(alpha = 0.85f),
         )
+        report.previousListenedMs?.let { previous ->
+            Spacer(Modifier.height(12.dp))
+            Comparison(s.totalListenedMs, previous, selection, scheme.onPrimaryContainer)
+        }
     }
 }
 
@@ -289,7 +359,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun TopTrackRow(rank: Int, t: TrackStat, onClick: () -> Unit) {
+private fun TopTrackRow(rank: Int, t: TrackStat, detail: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -310,7 +380,7 @@ private fun TopTrackRow(rank: Int, t: TrackStat, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(8.dp))
         Text(
-            pluralStringResource(R.plurals.stats_times, t.plays, t.plays),
+            detail,
             style = MaterialTheme.typography.labelLarge.tabular, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

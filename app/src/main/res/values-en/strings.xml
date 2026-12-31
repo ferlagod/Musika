@@ -767,4 +767,33 @@
     <string name="unknown_album">Unknown album</string>
     <string name="volume_sd">SD card (%1$s)</string>
     <string name="queue_default_name">Queue %1$d</string>
+    <string name="stats_previous">Previous period</string>
+    <string name="stats_next">Next period</string>
+    <string name="stats_more_than_week">%1$d%% more than the previous week</string>
+    <string name="stats_less_than_week">%1$d%% less than the previous week</string>
+    <string name="stats_same_as_week">Same as the previous week</string>
+    <string name="stats_more_than_month">%1$d%% more than the previous month</string>
+    <string name="stats_less_than_month">%1$d%% less than the previous month</string>
+    <string name="stats_same_as_month">Same as the previous month</string>
+    <string name="stats_more_than_year">%1$d%% more than the previous year</string>
+    <string name="stats_less_than_year">%1$d%% less than the previous year</string>
+    <string name="stats_same_as_year">Same as the previous year</string>
+    <string name="stats_same_point">up to the same point</string>
+    <string name="stats_streak">Current streak</string>
+    <string name="stats_longest_streak">Longest streak</string>
+    <string name="stats_daily_average">Average per active day</string>
+    <string name="stats_active_days">Days with music</string>
+    <string name="stats_new_tracks">New songs</string>
+    <string name="stats_new_artists">New artists</string>
+    <string name="stats_activity">Activity</string>
+    <string name="stats_hours">When you listen</string>
+    <string name="stats_peak">Peak: %1$s</string>
+    <string name="stats_order_plays">By plays</string>
+    <string name="stats_order_time">By time</string>
+    <string name="stats_show_more">Show more</string>
+    <string name="stats_show_less">Show less</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>
