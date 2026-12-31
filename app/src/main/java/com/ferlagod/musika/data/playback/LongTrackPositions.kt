@@ -38,6 +38,14 @@ class LongTrackPositions @Inject constructor(
         }
     }
 
+    /** Cambia los ids de las pistas que se han vuelto a enlazar (ver `TrackIdentity`). */
+    suspend fun relink(changes: Map<Long, Long>) {
+        store.edit { p ->
+            val map = decode(p[KEY])
+            if (map.keys.any { it in changes }) p[KEY] = Json.encodeToString(map.mapKeys { (id, _) -> changes[id] ?: id })
+        }
+    }
+
     companion object {
         /** A partir de 20 minutos una pista se trata como sesión larga / audiolibro. */
         const val MIN_DURATION_MS = 20L * 60_000L

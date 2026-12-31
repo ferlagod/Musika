@@ -89,6 +89,8 @@ class QueuePlaybackManager @Inject constructor(
         // La primera emisión restaura la cola activa al arrancar; las siguientes reflejan cambios
         // hechos fuera del servicio (p. ej. la UI borra la cola activa).
         scope.launch {
+            // Con la biblioteca ya leída: si los ids han cambiado, la cola ya está enlazada de nuevo
+            library.getAllTracks()
             queues.observeActiveQueueId().collect { id -> syncWithActiveQueue(id) }
         }
         // Cuando la biblioteca vuelve a estar disponible o cambian etiquetas, se sincroniza la cola
@@ -233,6 +235,7 @@ class QueuePlaybackManager @Inject constructor(
 
     /** Para la reanudación del sistema (Android 13+ tras reiniciar, botón de auriculares...). */
     suspend fun resumptionItems(): MediaItemsWithStartPosition {
+        library.getAllTracks()
         val queue = queues.getActiveQueue()
         return queue?.let { resolve(it) } ?: MediaItemsWithStartPosition(emptyList(), 0, 0)
     }

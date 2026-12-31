@@ -23,6 +23,7 @@ import com.ferlagod.musika.data.local.db.entity.DiscoverFeedbackEntity
 import com.ferlagod.musika.data.local.db.entity.DiscoverImpressionEntity
 import com.ferlagod.musika.data.local.db.entity.FeedbackKind
 import com.ferlagod.musika.data.local.db.entity.SkipEventEntity
+import com.ferlagod.musika.data.local.db.entity.TrackRefEntity
 import com.ferlagod.musika.domain.model.DownloadStatus
 import com.ferlagod.musika.domain.model.RepeatMode
 import kotlinx.coroutines.flow.Flow
@@ -277,6 +278,25 @@ interface ArtistImageDao {
 
     @Upsert
     suspend fun upsert(image: ArtistImageEntity)
+}
+
+@Dao
+interface TrackRefDao {
+    @Query("SELECT * FROM track_refs")
+    suspend fun all(): List<TrackRefEntity>
+
+    /** Ids de pista que aparecen en los datos del usuario. */
+    @Query(
+        "SELECT track_id FROM liked_tracks UNION SELECT track_id FROM playlist_items UNION SELECT track_id FROM queue_items " +
+            "UNION SELECT track_id FROM play_events UNION SELECT track_id FROM skip_events",
+    )
+    suspend fun referencedIds(): List<Long>
+
+    @Upsert
+    suspend fun upsertAll(rows: List<TrackRefEntity>)
+
+    @Query("DELETE FROM track_refs WHERE track_id IN (:ids)")
+    suspend fun delete(ids: List<Long>)
 }
 
 @Dao

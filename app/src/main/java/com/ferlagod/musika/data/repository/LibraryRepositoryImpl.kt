@@ -4,6 +4,7 @@ import com.ferlagod.musika.core.di.ApplicationScope
 import com.ferlagod.musika.core.di.DefaultDispatcher
 import com.ferlagod.musika.core.di.IoDispatcher
 import com.ferlagod.musika.data.library.PendingDeletions
+import com.ferlagod.musika.data.library.TrackIdentity
 import com.ferlagod.musika.data.local.mediastore.LibraryGrouping
 import com.ferlagod.musika.data.local.mediastore.MediaStoreDataSource
 import com.ferlagod.musika.domain.model.Album
@@ -49,6 +50,7 @@ import javax.inject.Singleton
 class LibraryRepositoryImpl @Inject constructor(
     private val dataSource: MediaStoreDataSource,
     private val settings: SettingsRepository,
+    private val identity: TrackIdentity,
     pendingDeletions: PendingDeletions,
     @ApplicationScope private val appScope: CoroutineScope,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -118,7 +120,17 @@ class LibraryRepositoryImpl @Inject constructor(
         val fresh = withContext(io) { dataSource.queryTracks(onlyMusic) }.let { withContext(cpu) { LibraryGrouping.byTitle(it) } }
         // MediaStore avisa de cambios a menudo (escaneos de otras apps, descargas...). Si la lista es
         // idéntica no se publica: así no se recalculan álbumes/carpetas ni se recompone la UI.
-        if (fresh != tracks.value) tracks.value = fresh
+        if (fresh != tracks.value) {
+            // Antes de publicar: quien lea favoritas, listas o colas ya encuentra los ids correctos
+            try {
+                withContext(io) { identity.reconcile(fresh) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("LibraryRepository", "No se pudieron comprobar los ids de las canciones", e)
+            }
+            tracks.value = fresh
+        }
         startObservingChanges()
     }
 

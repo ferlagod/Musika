@@ -32,6 +32,10 @@ class PendingDeletions @Inject constructor(
         store.edit { it[KEY] = it[KEY].orEmpty() - drop }
     }
 
+    suspend fun clear() {
+        store.edit { it.remove(KEY) }
+    }
+
     private companion object {
         val KEY = stringSetPreferencesKey("pending_deletions")
     }
