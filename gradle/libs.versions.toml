@@ -1,8 +1,8 @@
 [versions]
 # Toolchain
 agp = "9.5.3"
-kotlin = "2.2.10"
-ksp = "2.2.10-2.0.2"
+kotlin = "2.4.21"
+ksp = "2.3.16"
 desugarJdkLibs = "2.1.4"
 
 # AndroidX base
@@ -17,7 +17,7 @@ documentfile = "1.0.1"
 palette = "1.0.0"
 
 # Arquitectura / persistencia / background
-hilt = "2.60.1"
+hilt = "2.61"
 androidxHilt = "1.4.0"
 room = "2.8.5"
 workManager = "2.12.0"
@@ -35,7 +35,7 @@ retrofit = "3.0.0"
 okhttp = "5.5.1"
 coil = "3.3.0"
 reorderable = "3.1.0"
-newpipeExtractor = "v0.27.1"
+newpipeExtractor = "v0.27.3"
 jaudiotagger = "2.2.3"
 
 # Tests

@@ -98,7 +98,7 @@ class DownloadWorker @AssistedInject constructor(
                     downloadRanged(audio.streamUrl, raw)
                     break
                 } catch (e: IOException) {
-                    if (attempt == STREAM_ATTEMPTS || e is ContentNotAvailableException) throw e
+                    if (attempt == STREAM_ATTEMPTS) throw e
                     Log.w(TAG_LOG, "Descarga de $id cortada (intento $attempt), se pide otra URL", e)
                     delay(STREAM_RETRY_DELAY_MS * attempt)
                     stage(DownloadStatus.RESOLVING_METADATA, R.string.download_state_resolving)
@@ -166,7 +166,7 @@ class DownloadWorker @AssistedInject constructor(
             }
             throw e
         } catch (e: Exception) {
-            val retriable = e is IOException && e !is ContentNotAvailableException && runAttemptCount < MAX_RETRIES
+            val retriable = e is IOException && runAttemptCount < MAX_RETRIES
             Log.w(TAG_LOG, "Descarga $id fallida (intento ${runAttemptCount + 1}, reintentable: $retriable)", e)
             return if (retriable) {
                 dao.updateStatus(id, DownloadStatus.QUEUED, e.message, now())

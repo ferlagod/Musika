@@ -57,13 +57,6 @@ android {
     }
 }
 
-kotlin {
-    compilerOptions {
-        // Las anotaciones de constructor (@ApplicationContext, @IoDispatcher...) se aplican al parámetro y a la propiedad
-        freeCompilerArgs.add("-Xannotation-default-target=param-property")
-    }
-}
-
 room {
     schemaDirectory("$projectDir/schemas")
 }
