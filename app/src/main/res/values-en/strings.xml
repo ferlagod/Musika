@@ -762,4 +762,5 @@
     <string name="shortcut_shuffle_long">Shuffle entire library</string>
     <string name="shortcut_favorites_long">Open Favorites</string>
     <string name="shortcut_search_long">Search library</string>
+    <string name="eq_band_a11y">%1$s band</string>
 </resources>

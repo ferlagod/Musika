@@ -1,5 +1,11 @@
 package com.ferlagod.musika.ui.equalizer
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -290,7 +296,20 @@ private fun BandSlider(level: Int, min: Int, max: Int, frequencyHz: Int, onChang
         onChange(raw)
     }
 
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    // Para TalkBack es un único control ajustable: «1 kHz, +3,0 dB»
+    val bandName = stringResource(R.string.eq_band_a11y, formatFrequency(frequencyHz))
+    val bandValue = stringResource(R.string.eq_db, level / 100f)
+    val adjustable = Modifier.clearAndSetSemantics {
+        contentDescription = bandName
+        stateDescription = bandValue
+        progressBarRangeInfo = ProgressBarRangeInfo(level.toFloat(), min.toFloat()..max.toFloat())
+        setProgress { value ->
+            onChange(value.roundToInt().coerceIn(min, max))
+            true
+        }
+    }
+
+    Column(modifier.then(adjustable), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.height(BandLabelHeight), contentAlignment = Alignment.Center) {
             Text(
                 stringResource(R.string.eq_db, level / 100f),
