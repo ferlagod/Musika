@@ -25,7 +25,7 @@ kotlinxCoroutines = "1.10.2"
 kotlinxSerialization = "1.8.0"
 
 # Audio
-media3 = "1.11.1"
+media3 = "1.11.2"
 
 # Widgets de pantalla de inicio
 glance = "1.2.0"
