@@ -18,6 +18,7 @@ import com.ferlagod.musika.domain.playback.PlayTracksResult
 import com.ferlagod.musika.domain.repository.LibraryRepository
 import com.ferlagod.musika.domain.repository.PlayHistoryRepository
 import com.ferlagod.musika.domain.repository.QueueRepository
+import com.ferlagod.musika.domain.usecase.QueueGaps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,6 +62,11 @@ class QueuePlaybackManager @Inject constructor(
      * aún vacía). Mientras sea así no se sobrescribe: si se reproduce otra cosa va a una cola nueva.
      */
     private var loadedUnresolved = false
+    /**
+     * Pistas de la cola cargada que ahora no se encuentran (p. ej. tarjeta SD sin montar). No están
+     * en el reproductor, pero se siguen guardando en su sitio y vuelven cuando aparecen.
+     */
+    private var gaps: QueueGaps? = null
     private var persistItemsJob: Job? = null
     private var tickerJob: Job? = null
     private val listenTracker = ListenTracker()
@@ -90,6 +96,7 @@ class QueuePlaybackManager @Inject constructor(
             library.observeAllTracks().collectLatest { tracks ->
                 if (tracks.isNotEmpty()) {
                     retryUnresolved()
+                    restoreReturned(tracks)
                     refreshMetadata(tracks)
                 }
             }
@@ -154,6 +161,27 @@ class QueuePlaybackManager @Inject constructor(
         applyToPlayer(prepared)
     }
 
+    /** Devuelve a la cola las pistas que faltaban y vuelven a estar, sin cortar lo que suena. */
+    private suspend fun restoreReturned(tracks: List<LocalTrack>) = mutex.withLock {
+        val g = gaps ?: return@withLock
+        if (loadedUnresolved || player.mediaItemCount == 0) return@withLock
+        val byId = tracks.associateBy { it.id }
+        val back = g.missing.filterTo(HashSet()) { it in byId }
+        if (back.isEmpty()) return@withLock
+        // Solo las que han vuelto: insertando en orden, cada posición de la lista final ya es la buena
+        val merged = QueueGaps(g.original.filter { it !in g.missing || it in back }, back).merge(playerTrackIds())
+        val known = merged.positions.toHashSet()
+        gaps = (g.missing - back).takeIf { it.isNotEmpty() }?.let { QueueGaps(g.original, it) }
+        merged.ids.forEachIndexed { i, id ->
+            if (i !in known) player.addMediaItem(i, byId.getValue(id).toMediaItem())
+        }
+    }
+
+    /** La lista del reproductor se va a sustituir por otra: las que faltaban ya no pintan nada. */
+    fun onListReplaced() {
+        gaps = null
+    }
+
     // ---------------------------------------------------------------- Operaciones públicas
 
     /** Cambia a [queueId] y aplica el resultado al reproductor. */
@@ -213,7 +241,7 @@ class QueuePlaybackManager @Inject constructor(
     fun savePositionDetached() {
         val qid = loadedQueueId ?: return
         if (player.mediaItemCount == 0) return
-        val index = player.currentMediaItemIndex
+        val index = savedIndex()
         val pos = player.currentPosition
         val dur = player.duration
         val trackId = player.currentMediaItem?.mediaId?.let(MediaIds::trackIdOf)
@@ -237,6 +265,7 @@ class QueuePlaybackManager @Inject constructor(
             if (activeId == null) {
                 loadedQueueId = null
                 loadedUnresolved = false
+                gaps = null
                 null
             } else {
                 // La cola anterior puede haber sido borrada: replaceTracks no hace nada en ese caso
@@ -279,6 +308,7 @@ class QueuePlaybackManager @Inject constructor(
         val currentExists = queue.currentTrackId in existing
         val index = keptBefore.coerceAtMost((tracks.size - 1).coerceAtLeast(0))
         val position = if (currentExists) queue.positionMs else 0L
+        gaps = QueueGaps.of(queue.trackIds, existing)
         pendingShuffle = savedShuffleOrder(queue, existing)?.let { PendingShuffle(tracks.map { it.id }, it) }
         return MediaItemsWithStartPosition(tracks.map { it.toMediaItem() }, index, position)
     }
@@ -316,6 +346,12 @@ class QueuePlaybackManager @Inject constructor(
     private fun playerTrackIds(): List<Long> =
         (0 until player.mediaItemCount).mapNotNull { MediaIds.trackIdOf(player.getMediaItemAt(it).mediaId) }
 
+    /** Posición de la pista actual en la cola guardada, que incluye las que faltan. */
+    private fun savedIndex(): Int {
+        val index = player.currentMediaItemIndex
+        return gaps?.merge(playerTrackIds())?.indexOf(index) ?: index
+    }
+
     /** Guarda lista + posición de la cola cargada. Debe llamarse con el mutex tomado. */
     private suspend fun persistAllLocked() {
         persistItemsJob?.cancel()
@@ -327,6 +363,7 @@ class QueuePlaybackManager @Inject constructor(
             val id = queues.createQueue(trackIds = ids, startIndex = player.currentMediaItemIndex) ?: return
             loadedQueueId = id
             loadedUnresolved = false
+            gaps = null
             queues.setActiveQueue(id)
             return
         }
@@ -338,9 +375,12 @@ class QueuePlaybackManager @Inject constructor(
             queues.setActiveQueue(id)
             return
         }
-        queues.replaceTracks(qid, ids, player.currentMediaItemIndex, player.currentPosition)
+        // Se guardan también las que ahora no se encuentran: si no, se perderían de la cola
+        val full = (gaps ?: QueueGaps(ids, emptySet())).merge(ids)
+        val order = if (player.shuffleModeEnabled) full.shuffleOrder(StartFirstShuffleOrder.playOrder(player.currentTimeline)) else null
+        queues.replaceTracks(qid, full.ids, full.indexOf(player.currentMediaItemIndex), player.currentPosition)
         // Con aleatorio se guarda también el orden, para reanudar sin repetir ni saltarse canciones
-        queues.saveShuffleOrder(qid, if (player.shuffleModeEnabled) StartFirstShuffleOrder.playOrder(player.currentTimeline) else null)
+        queues.saveShuffleOrder(qid, order)
     }
 
     private fun schedulePersistItems() {
@@ -383,7 +423,7 @@ class QueuePlaybackManager @Inject constructor(
     private fun savePosition() {
         val qid = loadedQueueId ?: return
         if (player.mediaItemCount == 0) return
-        val index = player.currentMediaItemIndex
+        val index = savedIndex()
         val pos = player.currentPosition
         val dur = player.duration
         val trackId = player.currentMediaItem?.mediaId?.let(MediaIds::trackIdOf)

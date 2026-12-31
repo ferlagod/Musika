@@ -370,12 +370,14 @@ class PlaybackService : MediaLibraryService() {
                 if (searchQuery.isBlank()) {
                     queueManager.resumptionItems()
                 } else {
+                    queueManager.onListReplaced()
                     browseTree.playFromSearch(searchQuery, single.requestMetadata.extras)
                         ?: MediaItemsWithStartPosition(emptyList(), 0, 0)
                 }
             } else if (queueId != null) {
                 queueManager.prepareActivation(queueId) ?: MediaItemsWithStartPosition(emptyList(), 0, 0)
             } else {
+                queueManager.onListReplaced()
                 browseTree.resolveForPlayback(mediaItems, startIndex, startPositionMs)
             }
         }

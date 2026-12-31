@@ -11,6 +11,7 @@ import com.ferlagod.musika.domain.model.ResolvedQueue
 import com.ferlagod.musika.domain.playback.PlaybackController
 import com.ferlagod.musika.domain.repository.QueueRepository
 import com.ferlagod.musika.domain.usecase.ObserveResolvedQueuesUseCase
+import com.ferlagod.musika.domain.usecase.QueueGaps
 import com.ferlagod.musika.ui.common.TrackActions
 import com.ferlagod.musika.ui.common.TrackListViewModel
 import com.ferlagod.musika.ui.common.UiMessages
@@ -130,7 +131,7 @@ abstract class QueueTracksViewModel(
             playback.skipToIndex(index)
             playback.play()
         } else {
-            queues.replaceTracks(s.queue.id, s.tracks.map { it.id }, index, 0)
+            saveTracks(s, s.tracks.map { it.id }, index, 0)
             playback.activateQueue(s.queue.id, play = true)
         }
     }
@@ -148,7 +149,7 @@ abstract class QueueTracksViewModel(
                 from > s.currentIndex && to <= s.currentIndex -> s.currentIndex + 1
                 else -> s.currentIndex
             }
-            queues.replaceTracks(s.queue.id, ids, newIndex, s.queue.positionMs)
+            saveTracks(s, ids, newIndex, s.queue.positionMs)
         }
     }
 
@@ -160,8 +161,15 @@ abstract class QueueTracksViewModel(
             val ids = s.tracks.map { it.id }.toMutableList().apply { removeAt(index) }
             val newIndex = if (index < s.currentIndex) s.currentIndex - 1 else s.currentIndex
             val keepPosition = index != s.currentIndex
-            queues.replaceTracks(s.queue.id, ids, newIndex, if (keepPosition) s.queue.positionMs else 0)
+            saveTracks(s, ids, newIndex, if (keepPosition) s.queue.positionMs else 0)
         }
+    }
+
+    /** Guarda la lista editada sin perder las pistas que ahora no se encuentran (SD sin montar...). */
+    private suspend fun saveTracks(s: QueueDetailState, ids: List<Long>, index: Int, positionMs: Long) {
+        val gaps = QueueGaps.of(s.queue.trackIds, s.tracks.mapTo(HashSet()) { it.id }) ?: QueueGaps(ids, emptySet())
+        val full = gaps.merge(ids)
+        queues.replaceTracks(s.queue.id, full.ids, full.indexOf(index), positionMs)
     }
 
     fun activate() = viewModelScope.launch {
