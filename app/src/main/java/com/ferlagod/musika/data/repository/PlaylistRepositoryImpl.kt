@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.repository
 
+import com.ferlagod.musika.R
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.room.withTransaction
@@ -44,7 +45,7 @@ class PlaylistRepositoryImpl @Inject constructor(
 
     override suspend fun upsert(name: String, trackIds: List<Long>): Long = db.withTransaction {
         val now = System.currentTimeMillis()
-        val clean = name.trim().ifEmpty { DEFAULT_NAME }
+        val clean = name.trim().ifEmpty { defaultName }
         val id = dao.idByName(clean)?.also { dao.touch(it, now) }
             ?: dao.insert(PlaylistEntity(name = clean, createdAtEpochMs = now, updatedAtEpochMs = now))
         dao.replaceItems(id, trackIds)
@@ -59,7 +60,7 @@ class PlaylistRepositoryImpl @Inject constructor(
 
     override suspend fun create(name: String, trackIds: List<Long>): Long = db.withTransaction {
         val now = System.currentTimeMillis()
-        val unique = PlaylistEdits.uniqueName(name, dao.allNames(), DEFAULT_NAME)
+        val unique = PlaylistEdits.uniqueName(name, dao.allNames(), defaultName)
         val id = dao.insert(PlaylistEntity(name = unique, createdAtEpochMs = now, updatedAtEpochMs = now))
         if (trackIds.isNotEmpty()) dao.replaceItems(id, PlaylistEdits.append(emptyList(), trackIds))
         id
@@ -127,7 +128,5 @@ class PlaylistRepositoryImpl @Inject constructor(
 
     override suspend fun delete(playlistId: Long) = dao.delete(playlistId)
 
-    private companion object {
-        const val DEFAULT_NAME = "Lista"
-    }
+    private val defaultName: String get() = context.getString(R.string.playlist_default_name)
 }

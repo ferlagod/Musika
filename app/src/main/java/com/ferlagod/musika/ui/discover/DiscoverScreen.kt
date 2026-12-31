@@ -1,5 +1,6 @@
 package com.ferlagod.musika.ui.discover
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.CompositionLocalProvider
@@ -678,10 +679,11 @@ private fun releaseLine(release: DiscoveredItem.Album): String {
         "single" -> stringResource(R.string.discover_release_single)
         else -> null
     }
+    val locale = LocalConfiguration.current.locales[0]
     val date = release.releaseDate?.let { raw ->
         com.ferlagod.musika.data.discover.NewReleases.parseDate(raw)?.let { d ->
             val pattern = if (raw.count { it == '-' } >= 2) "d MMM" else "MMM yyyy"
-            d.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.getDefault()))
+            d.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
         }
     }
     return listOfNotNull(kind, date).joinToString(" · ")

@@ -1,5 +1,8 @@
 package com.ferlagod.musika.data.repository
 
+import android.content.Context
+import com.ferlagod.musika.R
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.ferlagod.musika.core.di.ApplicationScope
 import com.ferlagod.musika.core.di.DefaultDispatcher
 import com.ferlagod.musika.core.di.IoDispatcher
@@ -48,6 +51,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class LibraryRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val dataSource: MediaStoreDataSource,
     private val settings: SettingsRepository,
     private val identity: TrackIdentity,
@@ -170,5 +174,5 @@ class LibraryRepositoryImpl @Inject constructor(
     }
 
     private fun volumeLabel(volume: String): String =
-        if (volume == "external_primary") "Almacenamiento interno" else "Tarjeta SD ($volume)"
+        if (volume == "external_primary") context.getString(R.string.volume_internal) else context.getString(R.string.volume_sd, volume)
 }

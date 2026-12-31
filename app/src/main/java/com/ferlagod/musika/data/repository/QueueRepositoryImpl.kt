@@ -1,5 +1,8 @@
 package com.ferlagod.musika.data.repository
 
+import android.content.Context
+import com.ferlagod.musika.R
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.ferlagod.musika.data.local.db.entity.QueueCheckpointEntity
 import androidx.room.withTransaction
 import com.ferlagod.musika.data.local.db.MusikaDatabase
@@ -17,6 +20,7 @@ import javax.inject.Singleton
 
 @Singleton
 class QueueRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val db: MusikaDatabase,
     private val dao: QueueDao,
 ) : QueueRepository {
@@ -43,7 +47,7 @@ class QueueRepositoryImpl @Inject constructor(
                 ?: return@withTransaction null
             val id = dao.insertQueue(
                 QueueEntity(
-                    name = name?.takeIf { it.isNotBlank() } ?: "Cola ${slot + 1}",
+                    name = name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.queue_default_name, slot + 1),
                     slot = slot,
                     currentIndex = startIndex.clampTo(trackIds),
                     positionMs = 0,

@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.local.mediastore
 
+import com.ferlagod.musika.R
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
@@ -122,6 +123,8 @@ class MediaStoreDataSource @Inject constructor(
         val iGenre = c.getColumnIndex("genre")
         val iDisc = c.getColumnIndex("disc_number")
 
+        val unknownArtist = context.getString(R.string.unknown_artist)
+        val unknownAlbum = context.getString(R.string.unknown_album)
         val tracks = ArrayList<LocalTrack>(c.count)
         while (c.moveToNext()) {
             val id = c.getLong(iId)
@@ -142,8 +145,8 @@ class MediaStoreDataSource @Inject constructor(
                 id = id,
                 contentUri = ContentUris.withAppendedId(collection, id).toString(),
                 title = c.str(iTitle)?.takeIf { it.isNotBlank() } ?: displayName.substringBeforeLast('.'),
-                artist = c.str(iArtist).cleanTag() ?: UNKNOWN_ARTIST,
-                album = c.str(iAlbum).cleanTag() ?: UNKNOWN_ALBUM,
+                artist = c.str(iArtist).cleanTag() ?: unknownArtist,
+                album = c.str(iAlbum).cleanTag() ?: unknownAlbum,
                 albumArtist = c.str(iAlbumArtist).cleanTag(),
                 albumId = c.longOrNull(iAlbumId) ?: 0L,
                 artistId = c.longOrNull(iArtistId) ?: 0L,
@@ -194,8 +197,6 @@ class MediaStoreDataSource @Inject constructor(
     companion object {
         private const val TAG = "MediaStoreDataSource"
         private const val COLUMN_ALBUM_ARTIST = "album_artist"
-        const val UNKNOWN_ARTIST = "Artista desconocido"
-        const val UNKNOWN_ALBUM = "Álbum desconocido"
         private const val SELECTION = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         /** Carpeta de música de cada volumen (`Environment.DIRECTORY_MUSIC`). */
         private const val MUSIC_DIR = "Music"

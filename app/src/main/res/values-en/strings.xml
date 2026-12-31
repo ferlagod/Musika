@@ -763,4 +763,8 @@
     <string name="shortcut_favorites_long">Open Favorites</string>
     <string name="shortcut_search_long">Search library</string>
     <string name="eq_band_a11y">%1$s band</string>
+    <string name="unknown_artist">Unknown artist</string>
+    <string name="unknown_album">Unknown album</string>
+    <string name="volume_sd">SD card (%1$s)</string>
+    <string name="queue_default_name">Queue %1$d</string>
 </resources>
