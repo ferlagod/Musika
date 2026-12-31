@@ -28,9 +28,9 @@ class NewReleasesTest {
             hit("Single", "Zenobia", "2026-12-01", type = "Single"),
         )
         val library = listOf(testTrack(1, artist = "Zenobia", album = "Ya lo tengo"))
-        val picked = NewReleases.select(hits, mapOf("Saratoga" to 1f, "Zenobia" to 0.5f), library, from, to)
+        val picked = NewReleases.select(NewReleases.fromMusicBrainz(hits), mapOf("Saratoga" to 1f, "Zenobia" to 0.5f), library, from, to)
         assertEquals(listOf("Nuevo", "Single"), picked.map { it.title })
-        assertTrue(picked.first().artworkUrl.endsWith("/release-group/id-Nuevo/front-250"))
+        assertTrue(picked.first().artworkUrl!!.endsWith("/release-group/id-Nuevo/front-250"))
     }
 
     @Test

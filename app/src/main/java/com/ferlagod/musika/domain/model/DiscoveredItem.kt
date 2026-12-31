@@ -73,7 +73,7 @@ sealed interface DiscoveredItem {
     ) : DiscoveredItem
 }
 
-enum class DiscoverySource { LASTFM, MUSICBRAINZ, SPOTIFY, YOUTUBE_MUSIC, LOCAL }
+enum class DiscoverySource { LASTFM, MUSICBRAINZ, DEEZER, SPOTIFY, YOUTUBE_MUSIC, LOCAL }
 
 /** Por qué se recomienda algo; [seed] es el artista, género o playlist de origen. */
 sealed interface RecommendationReason {

@@ -265,7 +265,7 @@
     <string name="discover_error_lastfm_key">La clave de Last.fm no es válida. Cámbiala o quítala en Ajustes.</string>
     <string name="discover_error_generic">El servicio no respondió como se esperaba. Inténtalo más tarde.</string>
     <string name="discover_source_lastfm">Artistas parecidos según Last.fm; mixes y canciones, de YouTube Music.</string>
-    <string name="discover_source_listenbrainz">Artistas parecidos según ListenBrainz y MusicBrainz; mixes y canciones, de YouTube Music. Con una clave de Last.fm (Ajustes) los artistas serán más afinados.</string>
+    <string name="discover_source_listenbrainz">Artistas parecidos y novedades, de Deezer; mixes y canciones, de YouTube Music. Con una clave de Last.fm (Ajustes) los artistas serán más afinados.</string>
     <plurals name="discover_download_all">
         <item quantity="one">Descargar %1$d</item>
         <item quantity="other">Descargar %1$d</item>
@@ -325,7 +325,7 @@
     <!-- Fase 5: Ajustes -->
     <string name="settings_discover">Descubrir</string>
     <string name="settings_lastfm_key">Clave de Last.fm</string>
-    <string name="settings_lastfm_key_none">Sin configurar: se usan ListenBrainz y MusicBrainz</string>
+    <string name="settings_lastfm_key_none">Sin configurar: se usa Deezer</string>
     <string name="settings_lastfm_key_set">Configurada</string>
     <string name="settings_lastfm_key_label">API key</string>
     <string name="settings_lastfm_key_explain">Opcional. Con una clave gratuita de Last.fm las recomendaciones y las canciones populares son más precisas. Créala en last.fm/api/account/create y pega aquí la «API key».</string>

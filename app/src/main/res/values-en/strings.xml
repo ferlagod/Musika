@@ -264,7 +264,7 @@
     <string name="discover_error_lastfm_key">Invalid Last.fm API key. Update or remove it in Settings.</string>
     <string name="discover_error_generic">The service did not respond as expected. Try again later.</string>
     <string name="discover_source_lastfm">Similar artists via Last.fm; mixes and tracks via YouTube Music.</string>
-    <string name="discover_source_listenbrainz">Similar artists via ListenBrainz and MusicBrainz; mixes and tracks via YouTube Music. Add a free Last.fm key in Settings for sharper recommendations.</string>
+    <string name="discover_source_listenbrainz">Similar artists and new releases via Deezer; mixes and tracks via YouTube Music. Add a free Last.fm key in Settings for sharper recommendations.</string>
     <plurals name="discover_download_all">
         <item quantity="one">Download %1$d</item>
         <item quantity="other">Download %1$d</item>
@@ -324,7 +324,7 @@
     <!-- Discover settings -->
     <string name="settings_discover">Discover</string>
     <string name="settings_lastfm_key">Last.fm API key</string>
-    <string name="settings_lastfm_key_none">Not set: using ListenBrainz &amp; MusicBrainz</string>
+    <string name="settings_lastfm_key_none">Not set: using Deezer</string>
     <string name="settings_lastfm_key_set">Configured</string>
     <string name="settings_lastfm_key_label">API key</string>
     <string name="settings_lastfm_key_explain">Optional. A free Last.fm API key makes artist recommendations and popular tracks more accurate. Create one at last.fm/api/account/create and paste the API key here.</string>

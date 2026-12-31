@@ -1,5 +1,6 @@
 package com.ferlagod.musika.core.di
 
+import com.ferlagod.musika.data.remote.DeezerApi
 import com.ferlagod.musika.BuildConfig
 import com.ferlagod.musika.data.remote.ItunesApi
 import com.ferlagod.musika.data.remote.LastFmApi
@@ -79,6 +80,12 @@ object NetworkModule {
     @Provides @Singleton
     fun provideListenBrainzLabs(@MetadataClient client: OkHttpClient, json: Json): ListenBrainzLabsApi =
         retrofit(ListenBrainzLabsApi.BASE_URL, client, json).create(ListenBrainzLabsApi::class.java)
+
+    /** Con esperas cortas: si Deezer no contesta, hay reserva (MusicBrainz y ListenBrainz). */
+    @Provides @Singleton
+    fun provideDeezer(@MetadataClient client: OkHttpClient, json: Json): DeezerApi =
+        retrofit(DeezerApi.BASE_URL, client.newBuilder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build(), json)
+            .create(DeezerApi::class.java)
 
     @Provides @Singleton
     fun provideItunes(base: OkHttpClient, json: Json): ItunesApi {

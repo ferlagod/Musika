@@ -1,5 +1,8 @@
 package com.ferlagod.musika.ui.discover
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.filled.VisibilityOff
 import com.ferlagod.musika.domain.model.HiddenRecommendation
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +115,13 @@ internal fun Recommendations(
 ) {
     val empty = groups.isEmpty() && mixes.isEmpty() && newTracks.isEmpty() && genrePlaylists.isEmpty() && newReleases.isEmpty()
     var showAllNew by rememberSaveable { mutableStateOf(false) }
+    // Las secciones llegan por partes y algunas van encima de las que ya se ven: mientras no se haya
+    // tocado la lista se queda arriba, para que no aparezcan escondidas
+    val listState = rememberLazyListState()
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    var touched by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(dragged) { if (dragged) touched = true }
+    LaunchedEffect(groups, mixes, genrePlaylists, newTracks, newReleases) { if (!touched) listState.scrollToItem(0) }
     when {
         empty && refreshing -> Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
             Text(
@@ -126,7 +136,7 @@ internal fun Recommendations(
             stringResource(if (hasLibrary) R.string.discover_empty else R.string.discover_empty_library),
             icon = Icons.Default.Explore,
         )
-        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
             if (error != null) {
                 item {
                     Text(

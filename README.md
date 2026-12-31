@@ -68,7 +68,8 @@ También puedes descargar el último archivo `.apk` directamente desde la secci�
 ### Etiquetas, carátulas y descubrimiento
 - **Editor de etiquetas y letras** integrado (JAudioTagger) con búsqueda online.
 - **Completado automático en segundo plano:** rellena únicamente campos vacíos (carátulas, álbum, año y género musical) combinando herencia local, iTunes Search (portadas 600×600 y género rápido por artista), MusicBrainz y Cover Art Archive, con compresión automática de portadas, desglose por tipo y reintento selectivo de no encontradas.
-- **Descubrir:** recomendaciones a partir de tus Favoritas, tu historial y **tus géneros más escuchados** (chips interactivos por género y playlists recomendadas), escucha previa sin descargar y descargas integradas. Usa ListenBrainz + MusicBrainz + YouTube Music sin clave, con soporte opcional para tu propia clave de Last.fm.
+- **Descubrir:** recomendaciones a partir de tus Favoritas, tu historial y **tus géneros más escuchados** (chips interactivos por género y playlists recomendadas), escucha previa sin descargar y descargas integradas. Los artistas parecidos y las novedades salen de Deezer (con ListenBrainz y MusicBrainz de reserva) y el resto de YouTube Music, sin clave ni cuenta; opcionalmente puedes poner tu propia clave de Last.fm.
+- **Privacidad:** no hay cuentas ni analíticas. Para recomendar, *Descubrir* envía a esos servicios solo nombres de artistas, canciones y géneros de tu biblioteca, y nada si no abres esa pestaña.
 
 ### Integración con Android y diseño
 - **Android Auto:** pestañas Recientes, Biblioteca, Carpetas y Listas, con carátulas, búsqueda y búsqueda por voz.
@@ -98,7 +99,7 @@ Cada `push` a `main` y cada *pull request* pasan en GitHub Actions las pruebas u
 
 - `ui/`: pantallas Jetpack Compose, temas, navegación y ViewModels (Hilt).
 - `domain/`: modelos, casos de uso e interfaces de repositorios.
-- `data/`: Room, DataStore, MediaStore, JAudioTagger, WorkManager y clientes remotos (MusicBrainz, Cover Art Archive, iTunes Search, LRCLIB, ListenBrainz, Last.fm, NewPipeExtractor).
+- `data/`: Room, DataStore, MediaStore, JAudioTagger, WorkManager y clientes remotos (MusicBrainz, Cover Art Archive, iTunes Search, LRCLIB, Deezer, ListenBrainz, Last.fm, NewPipeExtractor).
 - `playback/`: `PlaybackService` (Media3 `MediaLibraryService`), gestión de colas, efectos de audio, árbol de Android Auto y proveedor de carátulas.
 - `widget/`: widgets de pantalla de inicio con Jetpack Glance.
 

@@ -1,5 +1,7 @@
 package com.ferlagod.musika.data.repository
 
+import com.ferlagod.musika.data.remote.DeezerSource
+import com.ferlagod.musika.data.remote.RemoteArtistIds
 import com.ferlagod.musika.core.di.IoDispatcher
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -53,8 +55,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -69,6 +74,8 @@ class DiscoverRepositoryImpl @Inject constructor(
     private val lastFm: LastFmApi,
     private val musicBrainz: MusicBrainzApi,
     private val listenBrainz: ListenBrainzLabsApi,
+    private val deezer: DeezerSource,
+    private val artistIds: RemoteArtistIds,
     private val youtube: YouTubeMusicSource,
     private val favorites: FavoritesRepository,
     private val feedback: DiscoverFeedbackDao,
@@ -80,7 +87,8 @@ class DiscoverRepositoryImpl @Inject constructor(
     private val refreshLock = Mutex()
     private val mbLock = Mutex()
     private var lastMbCall = 0L
-    private val mbidCache = HashMap<String, String?>()
+    /** Peticiones a YouTube a la vez como mucho: más rápido que de una en una sin parecer un robot. */
+    private val youtubeGate = Semaphore(YOUTUBE_PARALLEL)
     private val genreCache = ConcurrentHashMap<String, GenreDiscovery>()
 
     override fun observeRecommendations(): Flow<List<DiscoveredItem>> =
@@ -152,31 +160,32 @@ class DiscoverRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Discos de los últimos meses de los artistas que más escuchas. Un fallo de MusicBrainz (que va a
-     * menudo saturado) solo deja la sección vacía: no impide el resto de recomendaciones.
+     * Discos de los últimos meses de los artistas que más escuchas. Un fallo del servicio solo deja la sección vacía: no impide el resto de recomendaciones.
      */
     private suspend fun newReleaseRows(taste: TasteModel.Taste, tracks: List<LocalTrack>, now: Long): List<DiscoveredItemEntity> {
         val artists = taste.artists.take(RELEASE_ARTISTS)
         if (artists.isEmpty()) return emptyList()
         val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
         val from = today.minusDays(RELEASE_WINDOW_DAYS)
-        val hits = NewReleases.queries(artists.map { it.name }, from, today).flatMap { q ->
-            runCatchingNonCancel { musicBrainzThrottled { musicBrainz.searchReleaseGroups(q).releaseGroups } }
-                .onFailure { android.util.Log.w(TAG, "Novedades de MusicBrainz", it) }
-                .getOrDefault(emptyList())
+        val names = artists.map { it.name }
+        val fromDeezer = coroutineScope {
+            names.map { name -> async { runCatchingNonCancel { deezer.releases(name) }.onFailure { android.util.Log.w(TAG, "Novedades de Deezer", it) }.getOrNull() } }.awaitAll()
         }
-        val releases = NewReleases.select(hits, artists.associate { it.name to it.weight }, tracks, from, today)
+        // MusicBrainz solo si Deezer no ha contestado para nadie: va muy lento
+        val source = if (fromDeezer.any { it != null }) DiscoverySource.DEEZER else DiscoverySource.MUSICBRAINZ
+        val candidates = if (source == DiscoverySource.DEEZER) fromDeezer.filterNotNull().flatten() else releasesFromMusicBrainz(names, from, today)
+        val releases = NewReleases.select(candidates, artists.associate { it.name to it.weight }, tracks, from, today)
         return releases.take(MAX_RELEASES).map { r ->
             DiscoveredItemEntity(
-                key = "musicbrainz:release:${r.releaseGroupId}",
+                key = "${source.name.lowercase()}:release:${r.id}",
                 type = DiscoveredItemType.ALBUM,
-                source = DiscoverySource.MUSICBRAINZ,
+                source = source,
                 reasonType = ReasonType.NEW_RELEASE,
                 reasonSeed = r.artist,
                 title = r.title,
                 subtitle = r.artist,
                 album = r.date, year = r.date.take(4).toIntOrNull(), trackCount = null, durationMs = null,
-                artworkUrl = r.artworkUrl, externalId = r.releaseGroupId, isrc = null, url = null, tags = r.kind,
+                artworkUrl = r.artworkUrl, externalId = r.id.takeIf { source == DiscoverySource.MUSICBRAINZ }, isrc = null, url = null, tags = r.kind,
                 localTrackId = null,
                 score = r.score,
                 fetchedAtEpochMs = now,
@@ -184,7 +193,21 @@ class DiscoverRepositoryImpl @Inject constructor(
         }
     }
 
-    /** Una petición por segundo como pide MusicBrainz; si responde «ocupado» (503), un reintento. */
+    private suspend fun releasesFromMusicBrainz(artists: List<String>, from: java.time.LocalDate, to: java.time.LocalDate): List<NewReleases.Candidate> =
+        coroutineScope {
+            NewReleases.queries(artists, from, to).map { q ->
+                async {
+                    runCatchingNonCancel { musicBrainzThrottled { musicBrainz.searchReleaseGroups(q).releaseGroups } }
+                        .onFailure { android.util.Log.w(TAG, "Novedades de MusicBrainz", it) }
+                        .getOrDefault(emptyList())
+                }
+            }.awaitAll().flatten()
+        }.let(NewReleases::fromMusicBrainz)
+
+    /**
+     * Una petición nueva por segundo como pide MusicBrainz, sin esperar a que termine la anterior (tarda
+     * varios segundos en contestar); si responde «ocupado» (503), un reintento.
+     */
     private suspend fun <T> musicBrainzThrottled(block: suspend () -> T): T {
         repeat(2) { attempt ->
             mbLock.withLock {
@@ -249,7 +272,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                 // Lo que no te interesa cuenta como si ya lo tuvieras: ni se recomienda ni se usa de semilla
                 val isKnown: (String) -> Boolean = { index.ownsArtist(it) || hidden.isHiddenArtist(it) }
                 val key = settings.settings.first().lastFmApiKey
-                val source = if (key != null) DiscoverySource.LASTFM else DiscoverySource.MUSICBRAINZ
+                val source = if (key != null) DiscoverySource.LASTFM else DiscoverySource.DEEZER
 
                 // Cada recarga parte de tus artistas principales y de otros sorteados entre los que te gustan
                 val seeds = TasteModel.pickSeeds(taste.artists, SEEDS, fixed = FIXED_SEEDS, pool = SEED_POOL, random = kotlin.random.Random(now))
@@ -257,34 +280,7 @@ class DiscoverRepositoryImpl @Inject constructor(
                 fun reasonFor(seed: String) =
                     if (bySeed[seed]?.fromLikes == true) ReasonType.SIMILAR_TO_LIKED else ReasonType.SIMILAR_TO_ARTIST
 
-                val perSeed = seeds.mapNotNull { seed ->
-                    val similar = runCatchingNonCancel {
-                        if (key != null) similarFromLastFm(seed.name, key) else similarFromListenBrainz(seed.name)
-                    }.onFailure { if (it is LastFmException && it.isInvalidKey) throw it }
-                        .getOrNull()
-                    similar?.let { WeightedName(seed.name, seed.weight) to it }
-                }
-
-                val merged = LibraryAnalyzer.mergeSimilar(perSeed, isOwned = isKnown)
-                val artistRows = merged.map { m ->
-                    DiscoveredItemEntity(
-                        key = "${source.name.lowercase()}:artist:${MusicMatching.normalize(m.name)}",
-                        type = DiscoveredItemType.ARTIST,
-                        source = source,
-                        reasonType = reasonFor(m.seed),
-                        reasonSeed = m.seed,
-                        title = m.name,
-                        subtitle = null, album = null, year = null, trackCount = null, durationMs = null,
-                        artworkUrl = null, externalId = null, isrc = null, url = null, tags = null,
-                        localTrackId = null,
-                        score = m.score,
-                        fetchedAtEpochMs = now,
-                    )
-                }
-
-                val radios = seedRadios(seeds)
-                val similarBySeed = perSeed.associate { (seed, list) -> seed.name to list.map { it.first } }
-                val mixRows = radios.mapIndexed { i, r ->
+                fun mixRows(radios: List<Radio>, similarBySeed: Map<String, List<String>>) = radios.mapIndexed { i, r ->
                     // Debajo del mix, artistas que suenan en él y que no tienes; si la radio no cargó, los parecidos.
                     val names = FavoritesTaste.newArtists(r.tracks, index).filterNot(hidden::isHiddenArtist).ifEmpty {
                         similarBySeed[r.artist].orEmpty().filterNot(isKnown)
@@ -305,45 +301,87 @@ class DiscoverRepositoryImpl @Inject constructor(
                     )
                 }
 
-                // Las radios suelen estar llenas del propio artista; se completan con lo más popular de
-                // los artistas parecidos que no tienes, con menos peso que lo que sale en las radios.
-                // Para esas canciones se reparten los artistas entre semillas: así no salen todas de la misma.
-                val artistOfRadio = radios.associate { it.label to it.artist }
-                val fromRadios = FavoritesTaste.newTracks(radios.map { it.label to it.tracks }, index, NEW_TRACKS)
-                    .map { it.copy(seed = artistOfRadio[it.seed] ?: it.seed) }
-                val songArtists = LibraryAnalyzer.diversify(merged, MAX_SONG_ARTISTS_PER_SEED).take(TOP_ARTISTS_FOR_SONGS)
-                val fromArtists = topSongsOf(songArtists, index)
-                val newTracks = (fromRadios + fromArtists)
-                    .filterNot { hidden.isHiddenArtist(it.track.artist) }
-                    .distinctBy { MusicMatching.trackKey(it.track.title, it.track.artist) }
-                    .sortedByDescending { it.score }
-                    .take(NEW_TRACKS)
-                val trackRows = newTracks.map { n ->
-                    val t = n.track
-                    DiscoveredItemEntity(
-                        key = "youtube_music:track:${MusicMatching.trackKey(t.title, t.artist)}",
-                        type = DiscoveredItemType.TRACK,
-                        source = DiscoverySource.YOUTUBE_MUSIC,
-                        reasonType = reasonFor(n.seed),
-                        reasonSeed = n.seed,
-                        title = t.title,
-                        subtitle = t.artist,
-                        album = t.album, year = null, trackCount = null, durationMs = t.durationMs,
-                        artworkUrl = t.artworkUrl, externalId = null, isrc = null, url = t.sourceUrl, tags = null,
-                        localTrackId = null,
-                        score = n.score,
-                        fetchedAtEpochMs = now,
-                    )
+                // La primera vez no hay nada en pantalla: cada sección se enseña en cuanto llega. Con
+                // recomendaciones anteriores a la vista se cambian todas juntas al final, sin saltos.
+                suspend fun show(rows: List<DiscoveredItemEntity>) {
+                    if (newest == null && rows.isNotEmpty()) dao.upsertAll(rows.map { it.copy(fetchedAtEpochMs = now - 1) })
                 }
 
-                val (genreRows, releaseRows, genreArtists) = coroutineScope {
-                    val genres = async { genrePlaylists(topGenres, now) }
-                    val releases = async { newReleaseRows(taste, tracks, now) }
+                // Todo lo que no depende de otra cosa se pide a la vez
+                val rows = coroutineScope {
+                    val similar = async {
+                        seeds.map { seed ->
+                            async {
+                                runCatchingNonCancel {
+                                    if (key != null) similarFromLastFm(seed.name, key) else similarWithoutKey(seed.name)
+                                }.onFailure { if (it is LastFmException && it.isInvalidKey) throw it }
+                                    .getOrNull()?.let { WeightedName(seed.name, seed.weight) to it }
+                            }
+                        }.awaitAll().filterNotNull()
+                    }
+                    val radiosLoading = async { seedRadios(seeds).also { show(mixRows(it, emptyMap())) } }
+                    val genreRows = async { genrePlaylists(topGenres, now).also { show(it) } }
+                    val releaseRows = async { newReleaseRows(taste, tracks, now).also { show(it) } }
+
+                    val perSeed = similar.await()
+                    val merged = LibraryAnalyzer.mergeSimilar(perSeed, isOwned = isKnown)
+                    val artistRows = merged.map { m ->
+                        DiscoveredItemEntity(
+                            // El prefijo es el de siempre: así se recuerda lo ya mostrado antes de usar Deezer
+                            key = "${if (key != null) "lastfm" else "musicbrainz"}:artist:${MusicMatching.normalize(m.name)}",
+                            type = DiscoveredItemType.ARTIST,
+                            source = source,
+                            reasonType = reasonFor(m.seed),
+                            reasonSeed = m.seed,
+                            title = m.name,
+                            subtitle = null, album = null, year = null, trackCount = null, durationMs = null,
+                            artworkUrl = null, externalId = null, isrc = null, url = null, tags = null,
+                            localTrackId = null,
+                            score = m.score,
+                            fetchedAtEpochMs = now,
+                        )
+                    }
+
+                    show(artistRows)
                     val recommended = merged.mapTo(HashSet()) { MusicMatching.normalize(it.name) }
-                    val byGenre = async { genreArtistRows(topGenres, key, { isKnown(it) || MusicMatching.normalize(it) in recommended }, now) }
-                    Triple(genres.await(), releases.await(), byGenre.await())
+                    val genreArtists = async { genreArtistRows(topGenres, key, { isKnown(it) || MusicMatching.normalize(it) in recommended }, now) }
+                    val songArtists = LibraryAnalyzer.diversify(merged, MAX_SONG_ARTISTS_PER_SEED).take(TOP_ARTISTS_FOR_SONGS)
+                    val fromArtists = async { topSongsOf(songArtists, index) }
+
+                    val radios = radiosLoading.await()
+                    // Las radios suelen estar llenas del propio artista; se completan con lo más popular de
+                    // los artistas parecidos que no tienes, con menos peso que lo que sale en las radios.
+                    // Para esas canciones se reparten los artistas entre semillas: así no salen todas de la misma.
+                    val artistOfRadio = radios.associate { it.label to it.artist }
+                    val fromRadios = FavoritesTaste.newTracks(radios.map { it.label to it.tracks }, index, NEW_TRACKS)
+                        .map { it.copy(seed = artistOfRadio[it.seed] ?: it.seed) }
+                    val newTracks = (fromRadios + fromArtists.await())
+                        .filterNot { hidden.isHiddenArtist(it.track.artist) }
+                        .distinctBy { MusicMatching.trackKey(it.track.title, it.track.artist) }
+                        .sortedByDescending { it.score }
+                        .take(NEW_TRACKS)
+                    val trackRows = newTracks.map { n ->
+                        val t = n.track
+                        DiscoveredItemEntity(
+                            key = "youtube_music:track:${MusicMatching.trackKey(t.title, t.artist)}",
+                            type = DiscoveredItemType.TRACK,
+                            source = DiscoverySource.YOUTUBE_MUSIC,
+                            reasonType = reasonFor(n.seed),
+                            reasonSeed = n.seed,
+                            title = t.title,
+                            subtitle = t.artist,
+                            album = t.album, year = null, trackCount = null, durationMs = t.durationMs,
+                            artworkUrl = t.artworkUrl, externalId = null, isrc = null, url = t.sourceUrl, tags = null,
+                            localTrackId = null,
+                            score = n.score,
+                            fetchedAtEpochMs = now,
+                        )
+                    }
+
+                    show(trackRows)
+                    val similarBySeed = perSeed.associate { (seed, list) -> seed.name to list.map { it.first } }
+                    artistRows + mixRows(radios, similarBySeed) + trackRows + genreRows.await() + releaseRows.await() + genreArtists.await()
                 }
-                val rows = artistRows + mixRows + trackRows + genreRows + releaseRows + genreArtists
                 if (rows.isEmpty() && (seeds.isNotEmpty() || topGenres.isNotEmpty())) {
                     throw java.io.IOException("Sin respuesta del servicio de recomendaciones")
                 }
@@ -452,7 +490,7 @@ class DiscoverRepositoryImpl @Inject constructor(
         genres.mapIndexed { gi, genre ->
             async {
                 val key = MusicMatching.normalize(genre)
-                runCatchingNonCancel { youtube.searchPlaylists("$genre music", limit = PLAYLISTS_PER_GENRE) }
+                runCatchingNonCancel { youtubeGate.withPermit { youtube.searchPlaylists("$genre music", limit = PLAYLISTS_PER_GENRE) } }
                     .getOrDefault(emptyList())
                     .mapIndexed { pi, p ->
                         DiscoveredItemEntity(
@@ -486,7 +524,9 @@ class DiscoverRepositoryImpl @Inject constructor(
             async {
                 val song = seed.bestSong
                 val (url, first) = runCatchingNonCancel {
-                    if (song != null) youtube.mixForSong(song.title, seed.name, song.durationMs) else youtube.mixFor(seed.name)
+                    youtubeGate.withPermit {
+                        if (song != null) youtube.mixForSong(song.title, seed.name, song.durationMs) else youtube.mixFor(seed.name)
+                    }
                 }.getOrNull() ?: return@async null
                 Radio(song?.title ?: seed.name, seed.name, url, first.artworkUrl, radioTracks(url))
             }
@@ -499,7 +539,7 @@ class DiscoverRepositoryImpl @Inject constructor(
             artists.map { m ->
                 async {
                     val wanted = MusicMatching.artistKey(m.name)
-                    runCatchingNonCancel { youtube.searchSongs(m.name, limit = 10) }.getOrDefault(emptyList())
+                    runCatchingNonCancel { youtubeGate.withPermit { youtube.searchSongs(m.name, limit = 10) } }.getOrDefault(emptyList())
                         .filter { val got = MusicMatching.normalize(it.artist); got == wanted || wanted in got }
                         .filter { FavoritesTaste.isNew(it, index) }
                         .distinctBy { MusicMatching.baseTitle(it.title) }
@@ -512,7 +552,7 @@ class DiscoverRepositoryImpl @Inject constructor(
     /** Canciones de una radio; YouTube falla a veces de forma pasajera, así que se reintenta una vez. */
     private suspend fun radioTracks(url: String): List<RemoteTrack> {
         repeat(2) { attempt ->
-            runCatchingNonCancel { youtube.playlist(url, maxItems = RADIO_TRACKS).tracks }
+            runCatchingNonCancel { youtubeGate.withPermit { youtube.playlist(url, maxItems = RADIO_TRACKS).tracks } }
                 .onSuccess { if (it.isNotEmpty()) return it }
                 .onFailure { android.util.Log.w(TAG, "Radio $url (intento ${attempt + 1})", it) }
             if (attempt == 0) delay(RETRY_DELAY_MS)
@@ -537,6 +577,14 @@ class DiscoverRepositoryImpl @Inject constructor(
         return response.similar?.artist.orEmpty().map { it.name to (it.match?.toFloatOrNull() ?: 0f) }
     }
 
+    /** Deezer y, si falla o no conoce al artista, ListenBrainz (con un tope de espera si es lo segundo). */
+    private suspend fun similarWithoutKey(artist: String): List<Pair<String, Float>> {
+        val found = runCatchingNonCancel { deezer.similar(artist) }.onFailure { android.util.Log.w(TAG, "Parecidos de Deezer", it) }
+        found.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        if (found.isFailure) return similarFromListenBrainz(artist)
+        return withTimeoutOrNull(RESERVE_TIMEOUT_MS) { similarFromListenBrainz(artist) }.orEmpty()
+    }
+
     private suspend fun similarFromListenBrainz(artist: String): List<Pair<String, Float>> {
         val mbid = mbidFor(artist) ?: return emptyList()
         val list = listenBrainz.similarArtists(mbid).take(30)
@@ -544,20 +592,12 @@ class DiscoverRepositoryImpl @Inject constructor(
         return list.map { it.name to (it.score / max).toFloat() }
     }
 
-    /** MBID del artista; respeta el límite de MusicBrainz de una petición por segundo. */
     private suspend fun mbidFor(artist: String): String? {
         val norm = MusicMatching.normalize(artist)
-        mbLock.withLock {
-            if (mbidCache.containsKey(norm)) return mbidCache[norm]
-            val wait = lastMbCall + MB_INTERVAL_MS - System.currentTimeMillis()
-            if (wait > 0) delay(wait)
-            lastMbCall = System.currentTimeMillis()
+        return artistIds.get(RemoteArtistIds.Service.MUSICBRAINZ, norm) {
             val escaped = artist.replace("\"", "\\\"")
-            val found = musicBrainz.searchArtist("artist:\"$escaped\"").artists
-            val best = found.firstOrNull { MusicMatching.normalize(it.name) == norm && it.score >= 80 }
-                ?: found.firstOrNull { it.score >= 95 }
-            mbidCache[norm] = best?.id
-            return best?.id
+            val found = musicBrainzThrottled { musicBrainz.searchArtist("artist:\"$escaped\"").artists }
+            (found.firstOrNull { MusicMatching.normalize(it.name) == norm && it.score >= 80 } ?: found.firstOrNull { it.score >= 95 })?.id
         }
     }
 
@@ -661,6 +701,8 @@ class DiscoverRepositoryImpl @Inject constructor(
         const val TOP_ARTISTS_FOR_SONGS = 10
         const val SONGS_PER_ARTIST = 2
         const val ARTIST_SONG_WEIGHT = 0.6f
+        const val YOUTUBE_PARALLEL = 8
+        const val RESERVE_TIMEOUT_MS = 8_000L
         val SIGNATURE_KEY = stringPreferencesKey("discover_favorites_signature")
     }
 }

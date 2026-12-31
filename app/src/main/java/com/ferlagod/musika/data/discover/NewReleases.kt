@@ -5,8 +5,8 @@ import com.ferlagod.musika.domain.model.LocalTrack
 import java.time.LocalDate
 
 /**
- * «Novedades de tus artistas»: discos publicados hace poco por artistas que ya escuchas. Se piden a
- * MusicBrainz varios artistas por consulta y aquí se descarta lo que no interesa: directos,
+ * «Novedades de tus artistas»: discos publicados hace poco por artistas que ya escuchas. Vienen de
+ * Deezer o, de reserva, de MusicBrainz (varios artistas por consulta), y aquí se descarta lo que no interesa: directos,
  * recopilatorios, remezclas, discos que ya tienes y créditos que no son de verdad tus artistas.
  */
 object NewReleases {
@@ -15,7 +15,7 @@ object NewReleases {
     private val skippedTypes = setOf("live", "compilation", "remix", "dj-mix", "demo", "interview", "spokenword", "audiobook", "audio drama", "mixtape/street")
 
     data class Release(
-        val releaseGroupId: String,
+        val id: String,
         val title: String,
         val artist: String,
         /** `AAAA-MM-DD` (o `AAAA-MM` si MusicBrainz no sabe el día). */
@@ -23,9 +23,21 @@ object NewReleases {
         /** «Album», «EP» o «Single». */
         val kind: String,
         val score: Float,
-    ) {
-        val artworkUrl: String get() = "https://coverartarchive.org/release-group/$releaseGroupId/front-250"
-    }
+        val artworkUrl: String?,
+    )
+
+    /** Un disco tal y como lo da el servicio, antes de decidir si interesa. */
+    data class Candidate(val id: String, val title: String, val credits: List<String>, val date: String?, val kind: String?, val artworkUrl: String?)
+
+    /** Discos de MusicBrainz sin directos, recopilatorios ni remezclas. */
+    fun fromMusicBrainz(hits: List<MbReleaseGroupHit>): List<Candidate> = hits
+        .filter { it.secondaryTypes.none { t -> t.lowercase() in skippedTypes } }
+        .map {
+            Candidate(
+                it.id, it.title, it.artistCredit.map { c -> c.name }, it.firstReleaseDate, it.primaryType,
+                artworkUrl = "https://coverartarchive.org/release-group/${it.id}/front-250",
+            )
+        }
 
     /** Consultas Lucene, cada una con [ARTISTS_PER_QUERY] artistas, para discos desde [from] hasta [to]. */
     fun queries(artists: List<String>, from: LocalDate, to: LocalDate): List<String> =
@@ -40,7 +52,7 @@ object NewReleases {
      * más escuchas; como mucho [perArtist] por artista.
      */
     fun select(
-        hits: List<MbReleaseGroupHit>,
+        candidates: List<Candidate>,
         weights: Map<String, Float>,
         library: List<LocalTrack>,
         from: LocalDate,
@@ -50,19 +62,17 @@ object NewReleases {
         val byKey = weights.mapKeys { MusicMatching.normalize(it.key) }
         val ownedAlbums = library.mapTo(HashSet()) { albumKey(it.groupingArtist, it.album) }
         val span = (to.toEpochDay() - from.toEpochDay()).coerceAtLeast(1).toFloat()
-        return hits.asSequence()
-            .filter { it.secondaryTypes.none { t -> t.lowercase() in skippedTypes } }
+        return candidates.asSequence()
             .mapNotNull { hit ->
-                val kind = hit.primaryType?.takeIf { it.lowercase() in setOf("album", "ep", "single") } ?: return@mapNotNull null
-                val date = parseDate(hit.firstReleaseDate) ?: return@mapNotNull null
+                val kind = hit.kind?.takeIf { it.lowercase() in setOf("album", "ep", "single") } ?: return@mapNotNull null
+                val date = parseDate(hit.date) ?: return@mapNotNull null
                 if (date < from || date > to) return@mapNotNull null
                 // El crédito tiene que ser uno de tus artistas (la búsqueda por nombre es aproximada)
-                val credits = hit.artistCredit.map { it.name }
-                val artist = credits.firstOrNull { MusicMatching.normalize(it) in byKey } ?: return@mapNotNull null
+                val artist = hit.credits.firstOrNull { MusicMatching.normalize(it) in byKey } ?: return@mapNotNull null
                 if (albumKey(artist, hit.title) in ownedAlbums) return@mapNotNull null
                 val typeWeight = when (kind.lowercase()) { "album" -> 1f; "ep" -> 0.8f; else -> 0.6f }
                 val recency = 0.5f + 0.5f * (date.toEpochDay() - from.toEpochDay()) / span
-                Release(hit.id, hit.title.trim(), artist, hit.firstReleaseDate!!, kind, byKey.getValue(MusicMatching.normalize(artist)) * typeWeight * recency)
+                Release(hit.id, hit.title.trim(), artist, hit.date!!, kind, byKey.getValue(MusicMatching.normalize(artist)) * typeWeight * recency, hit.artworkUrl)
             }
             .distinctBy { albumKey(it.artist, it.title) }
             .sortedByDescending { it.score }
