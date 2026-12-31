@@ -1,5 +1,7 @@
 package com.ferlagod.musika.data.local.db
 
+import com.ferlagod.musika.data.local.db.entity.SmartPlaylistEntity
+import com.ferlagod.musika.data.local.db.dao.SmartPlaylistDao
 import com.ferlagod.musika.data.local.db.entity.QueueCheckpointEntity
 import androidx.room.AutoMigration
 import androidx.room.Database
@@ -55,11 +57,12 @@ import com.ferlagod.musika.data.local.db.entity.SkipEventEntity
         DiscoverImpressionEntity::class,
         TrackRefEntity::class,
         QueueCheckpointEntity::class,
+        SmartPlaylistEntity::class,
     ],
     // 5 → 6 y 6 → 7 con migraciones explícitas (Migrations)
-    version = 10,
+    version = 11,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11)],
 )
 abstract class MusikaDatabase : RoomDatabase() {
     abstract fun queueDao(): QueueDao
@@ -75,6 +78,7 @@ abstract class MusikaDatabase : RoomDatabase() {
     abstract fun skipEventDao(): SkipEventDao
     abstract fun discoverImpressionDao(): DiscoverImpressionDao
     abstract fun trackRefDao(): TrackRefDao
+    abstract fun smartPlaylistDao(): SmartPlaylistDao
 
     companion object {
         const val NAME = "musika.db"

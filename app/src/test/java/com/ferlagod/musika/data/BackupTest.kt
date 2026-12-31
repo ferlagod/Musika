@@ -1,5 +1,8 @@
 package com.ferlagod.musika.data
 
+import com.ferlagod.musika.domain.model.CustomSmartPlaylist
+import com.ferlagod.musika.domain.model.SmartRules
+import com.ferlagod.musika.domain.repository.SmartPlaylistRepository
 import com.ferlagod.musika.data.lyrics.LyricsOffsets
 import com.ferlagod.musika.domain.model.DislikeAction
 import android.content.Context
@@ -134,12 +137,16 @@ class BackupTest {
         playlists: PlaylistRepository = mockk(relaxed = true),
         queues: QueueRepository = mockk(relaxed = true),
         eqProfiles: EqProfileRepository = mockk(relaxed = true),
+        smartPlaylists: SmartPlaylistRepository = mockk(relaxed = true) {
+            coEvery { observeAll() } returns flowOf(listOf(CustomSmartPlaylist(1, "Rock viejo", SmartRules(genres = listOf("Rock"), yearTo = 1990))))
+            coEvery { addMissing(any()) } returns 0
+        },
         lyricsOffsets: LyricsOffsets = mockk(relaxed = true) { coEvery { all() } returns mapOf("Music/a.mp3" to 500L) },
     ): BackupRepositoryImpl {
         val libraryRepo = mockk<LibraryRepository> { coEvery { observeAllTracks() } returns flowOf(library) }
         return BackupRepositoryImpl(
             mockk<Context>(), Dispatchers.Unconfined, likedDao, playlistDao, queueDao, eqDao,
-            libraryRepo, history, settings, playlists, queues, eqProfiles, lyricsOffsets,
+            libraryRepo, history, settings, playlists, queues, eqProfiles, lyricsOffsets, smartPlaylists,
         )
     }
 
@@ -196,13 +203,14 @@ class BackupTest {
         val events = slot<List<PlayEvent>>()
         val historyB = mockk<PlayHistoryRepository> { coEvery { insertMissing(capture(events)) } answers { events.captured.size } }
         val eqB = mockk<EqProfileRepository>(relaxed = true)
+        val smartB = mockk<SmartPlaylistRepository> { coEvery { addMissing(any()) } returns 0 }
         val offsetsB = mockk<LyricsOffsets>(relaxed = true)
         val settingsB = mockk<SettingsRepository>(relaxed = true) {
             coEvery { settings } returns flowOf(AppSettings())
         }
         val report = repository(
             library = phoneB, likedDao = likedB, history = historyB, settings = settingsB,
-            playlists = playlistsB, queues = queuesB, eqProfiles = eqB, lyricsOffsets = offsetsB,
+            playlists = playlistsB, queues = queuesB, eqProfiles = eqB, lyricsOffsets = offsetsB, smartPlaylists = smartB,
         ).apply(backup)
 
         // «Uno» por ruta (101), «Dos» por título y artista (202), «Tres» perdida
@@ -218,6 +226,7 @@ class BackupTest {
         coVerify { settingsB.setMinTrackDuration(30) }
         coVerify { settingsB.setDislikeAction(DislikeAction.SKIP_ONLY) }
         coVerify { settingsB.setOnlyMusicFolder(false) }
+        coVerify { smartB.addMissing(listOf("Rock viejo" to SmartRules(genres = listOf("Rock"), yearTo = 1990))) }
         coVerify { offsetsB.addMissing(mapOf("Music/a.mp3" to 500L)) }
         coVerify { settingsB.setFolderExcluded("external_primary:Ringtones", true) }
 

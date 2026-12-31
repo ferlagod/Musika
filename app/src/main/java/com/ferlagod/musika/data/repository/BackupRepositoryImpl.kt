@@ -1,5 +1,7 @@
 package com.ferlagod.musika.data.repository
 
+import com.ferlagod.musika.domain.backup.SmartPlaylistEntry
+import com.ferlagod.musika.domain.repository.SmartPlaylistRepository
 import com.ferlagod.musika.data.lyrics.LyricsOffsets
 import com.ferlagod.musika.domain.model.DislikeAction
 import android.content.Context
@@ -62,6 +64,7 @@ class BackupRepositoryImpl @Inject constructor(
     private val queues: QueueRepository,
     private val eqProfiles: EqProfileRepository,
     private val lyricsOffsets: LyricsOffsets,
+    private val smartPlaylists: SmartPlaylistRepository,
 ) : BackupRepository {
 
     override suspend fun export(destinationUri: String): Result<BackupSummary> = withContext(io) {
@@ -126,6 +129,7 @@ class BackupRepositoryImpl @Inject constructor(
             eqProfiles = profiles,
             history = historyEntries,
             lyricsOffsets = lyricsOffsets.all(),
+            smartPlaylists = smartPlaylists.observeAll().first().map { SmartPlaylistEntry(it.name, it.rules) },
             settings = SettingsEntry(
                 themeMode = app.themeMode.name,
                 dynamicColor = app.dynamicColor,
@@ -197,6 +201,7 @@ class BackupRepositoryImpl @Inject constructor(
             backup.history.mapNotNull { h -> ids[h.track]?.let { PlayEvent(it, h.playedAtEpochMs, h.listenedMs) } },
         )
 
+        playlistCount += smartPlaylists.addMissing(backup.smartPlaylists.map { it.name to it.rules })
         lyricsOffsets.addMissing(backup.lyricsOffsets)
         backup.settings?.let { restoreSettings(it) }
 

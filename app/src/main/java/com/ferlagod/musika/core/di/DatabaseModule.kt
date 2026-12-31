@@ -29,6 +29,7 @@ object DatabaseModule {
     @Provides fun provideArtistImageDao(db: MusikaDatabase) = db.artistImageDao()
     @Provides fun provideLikedTrackDao(db: MusikaDatabase) = db.likedTrackDao()
     @Provides fun providePlaylistDao(db: MusikaDatabase) = db.playlistDao()
+    @Provides fun provideSmartPlaylistDao(db: MusikaDatabase) = db.smartPlaylistDao()
     @Provides fun provideLyricsCacheDao(db: MusikaDatabase) = db.lyricsCacheDao()
     @Provides fun provideDiscoverFeedbackDao(db: MusikaDatabase) = db.discoverFeedbackDao()
     @Provides fun provideSkipEventDao(db: MusikaDatabase) = db.skipEventDao()

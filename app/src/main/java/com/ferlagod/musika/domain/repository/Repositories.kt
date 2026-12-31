@@ -1,5 +1,7 @@
 package com.ferlagod.musika.domain.repository
 
+import com.ferlagod.musika.domain.model.CustomSmartPlaylist
+import com.ferlagod.musika.domain.model.SmartRules
 import com.ferlagod.musika.domain.model.Album
 import com.ferlagod.musika.domain.model.LibraryFilter
 import com.ferlagod.musika.domain.model.LibrarySortSettings
@@ -76,6 +78,18 @@ interface PlaylistRepository {
     /** Quita una aparición de la pista (si está repetida, la primera: son la misma canción). */
     suspend fun removeTrack(playlistId: Long, trackId: Long)
     suspend fun delete(playlistId: Long)
+}
+
+/** Listas inteligentes con reglas del usuario. */
+interface SmartPlaylistRepository {
+    fun observeAll(): Flow<List<CustomSmartPlaylist>>
+    /** Canciones que cumplen cada juego de reglas, al día con la biblioteca, el historial y las favoritas. */
+    fun observeTracks(rules: Flow<List<SmartRules>>): Flow<List<List<LocalTrack>>>
+    /** Guarda los cambios de [id] o crea una nueva si es null; devuelve su id. */
+    suspend fun save(id: Long?, name: String, rules: SmartRules): Long
+    /** Añade las que no existan ya con ese nombre (copia de seguridad); devuelve cuántas. */
+    suspend fun addMissing(playlists: List<Pair<String, SmartRules>>): Int
+    suspend fun delete(id: Long)
 }
 
 /** Biblioteca local (MediaStore). Se recarga sola cuando MediaStore cambia. */

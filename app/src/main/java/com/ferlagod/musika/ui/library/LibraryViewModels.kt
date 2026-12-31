@@ -1,5 +1,7 @@
 package com.ferlagod.musika.ui.library
 
+import com.ferlagod.musika.domain.model.CustomSmartPlaylist
+import com.ferlagod.musika.domain.repository.SmartPlaylistRepository
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
@@ -55,6 +57,7 @@ class LibraryViewModel @Inject constructor(
     favorites: FavoritesRepository,
     history: PlayHistoryRepository,
     private val playlistRepository: PlaylistRepository,
+    smartPlaylists: SmartPlaylistRepository,
     private val settings: SettingsRepository,
     private val messages: UiMessages,
     playback: PlaybackController,
@@ -69,6 +72,12 @@ class LibraryViewModel @Inject constructor(
     val smartCounts: StateFlow<Map<SmartPlaylistKind, Int>> = combine(library.observeTracks(), playCounts) { list, counts ->
         SmartPlaylistKind.entries.associateWith { kind -> SmartPlaylists.tracksFor(kind, list, counts).size }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, sharing, emptyMap())
+    /** Listas inteligentes del usuario y cuántas canciones tiene cada una ahora mismo. */
+    val customSmart: StateFlow<List<Pair<CustomSmartPlaylist, Int>>> = smartPlaylists.observeAll().let { all ->
+        combine(all, smartPlaylists.observeTracks(all.map { l -> l.map { it.rules } })) { lists, tracks ->
+            lists.mapIndexed { i, p -> p to (tracks.getOrNull(i)?.size ?: 0) }
+        }.stateIn(viewModelScope, sharing, emptyList())
+    }
     /** `null` mientras se carga la primera vez. Ya en el orden elegido. */
     val tracks: StateFlow<List<LocalTrack>?> = combine(library.observeTracks(), sort.map { it.tracks }.distinctUntilChanged()) { t, s ->
         LibrarySorting.tracks(t, s)

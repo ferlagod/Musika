@@ -1,5 +1,6 @@
 package com.ferlagod.musika.domain.backup
 
+import com.ferlagod.musika.domain.model.SmartRules
 import com.ferlagod.musika.domain.lyrics.LyricsMatcher
 import com.ferlagod.musika.domain.model.LocalTrack
 import kotlinx.serialization.SerialName
@@ -26,6 +27,7 @@ data class BackupFile(
     val queues: List<QueueEntry> = emptyList(),
     val eqProfiles: List<EqProfileEntry> = emptyList(),
     val history: List<HistoryEntry> = emptyList(),
+    val smartPlaylists: List<SmartPlaylistEntry> = emptyList(),
     /** Desfase de la letra sincronizada (ms) por archivo: `Music/Rock/01 - Canción.mp3`. */
     val lyricsOffsets: Map<String, Long> = emptyMap(),
     val settings: SettingsEntry? = null,
@@ -45,6 +47,8 @@ data class TrackRef(
     val album: String? = null,
     val durationMs: Long = 0,
 )
+
+@Serializable data class SmartPlaylistEntry(val name: String, val rules: SmartRules)
 
 @Serializable data class FavoriteEntry(val track: Int, val likedAtEpochMs: Long)
 

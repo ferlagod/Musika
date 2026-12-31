@@ -1,5 +1,7 @@
 package com.ferlagod.musika.ui.library
 
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.ferlagod.musika.ui.common.PillChip
 import com.ferlagod.musika.ui.common.ArtistAvatar
 import androidx.compose.material3.ButtonDefaults
@@ -113,6 +115,8 @@ data class LibraryNav(
     val toGenre: (String) -> Unit,
     val toFavorites: () -> Unit = {},
     val toSmartPlaylist: (SmartPlaylistKind) -> Unit = {},
+    val toCustomSmartPlaylist: (Long) -> Unit = {},
+    val toSmartPlaylistEditor: (Long) -> Unit = {},
     val toPlaylist: (Long) -> Unit = {},
     val toSettings: () -> Unit,
     val toEditTags: (List<Long>) -> Unit = {},
@@ -278,6 +282,7 @@ private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
     val favorites by vm.favoriteTracks.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val smartCounts by vm.smartCounts.collectAsStateWithLifecycle()
+    val customSmart by vm.customSmart.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "new") {
@@ -312,8 +317,15 @@ private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = "smart_new") {
+                    SmartPlaylistChip(stringResource(R.string.smart_new), Icons.Default.Add, MaterialTheme.colorScheme.primary, null) { nav.toSmartPlaylistEditor(0) }
+                }
+                items(customSmart, key = { "custom" + it.first.id }) { (playlist, count) ->
+                    SmartPlaylistChip(playlist.name, CustomSmartIcon, MaterialTheme.colorScheme.primary, count) { nav.toCustomSmartPlaylist(playlist.id) }
+                }
                 items(SmartPlaylistKind.entries, key = { it.name }) { kind ->
-                    SmartPlaylistChip(kind, smartCounts[kind] ?: 0) { nav.toSmartPlaylist(kind) }
+                    val (title, icon, tint) = smartPlaylistMeta(kind)
+                    SmartPlaylistChip(stringResource(title), icon, tint, smartCounts[kind] ?: 0) { nav.toSmartPlaylist(kind) }
                 }
             }
         }
@@ -342,8 +354,7 @@ private fun PlaylistsTab(vm: LibraryViewModel, nav: LibraryNav) {
 }
 
 @Composable
-private fun SmartPlaylistChip(kind: SmartPlaylistKind, count: Int, onClick: () -> Unit) {
-    val (titleRes, icon, tint) = smartPlaylistMeta(kind)
+private fun SmartPlaylistChip(title: String, icon: ImageVector, tint: Color, count: Int?, onClick: () -> Unit) {
     Row(
         Modifier
             .widthIn(min = 172.dp)
@@ -361,9 +372,9 @@ private fun SmartPlaylistChip(kind: SmartPlaylistKind, count: Int, onClick: () -
         }
         Spacer(Modifier.width(10.dp))
         Column {
-            Text(stringResource(titleRes), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                pluralStringResource(R.plurals.songs_count, count, count),
+                if (count == null) stringResource(R.string.smart_new_desc) else pluralStringResource(R.plurals.songs_count, count, count),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -371,6 +382,8 @@ private fun SmartPlaylistChip(kind: SmartPlaylistKind, count: Int, onClick: () -
         }
     }
 }
+
+internal val CustomSmartIcon = Icons.Default.AutoAwesome
 
 internal fun smartPlaylistMeta(kind: SmartPlaylistKind) = when (kind) {
     SmartPlaylistKind.RECENTLY_ADDED -> Triple(R.string.smart_recently_added, Icons.Default.NewReleases, Color(0xFF43A047))

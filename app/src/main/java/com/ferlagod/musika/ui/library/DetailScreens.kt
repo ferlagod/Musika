@@ -1,5 +1,8 @@
 package com.ferlagod.musika.ui.library
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.RowScope
+import com.ferlagod.musika.ui.common.TrackListViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -596,11 +599,26 @@ private fun safeFileName(name: String): String =
 fun SmartPlaylistScreen(nav: LibraryNav, onBack: () -> Unit, vm: SmartPlaylistViewModel = hiltViewModel()) {
     val loaded by vm.tracks.collectAsStateWithLifecycle()
     val current by vm.currentTrackId.collectAsStateWithLifecycle()
-    val listState = rememberLazyListState()
     val (titleRes, icon, tint) = smartPlaylistMeta(vm.kind)
-    val title = stringResource(titleRes)
+    SmartPlaylistDetail(stringResource(titleRes), icon, tint, loaded, current, vm, nav, onBack)
+}
+
+/** Pantalla de una lista inteligente, sea de las de siempre o creada por el usuario. */
+@Composable
+internal fun SmartPlaylistDetail(
+    title: String,
+    icon: ImageVector,
+    tint: Color,
+    loaded: List<LocalTrack>?,
+    current: Long?,
+    vm: TrackListViewModel,
+    nav: LibraryNav,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val listState = rememberLazyListState()
     val menu = trackMenu(vm, nav, loaded.orEmpty())
-    CollapsingDetailScaffold(title = title, onBack = onBack, listState = listState) {
+    CollapsingDetailScaffold(title = title, onBack = onBack, listState = listState, actions = actions) {
         val tracks = loaded
         if (tracks == null) {
             item { StatusBarSpacer(); ShimmerTrackList() }

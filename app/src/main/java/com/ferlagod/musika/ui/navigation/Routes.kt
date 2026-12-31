@@ -15,6 +15,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class GenreRoute(val name: String)
 @Serializable data object FavoritesRoute
 @Serializable data class SmartPlaylistRoute(val kind: String)
+/** Lista inteligente creada por el usuario. */
+@Serializable data class CustomSmartPlaylistRoute(val id: Long)
+/** Editor de reglas; [id] 0 = lista nueva. */
+@Serializable data class SmartPlaylistEditorRoute(val id: Long = 0)
 @Serializable data class PlaylistRoute(val playlistId: Long)
 @Serializable data class QueueDetailRoute(val queueId: Long)
 @Serializable data object SettingsRoute

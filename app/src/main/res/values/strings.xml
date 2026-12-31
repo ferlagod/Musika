@@ -797,4 +797,31 @@
         <item quantity="many">%1$d días</item>
         <item quantity="other">%1$d días</item>
     </plurals>
+    <string name="smart_new">Nueva lista inteligente</string>
+    <string name="smart_new_desc">Con tus propias reglas</string>
+    <string name="smart_edit">Editar reglas</string>
+    <string name="smart_name">Nombre</string>
+    <string name="smart_default_name">Mi lista inteligente</string>
+    <string name="smart_rules_hint">La lista se mantiene sola con las canciones que cumplen todo lo que elijas.</string>
+    <string name="smart_artist">El artista contiene</string>
+    <string name="smart_year_from">Desde el año</string>
+    <string name="smart_year_to">Hasta el año</string>
+    <string name="smart_plays">Escuchas</string>
+    <string name="smart_plays_never">Ninguna</string>
+    <string name="smart_plays_min">%1$d o más</string>
+    <string name="smart_added">Añadidas en los últimos</string>
+    <string name="smart_silent">Sin escuchar desde hace</string>
+    <string name="smart_any">Da igual</string>
+    <string name="smart_days">%1$d días</string>
+    <string name="smart_only_favorites">Solo favoritas</string>
+    <string name="smart_only_lossless">Solo alta calidad (sin pérdida)</string>
+    <string name="smart_sort">Orden</string>
+    <string name="smart_sort_title">Título</string>
+    <string name="smart_sort_artist">Artista</string>
+    <string name="smart_sort_newest">Más recientes</string>
+    <string name="smart_sort_most_played">Más escuchadas</string>
+    <string name="smart_sort_least_recent">Hace más que no suenan</string>
+    <string name="smart_limit">Máximo de canciones</string>
+    <string name="smart_no_limit">Sin límite</string>
+    <string name="smart_delete_confirm">Se borrará la lista «%1$s». Las canciones no se tocan.</string>
 </resources>

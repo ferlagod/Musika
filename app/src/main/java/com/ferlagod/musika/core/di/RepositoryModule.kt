@@ -33,6 +33,7 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
     @Binds abstract fun bindLibraryRepository(impl: LibraryRepositoryImpl): LibraryRepository
+    @Binds abstract fun bindSmartPlaylistRepository(impl: com.ferlagod.musika.data.repository.SmartPlaylistRepositoryImpl): com.ferlagod.musika.domain.repository.SmartPlaylistRepository
     @Binds abstract fun bindQueueRepository(impl: QueueRepositoryImpl): QueueRepository
     @Binds abstract fun bindPlayHistoryRepository(impl: PlayHistoryRepositoryImpl): PlayHistoryRepository
     @Binds abstract fun bindLyricsRepository(impl: LyricsRepositoryImpl): LyricsRepository

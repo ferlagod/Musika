@@ -1,5 +1,6 @@
 package com.ferlagod.musika.data.local.db.dao
 
+import com.ferlagod.musika.data.local.db.entity.SmartPlaylistEntity
 import com.ferlagod.musika.data.local.db.entity.QueueCheckpointEntity
 import androidx.room.Dao
 import androidx.room.Insert
@@ -294,6 +295,21 @@ interface ArtistImageDao {
 
     @Upsert
     suspend fun upsert(image: ArtistImageEntity)
+}
+
+@Dao
+interface SmartPlaylistDao {
+    @Query("SELECT * FROM smart_playlists ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<SmartPlaylistEntity>>
+
+    @Insert
+    suspend fun insert(playlist: SmartPlaylistEntity): Long
+
+    @Query("UPDATE smart_playlists SET name = :name, rules = :rules WHERE id = :id")
+    suspend fun update(id: Long, name: String, rules: String): Int
+
+    @Query("DELETE FROM smart_playlists WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 @Dao

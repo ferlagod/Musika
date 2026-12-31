@@ -796,4 +796,31 @@
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
     </plurals>
+    <string name="smart_new">New smart playlist</string>
+    <string name="smart_new_desc">With your own rules</string>
+    <string name="smart_edit">Edit rules</string>
+    <string name="smart_name">Name</string>
+    <string name="smart_default_name">My smart playlist</string>
+    <string name="smart_rules_hint">The playlist updates itself with the songs that match everything you choose.</string>
+    <string name="smart_artist">Artist contains</string>
+    <string name="smart_year_from">From year</string>
+    <string name="smart_year_to">To year</string>
+    <string name="smart_plays">Plays</string>
+    <string name="smart_plays_never">None</string>
+    <string name="smart_plays_min">%1$d or more</string>
+    <string name="smart_added">Added in the last</string>
+    <string name="smart_silent">Not played for</string>
+    <string name="smart_any">Any</string>
+    <string name="smart_days">%1$d days</string>
+    <string name="smart_only_favorites">Favorites only</string>
+    <string name="smart_only_lossless">High quality only (lossless)</string>
+    <string name="smart_sort">Order</string>
+    <string name="smart_sort_title">Title</string>
+    <string name="smart_sort_artist">Artist</string>
+    <string name="smart_sort_newest">Newest</string>
+    <string name="smart_sort_most_played">Most played</string>
+    <string name="smart_sort_least_recent">Least recently played</string>
+    <string name="smart_limit">Maximum songs</string>
+    <string name="smart_no_limit">No limit</string>
+    <string name="smart_delete_confirm">The playlist “%1$s” will be deleted. Your songs are not touched.</string>
 </resources>

@@ -1,5 +1,9 @@
 package com.ferlagod.musika.ui
 
+import com.ferlagod.musika.ui.navigation.CustomSmartPlaylistRoute
+import com.ferlagod.musika.ui.navigation.SmartPlaylistEditorRoute
+import com.ferlagod.musika.ui.smart.CustomSmartPlaylistScreen
+import com.ferlagod.musika.ui.smart.SmartPlaylistEditorScreen
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
@@ -433,6 +437,8 @@ private fun MainScaffold(appVm: AppViewModel) {
         toGenre = { nav.navigate(GenreRoute(it)) },
         toFavorites = { nav.navigate(FavoritesRoute) },
         toSmartPlaylist = { nav.navigate(SmartPlaylistRoute(it.name)) },
+        toCustomSmartPlaylist = { nav.navigate(CustomSmartPlaylistRoute(it)) },
+        toSmartPlaylistEditor = { nav.navigate(SmartPlaylistEditorRoute(it)) },
         toPlaylist = { nav.navigate(PlaylistRoute(it)) },
         toSettings = { nav.navigate(SettingsRoute) },
         toEditTags = { nav.navigate(TagEditorRoute(it)) },
@@ -623,6 +629,8 @@ private fun MainScaffold(appVm: AppViewModel) {
                 screen<ArtistRoute> { ArtistScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<GenreRoute> { GenreScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<FavoritesRoute> { FavoritesScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<CustomSmartPlaylistRoute> { CustomSmartPlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
+                screen<SmartPlaylistEditorRoute> { SmartPlaylistEditorScreen(onBack = { nav.popBackStack() }) }
                 screen<SmartPlaylistRoute> { SmartPlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<PlaylistRoute> { PlaylistScreen(libraryNav, onBack = { nav.popBackStack() }) }
                 screen<SettingsRoute> {
