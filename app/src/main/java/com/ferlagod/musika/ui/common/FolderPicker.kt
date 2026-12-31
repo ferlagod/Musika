@@ -8,11 +8,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Selector de carpeta del sistema (SAF) con permiso de lectura persistente. Se abre en `Music/`.
+ * Selector de carpeta del sistema (SAF) con permiso de lectura persistente. Se abre en [startIn].
  * Devuelve la función que lo lanza.
  */
 @Composable
-fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
+fun rememberFolderPicker(startIn: String = "Music", onPicked: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -29,7 +29,7 @@ fun rememberFolderPicker(onPicked: (String) -> Unit): () -> Unit {
     }
     return {
         launcher.launch(
-            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music"),
+            DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$startIn"),
         )
     }
 }

@@ -1063,7 +1063,7 @@ private fun LyricsPanel(
     onDownload: () -> Unit,
     onShareLines: (List<String>) -> Unit,
 ) {
-    val pickFolder = rememberFolderPicker(onPickFolder)
+    val pickFolder = rememberFolderPicker(onPicked = onPickFolder)
     when (state) {
         LyricsState.Loading -> ShimmerLines(Modifier.fillMaxSize(), lines = 7, lineHeight = 26.dp)
         is LyricsState.NotFound -> Column(

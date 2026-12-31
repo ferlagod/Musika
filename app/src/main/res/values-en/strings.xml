@@ -823,4 +823,13 @@
     <string name="smart_limit">Maximum songs</string>
     <string name="smart_no_limit">No limit</string>
     <string name="smart_delete_confirm">The playlist “%1$s” will be deleted. Your songs are not touched.</string>
+    <string name="auto_backup">Automatic backup</string>
+    <string name="auto_backup_desc">Saves a backup by itself to the folder you choose and keeps the last %1$d</string>
+    <string name="auto_backup_last">Last backup: %1$s</string>
+    <string name="auto_backup_off">Off</string>
+    <string name="auto_backup_daily">Daily</string>
+    <string name="auto_backup_weekly">Weekly</string>
+    <string name="auto_backup_folder">Backup folder</string>
+    <string name="auto_backup_error_folder">Can’t write to the folder. Choose it again.</string>
+    <string name="auto_backup_error_library">Backup skipped: no songs were found on the phone.</string>
 </resources>

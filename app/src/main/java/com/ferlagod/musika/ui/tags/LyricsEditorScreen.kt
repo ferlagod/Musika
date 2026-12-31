@@ -66,7 +66,7 @@ fun LyricsEditorScreen(onBack: () -> Unit, vm: LyricsEditorViewModel = hiltViewM
     val online by vm.online.collectAsStateWithLifecycle()
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var askFolder by remember { mutableStateOf(false) }
-    val pickFolder = rememberFolderPicker(vm::onFolderPicked)
+    val pickFolder = rememberFolderPicker(onPicked = vm::onFolderPicked)
 
     LaunchedEffect(Unit) {
         vm.events.collect { e ->

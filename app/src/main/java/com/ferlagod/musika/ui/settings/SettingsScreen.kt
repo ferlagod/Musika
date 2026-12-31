@@ -1,5 +1,12 @@
 package com.ferlagod.musika.ui.settings
 
+import com.ferlagod.musika.data.backup.AutoBackup
+import com.ferlagod.musika.data.backup.AutoBackupError
+import com.ferlagod.musika.data.backup.AutoBackupFrequency
+import com.ferlagod.musika.data.backup.AutoBackupState
+import com.ferlagod.musika.domain.backup.AutoBackupFiles
+import android.text.format.DateUtils
+import androidx.compose.material.icons.filled.Schedule
 import android.content.Intent
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.runtime.setValue
@@ -110,6 +117,7 @@ class SettingsViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val messages: UiMessages,
     private val backup: BackupRepository,
+    private val autoBackup: AutoBackup,
     private val bulkLyrics: BulkLyricsDownloader,
     private val bulkTags: BulkTagsDownloader,
     private val lyrics: com.ferlagod.musika.domain.repository.LyricsRepository,
@@ -195,6 +203,13 @@ class SettingsViewModel @Inject constructor(
             .onSuccess { _restoreReport.value = it }
             .onFailure { messages.post(R.string.msg_backup_invalid) }
         _backupBusy.value = false
+    }
+
+    val autoBackupState: StateFlow<AutoBackupState> =
+        autoBackup.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AutoBackupState())
+
+    fun setAutoBackup(frequency: AutoBackupFrequency, folderUri: String?) = viewModelScope.launch {
+        autoBackup.configure(frequency, folderUri)
     }
 
     fun dismissRestoreReport() {
@@ -604,6 +619,9 @@ fun SettingsScreen(
                     },
                     colors = transparentItemColors(),
                 )
+                SettingsDivider()
+                val autoBackup by vm.autoBackupState.collectAsStateWithLifecycle()
+                AutoBackupSettings(autoBackup, vm::setAutoBackup)
             }
 
             SettingsCard(stringResource(R.string.settings_about)) {
@@ -964,6 +982,70 @@ private fun LastFmKeyDialog(current: String?, onSave: (String?) -> Unit, onDismi
             }
         },
     )
+}
+
+/** Frecuencia, carpeta y resultado de la copia automática. La carpeta se pide al activarla. */
+@Composable
+private fun AutoBackupSettings(state: AutoBackupState, onChange: (AutoBackupFrequency, String?) -> Unit) {
+    var wanted by rememberSaveable { mutableStateOf(AutoBackupFrequency.WEEKLY) }
+    val pickFolder = rememberFolderPicker(startIn = "Documents") { onChange(wanted, it) }
+    val active = state.frequency != AutoBackupFrequency.OFF
+    val error = when (state.error.takeIf { active }) {
+        AutoBackupError.FOLDER -> R.string.auto_backup_error_folder
+        AutoBackupError.LIBRARY -> R.string.auto_backup_error_library
+        AutoBackupError.OTHER -> R.string.msg_backup_failed
+        null -> null
+    }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.auto_backup)) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.auto_backup_desc, AutoBackupFiles.KEEP))
+                state.lastAtEpochMs?.let { at ->
+                    val date = DateUtils.formatDateTime(LocalContext.current, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+                    Text(stringResource(R.string.auto_backup_last, date))
+                }
+                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        leadingContent = { Icon(Icons.Default.Schedule, null) },
+        colors = transparentItemColors(),
+    )
+    val options = listOf(
+        AutoBackupFrequency.OFF to R.string.auto_backup_off,
+        AutoBackupFrequency.DAILY to R.string.auto_backup_daily,
+        AutoBackupFrequency.WEEKLY to R.string.auto_backup_weekly,
+    )
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) {
+        options.forEachIndexed { i, (frequency, label) ->
+            SegmentedButton(
+                selected = state.frequency == frequency,
+                onClick = {
+                    when {
+                        frequency == state.frequency -> Unit
+                        frequency != AutoBackupFrequency.OFF && state.folderUri == null -> {
+                            wanted = frequency
+                            pickFolder()
+                        }
+                        else -> onChange(frequency, state.folderUri)
+                    }
+                },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+            ) { Text(stringResource(label)) }
+        }
+    }
+    if (active && state.folderUri != null) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.auto_backup_folder)) },
+            supportingContent = { Text(describeTree(state.folderUri)) },
+            leadingContent = { Icon(Icons.Default.Folder, null) },
+            modifier = Modifier.clickable {
+                wanted = state.frequency
+                pickFolder()
+            },
+            colors = transparentItemColors(),
+        )
+    }
 }
 
 /** `primary:Music/Rock` → `Almacenamiento interno/Music/Rock`. */

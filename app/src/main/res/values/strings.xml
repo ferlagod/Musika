@@ -824,4 +824,13 @@
     <string name="smart_limit">Máximo de canciones</string>
     <string name="smart_no_limit">Sin límite</string>
     <string name="smart_delete_confirm">Se borrará la lista «%1$s». Las canciones no se tocan.</string>
+    <string name="auto_backup">Copia automática</string>
+    <string name="auto_backup_desc">Guarda una copia sola en la carpeta que elijas y conserva las %1$d últimas</string>
+    <string name="auto_backup_last">Última copia: %1$s</string>
+    <string name="auto_backup_off">No</string>
+    <string name="auto_backup_daily">Diaria</string>
+    <string name="auto_backup_weekly">Semanal</string>
+    <string name="auto_backup_folder">Carpeta de las copias</string>
+    <string name="auto_backup_error_folder">No se puede escribir en la carpeta. Vuelve a elegirla.</string>
+    <string name="auto_backup_error_library">No se hizo la copia: no se encontró ninguna canción en el teléfono.</string>
 </resources>
