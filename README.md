@@ -5,7 +5,7 @@
   Diseñado para bibliotecas grandes, sin anuncios ni cuentas, rápido, personalizable y 100 % tuyo.</p>
 </div>
 
-> **Estado actual:** versión estable **`1.0.4`**. Lista para el día a día; puedes guardar tus listas, colas y ajustes en cualquier momento desde *Ajustes → Copia de seguridad*.
+> **Estado actual:** versión estable **`1.0.5`**. Lista para el día a día; puedes guardar tus listas, colas y ajustes en cualquier momento desde *Ajustes → Copia de seguridad*.
 
 ## Capturas
 
