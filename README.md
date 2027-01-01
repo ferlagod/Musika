@@ -25,7 +25,15 @@ Más información en [ferlagod.eu/musika](https://ferlagod.eu/musika).
 
 ## Instalación y actualizaciones con Obtainium
 
-La forma más cómoda de instalar Musika y mantenerlo actualizado automáticamente desde GitHub Releases es mediante **[Obtainium](https://github.com/ImranR98/Obtainium)**:
+La forma más cómoda de instalar Musika y mantenerlo actualizado automáticamente desde GitHub Releases es mediante **[Obtainium](https://github.com/ImranR98/Obtainium)**. Con Obtainium ya instalado, pulsa este botón desde el móvil:
+
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/ferlagod/Musika">
+    <img src="docs/badge_obtainium.png" alt="Añadir Musika a Obtainium" height="60" />
+  </a>
+</p>
+
+Si prefieres añadirla a mano:
 
 1. Abre **Obtainium** y pulsa **Añadir app** (*Add App*).
 2. Introduce la URL del repositorio:
