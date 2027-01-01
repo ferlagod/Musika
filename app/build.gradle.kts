@@ -42,6 +42,11 @@ android {
             matchingFallbacks += listOf("release")
         }
     }
+    // Sin el bloque de dependencias que AGP añade a la firma: va cifrado para Google Play y nadie más puede leerlo
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
