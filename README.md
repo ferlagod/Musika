@@ -75,7 +75,7 @@ También puedes descargar el último archivo `.apk` directamente desde la secci�
 - **Android Auto:** pestañas Recientes, Biblioteca, Carpetas y Listas, con carátulas, búsqueda y búsqueda por voz.
 - **Notificación y reanudación del sistema:** controles rápidos y soporte de *Media Resumption* en SystemUI y botones Bluetooth.
 - **Widgets y accesos directos:** widgets de pantalla de inicio (compacto y expandido con Jetpack Glance) y accesos directos del launcher (*Mezcla aleatoria*, *Favoritas*, *Buscar*).
-- **Personalización:** tema claro/oscuro/sistema, Material You (Android 12+), **Negro puro OLED**, acento dinámico desde la carátula, tipografía *Plus Jakarta Sans*, navegación adaptativa (`NavigationRail` en pantallas anchas) e interfaz en **español e inglés**.
+- **Personalización:** tema claro/oscuro/sistema, Material You (Android 12+), **Negro puro OLED**, acento dinámico desde la carátula, tipografía *Plus Jakarta Sans*, navegación adaptativa (`NavigationRail` en pantallas anchas) e interfaz en **español, inglés, francés, italiano y alemán**.
 
 ## Privacidad
 

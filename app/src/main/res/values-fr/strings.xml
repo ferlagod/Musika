@@ -1,0 +1,868 @@
+<resources>
+    <string name="app_name">Musika</string>
+
+    <!-- Navegación -->
+    <string name="tab_home">Accueil</string>
+    <string name="tab_library">Bibliothèque</string>
+    <string name="tab_folders">Dossiers</string>
+    <string name="tab_queues">Files</string>
+    <string name="tab_discover">Découvrir</string>
+    <string name="tab_songs">Titres</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_artists">Artistes</string>
+    <string name="tab_genres">Genres</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="favorites_title">Favoris</string>
+    <string name="favorites_empty">Aucun favori pour l\'instant. Touchez le cœur dans le lecteur ou « J\'aime » dans le menu d\'un titre.</string>
+    <string name="playlist_auto">Playlist automatique</string>
+    <string name="action_delete_playlist">Supprimer la playlist</string>
+    <string name="action_remove_from_playlist">Retirer de la playlist</string>
+    <string name="confirm_delete_playlist">Supprimer la playlist « %1$s » ? Les titres ne seront pas supprimés du téléphone.</string>
+    <plurals name="playlist_missing">
+        <item quantity="one">%d n\'est plus sur le téléphone</item>
+        <item quantity="many">%d ne sont plus sur le téléphone</item>
+        <item quantity="other">%d ne sont plus sur le téléphone</item>
+    </plurals>
+    <string name="import_title">Importer depuis Musicolet</string>
+    <string name="import_help">Dans Musicolet, exportez vos playlists en fichiers M3U (ainsi que les Favoris et les files enregistrées comme playlists), puis choisissez-les ici. Vous pouvez en choisir plusieurs à la fois. Si vous réimportez une playlist du même nom, elle est mise à jour.</string>
+    <string name="import_pick">Choisir des fichiers M3U</string>
+    <string name="import_review_title">Que faire de chaque fichier ?</string>
+    <string name="import_confirm">Importer</string>
+    <string name="import_to_likes">J\'aime</string>
+    <string name="import_to_playlist">Playlist</string>
+    <string name="import_to_queue">File</string>
+    <string name="import_read_error">Impossible de lire le fichier.</string>
+    <string name="import_empty_file">Le fichier ne contient aucun titre.</string>
+    <plurals name="import_found">
+        <item quantity="one">%1$d titre sur %2$d trouvé dans votre bibliothèque</item>
+        <item quantity="many">%1$d titres sur %2$d trouvés dans votre bibliothèque</item>
+        <item quantity="other">%1$d titres sur %2$d trouvés dans votre bibliothèque</item>
+    </plurals>
+    <string name="import_missing_example">Introuvables : %1$s</string>
+    <string name="import_done">Importé : %1$d J\'aime, %2$d playlists, %3$d files</string>
+    <string name="import_queue_limit">%1$d files n\'ont pas été créées : vous avez déjà le maximum de 10</string>
+    <string name="now_playing">Lecture en cours</string>
+    <string name="now_playing_up_next">À suivre</string>
+    <string name="settings_title">Paramètres</string>
+
+    <!-- Acciones -->
+    <string name="action_back">Retour</string>
+    <string name="action_close">Fermer</string>
+    <string name="action_more">Plus d\'options</string>
+    <string name="action_play">Lire</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Suivant</string>
+    <string name="action_previous">Précédent</string>
+    <string name="action_shuffle">Aléatoire</string>
+    <string name="action_shuffle_all">Aléatoire</string>
+    <string name="action_repeat">Répéter</string>
+    <string name="action_lyrics">Paroles</string>
+    <string name="action_play_next">Lire ensuite</string>
+    <string name="action_like">J\'aime</string>
+    <string name="action_unlike">Ne plus aimer</string>
+    <string name="action_liked">Vous aimez</string>
+    <string name="action_dislike">Je n\'aime pas</string>
+    <string name="settings_manage_media">Supprimer sans confirmer</string>
+    <string name="settings_manage_media_off">« Je n\'aime pas » demande confirmation pour supprimer les titres que Musika n\'a pas téléchargés. Touchez pour autoriser la gestion des contenus multimédias</string>
+    <string name="settings_manage_media_on">Autorisé : « Je n\'aime pas » supprime les titres sans demander</string>
+    <string name="action_add_to_queue">Ajouter à la file</string>
+    <string name="action_play_in_new_queue">Lire dans une nouvelle file</string>
+    <string name="action_new_queue_short">Nouvelle file</string>
+    <string name="action_go_to_album">Voir l\'album</string>
+    <string name="action_go_to_artist">Voir l\'artiste</string>
+    <string name="action_remove_from_queue">Retirer de la file</string>
+    <string name="action_view_queue">Voir la file</string>
+    <string name="action_view_songs">Voir les titres</string>
+    <string name="action_activate_queue">Activer la file</string>
+    <string name="action_resume_queue">Reprendre cette file</string>
+    <string name="action_reorder">Faire glisser pour réorganiser</string>
+    <string name="action_rename">Renommer</string>
+    <string name="action_delete">Supprimer</string>
+    <string name="action_save">Enregistrer</string>
+    <string name="action_cancel">Annuler</string>
+    <string name="action_choose">Choisir</string>
+    <string name="action_remove">Retirer</string>
+    <string name="action_rescan">Analyser</string>
+    <string name="action_allow_music">Autoriser l\'accès à la musique</string>
+    <string name="action_open_settings">Ouvrir les paramètres système</string>
+    <string name="action_pick_music_folder">Choisir le dossier de musique</string>
+
+    <!-- Biblioteca -->
+    <string name="library_empty">Aucune musique trouvée sur cet appareil.</string>
+    <string name="genres_empty">Le genre de vos titres n\'est pas renseigné.</string>
+    <string name="disc_n">Disque %1$d</string>
+    <string name="volume_internal">Stockage interne</string>
+
+    <plurals name="songs_count">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="many">%1$d titres</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
+    <plurals name="albums_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="many">%1$d albums</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="folders_count">
+        <item quantity="one">%1$d dossier</item>
+        <item quantity="many">%1$d dossiers</item>
+        <item quantity="other">%1$d dossiers</item>
+    </plurals>
+
+    <!-- Colas -->
+    <string name="queues_empty">Aucune file pour l\'instant.\nLancez un titre depuis la bibliothèque ou les dossiers.</string>
+    <string name="queues_count">%1$d files sur %2$d · touchez-en une pour changer</string>
+    <string name="queue_name">Nom</string>
+    <string name="queue_missing">%1$d introuvables</string>
+    <string name="queue_playing_now">En cours de lecture</string>
+    <string name="queue_detail_empty">Cette file est vide.</string>
+    <string name="queue_delete_title">Supprimer « %1$s » ?</string>
+    <string name="queue_delete_text">La liste et la position enregistrée seront perdues. Les titres ne seront pas supprimés de l\'appareil.</string>
+
+    <!-- Letras -->
+    <string name="lyrics_not_found">Pas de paroles</string>
+    <string name="lyrics_need_folder">Aucun fichier .lrc trouvé pour ce titre. Si vous en avez un et qu\'il n\'apparaît pas, autorisez l\'accès à votre dossier de musique pour que l\'application puisse le lire.</string>
+    <string name="lyrics_hint">Enregistrez un fichier .lrc portant le même nom que le titre, dans le même dossier.</string>
+
+    <!-- Avisos -->
+    <string name="msg_play_next">%1$d à suivre</string>
+    <string name="msg_liked">Ajouté aux Favoris</string>
+    <string name="msg_disliked">Retiré de la file et supprimé</string>
+    <string name="msg_voice_search_empty">« %1$s » est introuvable dans la bibliothèque</string>
+    <string name="msg_dislike_kept">Le fichier n\'a pas été supprimé : le titre revient dans la bibliothèque</string>
+    <string name="msg_unliked">Retiré des Favoris</string>
+    <string name="msg_added_to_queue">%1$d ajoutés à la file</string>
+    <string name="msg_new_queue">Lecture dans une nouvelle file</string>
+    <string name="msg_queue_limit">Vous avez déjà 10 files : supprimez-en une pour en créer une autre</string>
+    <string name="msg_player_unavailable">Le lecteur ne répond pas</string>
+    <string name="msg_queue_deleted">File supprimée</string>
+    <string name="msg_rescan_done">Bibliothèque mise à jour : %1$d titres</string>
+
+    <!-- Permiso -->
+    <string name="permission_title">Votre musique, sur votre téléphone</string>
+    <string name="permission_text">Musika a besoin d\'accéder aux fichiers audio de l\'appareil pour afficher et lire votre bibliothèque. Vos fichiers ne quittent pas votre téléphone.</string>
+    <string name="permission_blocked">L\'autorisation est désactivée. Activez-la dans Paramètres › Autorisations › Musique et audio.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_appearance">Apparence</string>
+    <string name="theme_system">Système</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="settings_dynamic_color">Couleurs Material You</string>
+    <string name="settings_dynamic_color_desc">Utilise les couleurs de votre fond d\'écran au lieu du vert de Musika</string>
+    <string name="settings_dynamic_color_unavailable">Disponible à partir d\'Android 12</string>
+    <string name="settings_sound">Son</string>
+    <string name="settings_sound_desc">Profils d\'égalisation, basses et fondu entre les titres</string>
+    <string name="settings_lyrics">Paroles</string>
+    <string name="settings_lyrics_folder">Dossier de musique</string>
+    <string name="settings_lyrics_folder_none">Non choisi</string>
+    <string name="settings_lyrics_explain">Choisissez de préférence le dossier Music. Les paroles sont recherchées et enregistrées dans un fichier .lrc à côté de chaque titre ; cela permet aussi de compléter les tags et les pochettes sans demander l\'autorisation titre par titre.</string>
+    <string name="settings_library">Bibliothèque</string>
+    <string name="settings_rescan">Analyser de nouveau</string>
+    <string name="settings_rescan_desc">Généralement inutile : la bibliothèque se met à jour toute seule</string>
+    <string name="settings_about">À propos</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_pure_black">Noir pur</string>
+    <string name="settings_pure_black_desc">Fond #000000 en thème sombre : économise la batterie sur les écrans OLED</string>
+    <string name="settings_artwork_accent">Couleur de la pochette</string>
+    <string name="settings_artwork_accent_desc">La couleur d\'accentuation de l\'application suit le titre en cours</string>
+    <string name="notification_channel_playback">Lecture</string>
+    <string name="developer_title">Développeur</string>
+    <!-- Fase 4: ecualizador y transiciones -->
+    <string name="action_equalizer">Égaliseur</string>
+    <string name="action_edit_tags">Modifier les tags</string>
+    <string name="action_edit_album">Modifier l\'album</string>
+    <string name="action_edit_lyrics">Modifier les paroles</string>
+    <string name="action_create_lyrics">Écrire les paroles</string>
+    <string name="action_reset">Réinitialiser</string>
+    <string name="action_save_profile">Enregistrer le profil</string>
+    <string name="eq_title">Égaliseur et transitions</string>
+    <string name="eq_enabled">Activer l\'égaliseur</string>
+    <string name="eq_unavailable">Cet appareil ne propose pas d\'égaliseur système.</string>
+    <string name="eq_profiles">Profils</string>
+    <string name="eq_custom">Personnalisé</string>
+    <string name="eq_bass_boost">Renforcement des basses</string>
+    <string name="eq_db">%1$+.1f dB</string>
+    <string name="eq_profile_name">Nom du profil</string>
+    <string name="eq_profile_delete_title">Supprimer le profil « %1$s » ?</string>
+    <string name="msg_profile_saved">Profil « %1$s » enregistré</string>
+    <string name="transitions">Transitions</string>
+    <string name="crossfade">Fondu enchaîné</string>
+    <string name="crossfade_off">Désactivé</string>
+    <string name="crossfade_seconds">%1$d s</string>
+    <string name="crossfade_desc">La fin de chaque titre se superpose au début du suivant.</string>
+    <string name="gapless_albums">Pas de fondu au sein d\'un album</string>
+    <string name="gapless_albums_desc">Les pistes consécutives d\'un même album s\'enchaînent sans coupure (gapless), idéal pour les albums live ou concept.</string>
+    <string name="gapless_always">La lecture sans blanc entre les pistes (gapless) est toujours active.</string>
+
+    <!-- Fase 4: editor de etiquetas -->
+    <string name="tags_title_one">Modifier les tags</string>
+    <string name="tags_title_many">Modifier %1$d titres</string>
+    <string name="tag_title">Titre</string>
+    <string name="tag_artist">Artiste</string>
+    <string name="tag_album">Album</string>
+    <string name="tag_album_artist">Artiste de l\'album</string>
+    <string name="tag_genre">Genre</string>
+    <string name="tag_year">Année</string>
+    <string name="tag_track">Piste</string>
+    <string name="tag_disc">Disque</string>
+    <string name="tag_composer">Compositeur</string>
+    <string name="tag_comment">Commentaire</string>
+    <string name="tag_mixed">(plusieurs valeurs)</string>
+    <string name="tag_file">Fichier : %1$s</string>
+    <string name="tags_artwork">Pochette</string>
+    <string name="tags_artwork_change">Changer</string>
+    <string name="tags_artwork_remove">Retirer</string>
+    <string name="tags_artwork_mixed">Les titres ont des pochettes différentes. Si vous en choisissez une, elle sera appliquée à tous.</string>
+    <string name="tags_saving">Enregistrement de %1$d sur %2$d…</string>
+    <string name="tags_read_error">Impossible de lire les tags de certains fichiers ; les données de la bibliothèque sont affichées.</string>
+    <string name="msg_tags_saved">Tags enregistrés</string>
+    <string name="msg_tags_saved_partial">%1$d titres sur %2$d enregistrés. Certains formats ne sont pas modifiables.</string>
+    <string name="msg_tags_no_permission">Pas d\'autorisation pour modifier les fichiers</string>
+    <string name="msg_no_changes">Aucune modification</string>
+    <string name="tags_discard_title">Abandonner les modifications ?</string>
+    <string name="action_discard">Abandonner</string>
+
+    <!-- Fase 4: editor de letras -->
+    <string name="lyrics_editor_title">Paroles</string>
+    <string name="lyrics_editor_hint">Collez ou écrivez les paroles. Pour les synchroniser, lancez le titre et touchez « Marquer » au début de chaque vers : le repère de temps est placé sur la ligne du curseur, puis on passe à la suivante.</string>
+    <string name="lyrics_editor_placeholder">[00:12.50]Premier vers…</string>
+    <string name="action_stamp">Marquer</string>
+    <string name="action_play_this">Lire ce titre</string>
+    <string name="action_back_2s">Reculer de 2 s</string>
+    <string name="msg_lyrics_saved">Paroles enregistrées</string>
+    <string name="msg_lyrics_failed">Impossible d\'enregistrer les paroles</string>
+    <string name="msg_lyrics_outside">Le dossier autorisé ne contient pas ce titre. Choisissez le dossier racine de votre musique.</string>
+    <string name="lyrics_need_folder_write">Pour enregistrer le fichier .lrc à côté du titre, autorisez l\'accès à votre dossier de musique.</string>
+    <!-- Fase 5: Descubrir -->
+    <string name="action_clear">Effacer</string>
+    <string name="action_download">Télécharger</string>
+    <string name="action_retry">Réessayer</string>
+    <string name="discover_search_hint">Cherchez des titres ou collez un lien YouTube</string>
+    <string name="discover_because">Parce que vous écoutez %1$s</string>
+    <string name="discover_because_overline">Parce que vous écoutez</string>
+    <string name="discover_because_liked_overline">Parce que vous aimez</string>
+    <string name="discover_new_tracks">Nouveaux titres pour vous</string>
+    <string name="discover_new_tracks_hint">Issus des radios de vos Favoris et d\'artistes similaires. Aucun n\'est d\'un artiste que vous avez déjà.</string>
+    <string name="discover_show_all">Voir les %1$d</string>
+    <string name="discover_show_less">Voir moins</string>
+    <string name="discover_like_hint">Touchez « J\'aime » sur des titres et les recommandations partiront de vos Favoris.</string>
+    <string name="discover_mixes">Mix pour vous</string>
+    <string name="discover_for_you">Pour vous</string>
+    <string name="discover_genre_overline">Selon vos genres</string>
+    <string name="discover_genre_playlists">Playlists %1$s</string>
+    <string name="discover_genre_tracks">Titres %1$s</string>
+    <string name="discover_mix_of">Mix de %1$s</string>
+    <plurals name="discover_mix_songs">
+        <item quantity="one">%d titre</item>
+        <item quantity="many">%d titres</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
+    <string name="discover_popular">Titres populaires</string>
+    <string name="discover_owned">Dans votre bibliothèque</string>
+    <string name="discover_loading">Recherche de musique proche de vos goûts…</string>
+    <string name="discover_empty">Aucune recommandation pour l\'instant. Balayez vers le bas pour en chercher.</string>
+    <string name="discover_empty_library">Quand vous aurez de la musique sur l\'appareil, des artistes similaires apparaîtront ici.</string>
+    <string name="discover_no_results">Aucun résultat</string>
+    <string name="discover_error_network">Connexion impossible. Vérifiez votre connexion Internet.</string>
+    <string name="discover_error_lastfm_key">La clé Last.fm n\'est pas valide. Changez-la ou retirez-la dans les Paramètres.</string>
+    <string name="discover_error_generic">Le service n\'a pas répondu comme prévu. Réessayez plus tard.</string>
+    <string name="discover_source_lastfm">Artistes similaires d\'après Last.fm ; mix et titres de YouTube Music.</string>
+    <string name="discover_source_listenbrainz">Artistes similaires et nouveautés de Deezer ; mix et titres de YouTube Music. Avec une clé Last.fm (Paramètres), les artistes seront plus pertinents.</string>
+    <plurals name="discover_download_all">
+        <item quantity="one">Télécharger %1$d</item>
+        <item quantity="many">Télécharger %1$d</item>
+        <item quantity="other">Télécharger %1$d</item>
+    </plurals>
+    <string name="action_undo">Annuler</string>
+    <string name="discover_hide_artist">%1$s ne m\'intéresse pas</string>
+    <string name="discover_hide_track">Masquer ce titre</string>
+    <string name="discover_hide_mix">Masquer ce mix</string>
+    <string name="discover_hide_playlist">Masquer cette playlist</string>
+    <string name="discover_hidden_artist">Vous ne verrez plus %1$s dans Découvrir</string>
+    <string name="discover_hidden_item">Masqué. Cela n\'apparaîtra plus.</string>
+    <string name="discover_hidden_title">Recommandations masquées</string>
+    <string name="discover_hidden_empty">Vous n\'avez rien masqué.</string>
+    <string name="discover_hidden_kind_artist">Artiste</string>
+    <string name="discover_hidden_kind_item">Recommandation</string>
+    <string name="discover_hidden_restore">Afficher</string>
+    <string name="discover_hidden_restore_all">Tout afficher</string>
+    <string name="discover_new_releases">Nouveautés de vos artistes</string>
+    <string name="discover_hide_release">Masquer ce disque</string>
+    <string name="discover_release_album">Album</string>
+    <string name="discover_release_single">Single</string>
+    <string name="discover_genre_artists_overline">Les plus écoutés en</string>
+    <string name="discover_genre_artists">Artistes %1$s</string>
+    <plurals name="discover_hidden_count">
+        <item quantity="one">%1$d recommandation masquée</item>
+        <item quantity="many">%1$d recommandations masquées</item>
+        <item quantity="other">%1$d recommandations masquées</item>
+    </plurals>
+    <string name="download_notice_title">Pour un usage personnel uniquement</string>
+    <string name="download_notice_text">Les titres proviennent de YouTube. Télécharger du contenu peut enfreindre ses conditions d\'utilisation et les droits d\'auteur des artistes. N\'utilisez cette fonction que pour de la musique que vous avez le droit de conserver et pour votre propre écoute.</string>
+    <string name="download_notice_accept">Compris</string>
+    <string name="msg_download_queued">%1$d en attente de téléchargement</string>
+    <string name="msg_download_not_in_library">Le titre n\'est pas encore dans la bibliothèque</string>
+
+    <!-- Fase 5: Descargas -->
+    <string name="downloads_title">Téléchargements</string>
+    <string name="downloads_channel">Téléchargements</string>
+    <string name="downloads_clear">Retirer les terminés</string>
+    <string name="downloads_remove">Retirer de la liste</string>
+    <string name="downloads_empty">Aucun téléchargement. Cherchez des titres dans Découvrir.</string>
+    <string name="downloads_folder_hint">Ils sont enregistrés dans Musique, avec un dossier par artiste, et apparaissent dans votre bibliothèque.</string>
+    <string name="download_state_queued">En attente</string>
+    <string name="download_state_searching">Recherche du titre…</string>
+    <string name="download_state_resolving">Préparation de l\'audio…</string>
+    <string name="download_state_downloading">Téléchargement</string>
+    <string name="download_state_progress">Téléchargement · %1$.1f sur %2$.1f Mo</string>
+    <string name="download_state_tagging">Ajout des tags et de la pochette…</string>
+    <string name="download_state_saving">Enregistrement dans la bibliothèque…</string>
+    <string name="download_state_done">Téléchargé</string>
+    <string name="download_untagged">Téléchargé sans tags : complétez-les avec l\'éditeur</string>
+    <string name="download_state_failed">Erreur</string>
+    <string name="download_state_cancelled">Annulé</string>
+    <string name="download_error_no_source">Aucune version fiable de ce titre n\'a été trouvée</string>
+    <string name="download_error_captcha">YouTube demande une vérification. Réessayez plus tard.</string>
+    <string name="download_error_unavailable">La vidéo n\'est pas disponible</string>
+    <string name="download_error_network">Erreur réseau</string>
+
+    <!-- Fase 5: Ajustes -->
+    <string name="settings_privacy">Confidentialité</string>
+    <string name="settings_artist_photos">Photos d\'artistes en ligne</string>
+    <string name="settings_artist_photos_desc">Recherche sur YouTube Music les photos des artistes de votre bibliothèque. Leurs noms sont pour cela envoyés à YouTube (Google). Si l\'option est désactivée, leurs initiales s\'affichent ; Découvrir montre toujours les photos</string>
+    <string name="settings_discover">Découvrir</string>
+    <string name="settings_lastfm_key">Clé Last.fm</string>
+    <string name="settings_lastfm_key_none">Non configurée : Deezer est utilisé</string>
+    <string name="settings_lastfm_key_set">Configurée</string>
+    <string name="settings_lastfm_key_label">API key</string>
+    <string name="settings_lastfm_key_explain">Facultatif. Avec une clé Last.fm gratuite, les recommandations et les titres populaires sont plus précis. Créez-la sur last.fm/api/account/create et collez ici l\'« API key ».</string>
+    <string name="settings_downloads_desc">Progression et historique des téléchargements</string>
+    <!-- Duplicados -->
+    <string name="duplicates_title">Rechercher les doublons</string>
+    <string name="settings_duplicates_desc">Titres en double dans la bibliothèque ; vous choisissez les copies à supprimer</string>
+    <string name="duplicates_scanning">Recherche des titres en double…</string>
+    <string name="duplicates_none">Aucun titre en double</string>
+    <string name="duplicates_explain">Même artiste, même titre et durée proche. Cochez les copies à supprimer ; « Meilleure qualité » est celle qu\'il est conseillé de garder. Le bouton ✓✓ en haut coche toutes les autres.</string>
+    <string name="duplicates_select_suggested">Cocher les copies suggérées</string>
+    <string name="duplicates_best">Meilleure qualité</string>
+    <string name="duplicates_playing">En lecture</string>
+    <string name="duplicates_confirm_title">Supprimer les fichiers ?</string>
+    <string name="msg_duplicates_deleted">Fichiers supprimés : %1$d</string>
+    <plurals name="duplicates_summary">
+        <item quantity="one">%1$d titre en double · %2$d copies en trop</item>
+        <item quantity="many">%1$d titres en double · %2$d copies en trop</item>
+        <item quantity="other">%1$d titres en double · %2$d copies en trop</item>
+    </plurals>
+    <plurals name="duplicates_delete">
+        <item quantity="one">Supprimer %1$d fichier (%2$s)</item>
+        <item quantity="many">Supprimer %1$d fichiers (%2$s)</item>
+        <item quantity="other">Supprimer %1$d fichiers (%2$s)</item>
+    </plurals>
+    <plurals name="duplicates_confirm_text">
+        <item quantity="one">%1$d fichier sera supprimé du stockage. Cette action est irréversible.</item>
+        <item quantity="many">%1$d fichiers seront supprimés du stockage. Cette action est irréversible.</item>
+        <item quantity="other">%1$d fichiers seront supprimés du stockage. Cette action est irréversible.</item>
+    </plurals>
+
+    <!-- Inicio -->
+    <string name="home_greeting_morning">Bonjour</string>
+    <string name="home_greeting_afternoon">Bon après-midi</string>
+    <string name="home_greeting_night">Bonsoir</string>
+    <string name="home_shuffle_all">Lecture aléatoire</string>
+    <string name="home_your_queues">Vos files</string>
+    <string name="home_see_all">Tout voir</string>
+    <string name="home_recently_played">Écoutés récemment</string>
+    <string name="home_recent_albums">Albums récents</string>
+    <string name="home_empty">Ce que vous écoutez apparaîtra ici. Commencez par une lecture aléatoire de votre bibliothèque.</string>
+    <string name="home_empty_no_music">Aucune musique trouvée sur le téléphone pour l\'instant.</string>
+
+    <!-- Reproductor: temporizador y accesos rápidos -->
+    <string name="now_playing_from">Lecture depuis</string>
+    <string name="action_sleep_timer">Minuterie</string>
+    <string name="quick_queue">File</string>
+    <string name="sleep_minutes">%d minutes</string>
+    <string name="sleep_end_of_track">À la fin du titre</string>
+    <string name="sleep_end_of_track_short">Fin du titre</string>
+    <string name="sleep_off">Désactiver la minuterie</string>
+    <string name="msg_sleep_timer_set">La musique s\'arrêtera dans %d min</string>
+    <string name="msg_sleep_timer_end_of_track">La musique s\'arrêtera à la fin du titre</string>
+    <string name="msg_sleep_timer_off">Minuterie désactivée</string>
+
+    <!-- Android Auto -->
+    <string name="auto_recent">Récents</string>
+    <string name="auto_group_continue">Reprendre l\'écoute</string>
+    <string name="auto_group_recent">Écoutés récemment</string>
+    <plurals name="auto_song_count">
+        <item quantity="one">%d titre</item>
+        <item quantity="many">%d titres</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
+
+    <!-- Buscar -->
+    <string name="search_title">Rechercher</string>
+    <string name="search_hint">Titres, artistes, playlists…</string>
+    <string name="search_start">Cherchez dans toute votre musique. Les accents ne sont pas nécessaires.</string>
+    <string name="search_no_results">Rien pour « %1$s » dans votre bibliothèque</string>
+
+    <!-- Rediseño: reproductor, detalles, Inicio y menús -->
+    <string name="queue_sheet_title">File d\'attente</string>
+    <string name="action_all_queues">Toutes les files</string>
+    <string name="queue_badge_playing">En lecture</string>
+    <string name="home_recently_added">Ajoutés récemment</string>
+    <string name="home_most_played">Les plus écoutés</string>
+    <string name="home_favorite_artists">Vos artistes préférés</string>
+    <string name="home_tile_shuffle_count">%1$d titres</string>
+    <string name="favorites_subtitle">Vos titres « J\'aime »</string>
+    <string name="genre_subtitle">Genre</string>
+    <string name="playlist_subtitle">Playlist</string>
+    <string name="album_subtitle">Album</string>
+    <string name="artist_subtitle">Artiste</string>
+    <plurals name="artists_count">
+        <item quantity="one">%d artiste</item>
+        <item quantity="many">%d artistes</item>
+        <item quantity="other">%d artistes</item>
+    </plurals>
+    <plurals name="playlists_count">
+        <item quantity="one">%d playlist</item>
+        <item quantity="many">%d playlists</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
+    <plurals name="plays_count">
+        <item quantity="one">%d écoute</item>
+        <item quantity="many">%d écoutes</item>
+        <item quantity="other">%d écoutes</item>
+    </plurals>
+
+    <!-- Listas: crear, añadir, renombrar, exportar -->
+    <string name="playlist_new">Nouvelle playlist</string>
+    <string name="playlist_new_desc">Créez une playlist et remplissez-la depuis le menu de n\'importe quel titre</string>
+    <string name="playlist_name_label">Nom de la playlist</string>
+    <string name="playlist_default_name">Ma playlist</string>
+    <string name="action_create">Créer</string>
+    <string name="action_add_to_playlist">Ajouter à une playlist…</string>
+    <string name="add_to_playlist_title">Ajouter à une playlist</string>
+    <string name="add_to_playlist_new">Créer une playlist</string>
+    <string name="msg_added_to_playlist">%1$d ajoutés à « %2$s »</string>
+    <string name="msg_already_in_playlist">Tous étaient déjà dans « %1$s »</string>
+    <string name="msg_playlist_created">Playlist « %1$s » créée</string>
+    <string name="msg_playlist_name_taken">Une playlist porte déjà ce nom</string>
+    <string name="action_rename_playlist">Renommer la playlist</string>
+    <string name="action_export_m3u">Exporter en .m3u</string>
+    <string name="msg_playlist_exported">Playlist exportée avec %1$d titres</string>
+    <string name="msg_playlist_export_failed">Impossible d\'exporter la playlist</string>
+    <string name="playlist_empty">Cette playlist est vide. Ajoutez des titres avec « Ajouter à une playlist… » depuis leur menu.</string>
+
+    <!-- Ordenación -->
+    <string name="sort_title">Trier par</string>
+    <string name="sort_title_asc">Titre (A-Z)</string>
+    <string name="sort_title_desc">Titre (Z-A)</string>
+    <string name="sort_artist">Artiste</string>
+    <string name="sort_album">Album</string>
+    <string name="sort_date_added">Ajoutés récemment</string>
+    <string name="sort_duration">Durée</string>
+    <string name="sort_year">Année</string>
+    <string name="sort_name">Nom</string>
+    <string name="sort_album_title">Titre</string>
+    <string name="sort_track_count">Nombre de titres</string>
+    <string name="sort_album_count">Nombre d\'albums</string>
+    <string name="sort_date_modified">Date de modification</string>
+
+    <!-- Ajustes de biblioteca y gestos -->
+    <string name="settings_min_duration">Durée minimale</string>
+    <string name="settings_min_duration_desc">Masque les sons courts, comme les messages vocaux WhatsApp ou les sons de notification</string>
+    <string name="settings_min_duration_off">Non</string>
+    <string name="duration_seconds_short">%1$d s</string>
+    <string name="settings_excluded_folders">Dossiers exclus</string>
+    <string name="settings_excluded_folders_none">Aucun : toute votre musique est visible</string>
+    <plurals name="excluded_folders_count">
+        <item quantity="one">%d dossier masqué</item>
+        <item quantity="many">%d dossiers masqués</item>
+        <item quantity="other">%d dossiers masqués</item>
+    </plurals>
+    <string name="excluded_folders_explain">Les titres des dossiers cochés (et de leurs sous-dossiers) disparaissent de la bibliothèque, de la recherche et d\'Android Auto. Rien n\'est supprimé du téléphone et vos files ne perdent aucun titre.</string>
+    <string name="excluded_folders_section">Exclus</string>
+    <string name="excluded_folders_all">Dossiers contenant de la musique</string>
+    <string name="settings_gestures">Gestes</string>
+    <string name="settings_swipe_to_queue">Balayer pour ajouter à la file</string>
+    <string name="settings_swipe_to_queue_desc">Balayez un titre vers la droite pour le lire ensuite, ou vers la gauche pour l\'ajouter à la fin de la file</string>
+
+    <!-- Selección múltiple y deslizar -->
+    <plurals name="selected_count">
+        <item quantity="one">%d sélectionné</item>
+        <item quantity="many">%d sélectionnés</item>
+        <item quantity="other">%d sélectionnés</item>
+    </plurals>
+    <string name="action_select_all">Tout sélectionner</string>
+    <string name="action_clear_selection">Annuler la sélection</string>
+    <string name="action_remove_from_favorites">Retirer des Favoris</string>
+    <string name="msg_removed_from_playlist">%1$d retirés de la playlist</string>
+    <string name="msg_removed_from_favorites">%1$d retirés des Favoris</string>
+    <string name="swipe_play_next">À suivre</string>
+    <string name="swipe_add_to_queue">À la file</string>
+
+    <!-- Búsqueda -->
+    <string name="search_recent">Recherches récentes</string>
+    <string name="action_clear_history">Effacer l\'historique</string>
+
+    <!-- Velocidad, tono y repetición A-B -->
+    <string name="speed">Vitesse</string>
+    <string name="pitch">Tonalité</string>
+    <string name="speed_and_pitch">Vitesse et tonalité</string>
+    <string name="pitch_original">D\'origine</string>
+    <string name="pitch_semitones">%1$s demi-tons</string>
+    <string name="speed_pitch_hint">Changer la vitesse ne modifie pas la tonalité : réglez-la à part pour un autre effet. Le réglage est conservé d\'une session à l\'autre.</string>
+    <string name="ab_mark_a">Marquer le point A</string>
+    <string name="ab_mark_b">Marquer le point B</string>
+    <string name="ab_new_range">Commencer un autre passage A-B</string>
+    <string name="ab_off">Désactiver la répétition A-B</string>
+    <string name="ab_waiting_b">A · B à définir</string>
+    <string name="ab_active">A-B</string>
+    <string name="msg_ab_point_a">Point A marqué : marquez B là où la lecture doit reprendre du début</string>
+    <string name="msg_ab_active">Répétition du passage A-B</string>
+    <string name="msg_ab_off">Répétition A-B désactivée</string>
+
+    <!-- Sonido avanzado -->
+    <string name="skip_silence">Ignorer les silences</string>
+    <string name="skip_silence_desc">Saute les longs silences (livres audio, enregistrements live, pistes cachées)</string>
+    <string name="sound_volume">Volume</string>
+    <string name="replay_gain">Normaliser le volume (ReplayGain)</string>
+    <string name="replay_gain_desc">Utilise les tags ReplayGain de chaque fichier. Seules les pistes les plus fortes sont baissées, donc jamais de saturation. « Album » respecte les écarts au sein d\'un disque.</string>
+    <string name="replay_gain_off">Non</string>
+    <string name="replay_gain_track">Piste</string>
+    <string name="replay_gain_album">Album</string>
+    <string name="output_profiles">Profil par sortie audio</string>
+    <string name="output_profiles_desc">Attribuez un profil à chaque sortie : il s\'applique tout seul à la connexion de ce casque ou de cette enceinte.</string>
+    <string name="output_current">Sortie actuelle</string>
+    <string name="output_speaker">Haut-parleur du téléphone</string>
+    <string name="output_wired">Casque filaire</string>
+    <string name="output_bluetooth">Appareil Bluetooth</string>
+    <string name="output_usb">Audio USB</string>
+    <string name="output_other">Autre sortie</string>
+    <string name="output_profile_none">Aucun profil fixe</string>
+    <string name="output_assigned">Sorties avec profil</string>
+    <string name="output_assign">Profil pour cette sortie</string>
+    <string name="msg_output_profile_set">« %1$s » s\'appliquera avec %2$s</string>
+    <string name="msg_output_profile_cleared">%1$s n\'a plus de profil fixe</string>
+    <string name="auto_resume">Reprendre à la connexion d\'un casque</string>
+    <string name="auto_resume_desc">Reprend la musique à la connexion d\'un casque ou d\'un appareil Bluetooth tant que Musika est active</string>
+
+    <!-- Letras en línea (LRCLIB) -->
+    <string name="action_search_lyrics_online">Chercher les paroles en ligne</string>
+    <string name="lyrics_searching">Recherche…</string>
+    <string name="msg_lyrics_downloaded">Paroles téléchargées et enregistrées à côté du titre</string>
+    <string name="msg_lyrics_downloaded_cache">Paroles téléchargées et enregistrées dans Musika</string>
+    <string name="msg_lyrics_online_not_found">Aucune parole pour ce titre sur LRCLIB</string>
+    <string name="msg_lyrics_online_error">Connexion à LRCLIB impossible</string>
+    <string name="lyrics_online_title">Chercher les paroles en ligne</string>
+    <string name="lyrics_online_query">Titre et artiste</string>
+    <string name="lyrics_online_empty">Aucun résultat. Essayez un autre texte.</string>
+    <string name="lyrics_badge_synced">Synchronisées</string>
+    <string name="lyrics_badge_plain">Texte seul</string>
+    <string name="lyrics_online_source">Paroles de LRCLIB.net, une base de données ouverte</string>
+    <string name="msg_lyrics_loaded">Paroles chargées : vérifiez-les et enregistrez</string>
+
+    <!-- Metadatos en línea (MusicBrainz) -->
+    <string name="action_lookup_metadata">Chercher métadonnées / pochette</string>
+    <string name="metadata_title">Résultats de MusicBrainz</string>
+    <string name="metadata_searching">Recherche sur MusicBrainz…</string>
+    <string name="metadata_empty">Aucun résultat pour ce titre</string>
+    <string name="metadata_error">Connexion à MusicBrainz impossible</string>
+    <string name="metadata_confirm_title">Appliquer ces données ?</string>
+    <string name="metadata_include_cover">Télécharger aussi la pochette</string>
+    <string name="metadata_apply">Appliquer</string>
+    <string name="metadata_downloading_cover">Téléchargement de la pochette…</string>
+    <string name="metadata_source">Données de MusicBrainz et Cover Art Archive. Rien n\'est écrit dans le fichier tant que vous ne touchez pas Enregistrer.</string>
+    <string name="msg_metadata_applied">Données appliquées : vérifiez-les et enregistrez</string>
+    <string name="msg_cover_not_found">Cette édition n\'a pas de pochette sur Cover Art Archive</string>
+
+    <!-- Widgets -->
+    <string name="widget_compact_name">Musika compact</string>
+    <string name="widget_compact_desc">Pochette, titre et commandes sur une ligne</string>
+    <string name="widget_expanded_name">Lecteur Musika</string>
+    <string name="widget_expanded_desc">Grande pochette, file active, J\'aime et commandes</string>
+    <string name="widget_idle_title">Musika</string>
+    <string name="widget_idle_subtitle">Touchez Lire pour reprendre</string>
+    <string name="widget_open_player">Ouvrir le lecteur</string>
+
+    <!-- Tu resumen (estadísticas) -->
+    <string name="stats_title">Votre bilan</string>
+    <string name="stats_subtitle">Vos titres, artistes et genres les plus écoutés</string>
+    <string name="stats_week">Cette semaine</string>
+    <string name="stats_month">Ce mois-ci</string>
+    <string name="stats_year">Cette année</string>
+    <string name="stats_all">Toujours</string>
+    <string name="stats_listened">Temps d\'écoute</string>
+    <plurals name="stats_plays">
+        <item quantity="one">%d écoute</item>
+        <item quantity="many">%d écoutes</item>
+        <item quantity="other">%d écoutes</item>
+    </plurals>
+    <plurals name="stats_distinct_tracks">
+        <item quantity="one">%d titre différent</item>
+        <item quantity="many">%d titres différents</item>
+        <item quantity="other">%d titres différents</item>
+    </plurals>
+    <plurals name="stats_times">
+        <item quantity="one">%d fois</item>
+        <item quantity="many">%d fois</item>
+        <item quantity="other">%d fois</item>
+    </plurals>
+    <string name="stats_top_tracks">Titres les plus écoutés</string>
+    <string name="stats_top_artists">Artistes les plus écoutés</string>
+    <string name="stats_top_liked_artists">Artistes avec le plus de favoris</string>
+    <string name="stats_top_albums">Albums les plus écoutés</string>
+    <string name="stats_genres">Genres</string>
+    <string name="stats_unknown_genre">Sans genre</string>
+    <string name="stats_empty">Aucune écoute sur cette période. Un titre compte lorsque vous l\'écoutez un bon moment.</string>
+    <string name="stats_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_minutes">%1$d min</string>
+
+    <!-- Copia de seguridad -->
+    <string name="settings_backup">Sauvegarde</string>
+    <string name="backup_export">Exporter une sauvegarde</string>
+    <string name="backup_export_desc">Favoris, playlists, files, profils d\'égalisation, historique et préférences dans un fichier .json</string>
+    <string name="backup_restore">Restaurer une sauvegarde</string>
+    <string name="backup_restore_desc">Fusionnée avec vos données actuelles : rien n\'est supprimé</string>
+    <string name="backup_restore_confirm_title">Restaurer la sauvegarde ?</string>
+    <string name="backup_restore_confirm_text">Les favoris, playlists, files, profils et l\'historique de la sauvegarde seront ajoutés et ses préférences appliquées. Les playlists du même nom sont complétées et les files mises à jour ; la file en cours de lecture n\'est pas modifiée. Les titres sont recherchés par leur chemin ou par titre et artiste.</string>
+    <string name="action_restore">Restaurer</string>
+    <string name="backup_working">Traitement de la sauvegarde…</string>
+    <string name="msg_backup_exported">Sauvegarde enregistrée : %1$d playlists, %2$d favoris et %3$d écoutes</string>
+    <string name="msg_backup_failed">Impossible d\'enregistrer la sauvegarde</string>
+    <string name="msg_backup_invalid">Le fichier n\'est pas une sauvegarde Musika valide</string>
+    <string name="backup_restored_title">Sauvegarde restaurée</string>
+    <string name="backup_restored_text">Nouveaux favoris : %1$d\nPlaylists : %2$d\nFiles : %3$d\nProfils d\'égalisation : %4$d\nÉcoutes ajoutées : %5$d</string>
+    <string name="backup_unresolved">%1$d titres sur %2$d de la sauvegarde ne sont pas sur ce téléphone et ont été ignorés.</string>
+
+    <!-- Descarga de letras de toda la biblioteca -->
+    <string name="lyrics_bulk_title">Télécharger toutes les paroles</string>
+    <string name="lyrics_bulk_desc">Cherche sur LRCLIB les titres encore sans paroles et les enregistre pour les voir hors ligne</string>
+    <string name="lyrics_bulk_preparing">Préparation…</string>
+    <string name="lyrics_bulk_progress">%1$d titres sur %2$d · %3$d nouvelles paroles</string>
+    <string name="lyrics_bulk_last">Dernière fois : %1$d nouvelles paroles, %2$d introuvables</string>
+    <string name="lyrics_bulk_offline">Interrompu faute de connexion après %1$d titres sur %2$d (%3$d nouvelles paroles)</string>
+    <string name="lyrics_bulk_cancelled">Arrêté. Vous pouvez relancer : les titres restants seront traités</string>
+    <string name="lyrics_bulk_confirm_title">Télécharger toutes les paroles ?</string>
+    <string name="lyrics_bulk_confirm_folder">Les paroles des titres qui n\'en ont pas seront cherchées sur LRCLIB et enregistrées en fichiers .lrc dans le dossier de paroles choisi. L\'opération continue en arrière-plan même si vous quittez l\'application, et vous pouvez l\'arrêter depuis la notification.</string>
+    <string name="lyrics_bulk_confirm_cache">Les paroles des titres qui n\'en ont pas seront cherchées sur LRCLIB. Comme aucun dossier de paroles n\'est choisi, elles seront enregistrées dans l\'application (choisissez un dossier si vous voulez des fichiers .lrc). L\'opération continue en arrière-plan même si vous quittez l\'application, et vous pouvez l\'arrêter depuis la notification.</string>
+    <string name="action_stop">Arrêter</string>
+    <string name="action_start">Commencer</string>
+    <string name="action_choose_folder">Choisir un dossier</string>
+    <string name="settings_tags">Tags et pochettes</string>
+    <string name="tags_bulk_title">Compléter les infos et les pochettes</string>
+    <string name="tags_bulk_desc">Cherche la pochette, l\'album et le genre des titres qui en manquent et les enregistre dans le fichier lui-même. Le genre est complété rapidement par artiste, et les titres déjà vérifiés ne sont pas réexaminés</string>
+    <string name="tags_bulk_progress">%1$d titres sur %2$d · %3$d complétés</string>
+    <plurals name="tags_bulk_last">
+        <item quantity="one">Dernière fois : %1$d titre complété, %2$d introuvables</item>
+        <item quantity="many">Dernière fois : %1$d titres complétés, %2$d introuvables</item>
+        <item quantity="other">Dernière fois : %1$d titres complétés, %2$d introuvables</item>
+    </plurals>
+    <string name="tags_bulk_retry_not_found">Réessayer les introuvables</string>
+    <plurals name="tags_bulk_retry_not_found_desc">
+        <item quantity="one">%1$d titre est resté introuvable ; seul celui-ci sera vérifié</item>
+        <item quantity="many">%1$d titres sont restés introuvables ; seuls ceux-ci seront vérifiés</item>
+        <item quantity="other">%1$d titres sont restés introuvables ; seuls ceux-ci seront vérifiés</item>
+    </plurals>
+    <plurals name="tags_breakdown_covers">
+        <item quantity="one">%1$d pochette</item>
+        <item quantity="many">%1$d pochettes</item>
+        <item quantity="other">%1$d pochettes</item>
+    </plurals>
+    <plurals name="tags_breakdown_genres">
+        <item quantity="one">%1$d genre</item>
+        <item quantity="many">%1$d genres</item>
+        <item quantity="other">%1$d genres</item>
+    </plurals>
+    <plurals name="tags_breakdown_albums">
+        <item quantity="one">%1$d album</item>
+        <item quantity="many">%1$d albums</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="tags_breakdown_years">
+        <item quantity="one">%1$d année</item>
+        <item quantity="many">%1$d années</item>
+        <item quantity="other">%1$d années</item>
+    </plurals>
+    <string name="tags_bulk_offline">Interrompu faute de connexion après %1$d titres sur %2$d (%3$d complétés)</string>
+    <string name="tags_bulk_cancelled">Arrêté. Vous pouvez relancer : les titres restants seront traités</string>
+    <string name="tags_bulk_cancelled_after">Arrêté après %1$d titres sur %2$d (%3$d complétés). Vous pouvez relancer : les titres restants seront traités</string>
+    <string name="tags_bulk_up_to_date">Tout est à jour : il ne manquait rien aux %1$d titres vérifiés</string>
+    <string name="tags_bulk_waiting">En attente : démarrera dès qu\'une connexion Internet sera disponible</string>
+    <string name="tags_bulk_issue_rate_limited">%1$d en attente à cause de la limite du réseau (nouvel essai au prochain passage)</string>
+    <string name="tags_bulk_issue_no_access">%1$d hors du dossier de musique choisi : enregistrement impossible</string>
+    <string name="tags_bulk_issue_unreadable">%1$d fichiers illisibles (endommagés ou sans audio)</string>
+    <string name="tags_bulk_issue_errors">%1$d en erreur</string>
+    <string name="tags_fix_genres_title">Corriger les genres enregistrés sous forme de code</string>
+    <string name="tags_fix_genres_desc">Certains MP3 enregistrent le genre sous forme de numéro ID3, comme « (137) » au lieu de « Heavy Metal », et tous les lecteurs ne le comprennent pas. Il est réécrit en texte avec le même nom ; aucune connexion n\'est nécessaire</string>
+    <string name="tags_fix_genres_action">Corriger</string>
+    <string name="tags_fix_genres_progress">Vérification des genres : %1$d titres sur %2$d · %3$d corrigés</string>
+    <string name="tags_fix_genres_last">Genres corrigés : %1$d sur %2$d titres MP3 vérifiés</string>
+    <string name="damaged_title">Fichiers endommagés</string>
+    <string name="damaged_review">Vérifier</string>
+    <plurals name="tags_damaged_desc">
+        <item quantity="one">%1$d fichier sans audio lisible ; vérifiez-le et mettez-le à la corbeille</item>
+        <item quantity="many">%1$d fichiers sans audio lisible ; vérifiez-les et mettez-les à la corbeille</item>
+        <item quantity="other">%1$d fichiers sans audio lisible ; vérifiez-les et mettez-les à la corbeille</item>
+    </plurals>
+    <plurals name="damaged_summary">
+        <item quantity="one">%1$d fichier endommagé</item>
+        <item quantity="many">%1$d fichiers endommagés</item>
+        <item quantity="other">%1$d fichiers endommagés</item>
+    </plurals>
+    <string name="damaged_explain">Ils ne peuvent pas être lus en entier ; il s\'agit souvent de téléchargements ou de copies ratés. Vérifiez la liste et décochez ce que vous voulez garder. Ils sont placés dans la corbeille du téléphone : vous pouvez les récupérer pendant 30 jours depuis l\'application Fichiers.</string>
+    <string name="damaged_explain_no_trash">Ils ne peuvent pas être lus en entier ; il s\'agit souvent de téléchargements ou de copies ratés. Vérifiez la liste et décochez ce que vous voulez garder. Cette version d\'Android n\'a pas de corbeille : ils seront supprimés définitivement.</string>
+    <string name="damaged_none">Aucun fichier endommagé</string>
+    <string name="damaged_none_yet">Touchez « Rechercher les fichiers endommagés » pour vérifier votre bibliothèque</string>
+    <string name="damaged_settings_desc">Trouve les fichiers vides, tronqués ou sans audio et les supprime</string>
+    <string name="damaged_search">Rechercher</string>
+    <string name="damaged_search_button">Rechercher les fichiers endommagés</string>
+    <string name="damaged_scan_explain">Vérifie chaque titre de la bibliothèque : fichiers vides, disparus, sans audio lisible ou tronqués. Les formats qu\'Android ne sait pas lire ne sont pas touchés.</string>
+    <string name="damaged_scan_progress">Vérification de %1$d sur %2$d…</string>
+    <plurals name="damaged_scan_done">
+        <item quantity="one">%1$d titre vérifié</item>
+        <item quantity="many">%1$d titres vérifiés</item>
+        <item quantity="other">%1$d titres vérifiés</item>
+    </plurals>
+    <string name="damaged_reason_missing">Le fichier n\'existe plus</string>
+    <string name="damaged_reason_empty">Fichier vide (0 octet)</string>
+    <string name="damaged_reason_no_audio">Aucun audio lisible</string>
+    <string name="damaged_reason_truncated">Tronqué : la fin est illisible</string>
+    <plurals name="damaged_trash">
+        <item quantity="one">Mettre %1$d à la corbeille (%2$s)</item>
+        <item quantity="many">Mettre %1$d à la corbeille (%2$s)</item>
+        <item quantity="other">Mettre %1$d à la corbeille (%2$s)</item>
+    </plurals>
+    <plurals name="damaged_delete">
+        <item quantity="one">Supprimer %1$d fichier (%2$s)</item>
+        <item quantity="many">Supprimer %1$d fichiers (%2$s)</item>
+        <item quantity="other">Supprimer %1$d fichiers (%2$s)</item>
+    </plurals>
+    <string name="damaged_confirm_title">Supprimer les fichiers endommagés ?</string>
+    <plurals name="damaged_confirm_text">
+        <item quantity="one">%1$d fichier sera supprimé définitivement. Cette action est irréversible.</item>
+        <item quantity="many">%1$d fichiers seront supprimés définitivement. Cette action est irréversible.</item>
+        <item quantity="other">%1$d fichiers seront supprimés définitivement. Cette action est irréversible.</item>
+    </plurals>
+    <string name="msg_damaged_deleted">Fichiers endommagés supprimés : %1$d</string>
+    <string name="tags_bulk_confirm_title">Compléter les infos et les pochettes ?</string>
+    <string name="tags_bulk_confirm_text">Les pochettes, albums et genres manquants seront recherchés et enregistrés dans chaque fichier, dans son dossier d\'origine. Seuls les champs vides sont remplis : rien de ce que vous avez déjà n\'est modifié. Si l\'artiste d\'un titre manque, il est repris du nom du dossier uniquement s\'il correspond au résultat trouvé. Le genre n\'est demandé qu\'une fois par artiste pour aller vite ; pour les albums et pochettes manquants, le rythme imposé par MusicBrainz est respecté. L\'opération continue en arrière-plan et vous pouvez l\'arrêter depuis la notification.</string>
+    <string name="tags_bulk_confirm_folder">Les fichiers situés dans le dossier de musique choisi seront modifiés.</string>
+    <string name="tags_bulk_confirm_need_folder">Pour pouvoir modifier vos fichiers, choisissez le dossier Music à l\'écran suivant et touchez « Utiliser ce dossier ». Une seule fois suffit.</string>
+    <string name="preview_play">Écouter avant de télécharger</string>
+    <string name="preview_stop">Arrêter</string>
+    <string name="preview_error">Impossible de lire ce titre</string>
+    <string name="msg_lyrics_moved">%1$d paroles déplacées vers le dossier choisi</string>
+
+    <!-- Protección de No me gusta -->
+    <string name="settings_dislike_action">Bouton « Je n\'aime pas »</string>
+    <string name="settings_dislike_action_desc">Choisissez s\'il met le fichier à la corbeille (récupérable 30 jours) ou le retire seulement de la file</string>
+    <string name="settings_dislike_trash">Corbeille</string>
+    <string name="settings_dislike_skip">Retirer</string>
+    <string name="dislike_confirm_title">Vous n\'aimez pas ce titre ?</string>
+    <string name="dislike_confirm_text">Il sera retiré de la file et « %1$s » sera mis à la corbeille de l\'appareil.</string>
+    <string name="action_dislike_confirm">Mettre à la corbeille</string>
+    <string name="msg_disliked_skipped">Retiré de la file</string>
+
+    <!-- Carpeta Music configurable y listas inteligentes -->
+    <string name="settings_only_music_folder">Lire uniquement le dossier Music</string>
+    <string name="settings_only_music_folder_desc">Ignore les sons des autres dossiers comme WhatsApp ou les enregistrements. Désactivez-le si votre musique est dans Téléchargements ou dans un autre dossier de la carte SD</string>
+    <string name="smart_playlists_title">Playlists intelligentes</string>
+    <string name="your_playlists_title">Vos playlists</string>
+    <string name="smart_recently_added">Ajoutés ce mois-ci</string>
+    <string name="smart_most_played">Les plus écoutés</string>
+    <string name="smart_never_played">Jamais écoutés</string>
+    <string name="smart_lossless">Haute qualité</string>
+    <string name="smart_playlist_empty">Aucun titre ne remplit encore ce critère.</string>
+
+    <!-- Selector de salida de audio -->
+    <string name="action_output_switcher">Sortie audio</string>
+    <string name="home_rediscover">Redécouvrir</string>
+
+    <!-- Desfase de letras y tarjetas compartibles -->
+    <string name="lyrics_offset_zero">0,0 s</string>
+    <string name="action_share_card">Partager la carte</string>
+    <string name="lyrics_share_verses">Partager (%1$d)</string>
+
+    <!-- EQ 10 bandas y fundido al pausar -->
+    <string name="eq_preamp">Préamplificateur</string>
+    <string name="smooth_play_pause">Fondu doux à la pause</string>
+    <string name="smooth_play_pause_desc">Baisse et remonte doucement le volume à la pause ou à la reprise au lieu de couper net</string>
+
+    <!-- Accesos directos del launcher -->
+    <string name="shortcut_shuffle_short">Aléatoire</string>
+    <string name="shortcut_shuffle_long">Tout lire en aléatoire</string>
+    <string name="shortcut_favorites_long">Ouvrir les Favoris</string>
+    <string name="shortcut_search_long">Chercher dans la bibliothèque</string>
+    <string name="eq_band_a11y">Bande de %1$s</string>
+    <string name="unknown_artist">Artiste inconnu</string>
+    <string name="unknown_album">Album inconnu</string>
+    <string name="volume_sd">Carte SD (%1$s)</string>
+    <string name="queue_default_name">File %1$d</string>
+    <string name="stats_previous">Période précédente</string>
+    <string name="stats_next">Période suivante</string>
+    <string name="stats_more_than_week">%1$d %% de plus que la semaine précédente</string>
+    <string name="stats_less_than_week">%1$d %% de moins que la semaine précédente</string>
+    <string name="stats_same_as_week">Comme la semaine précédente</string>
+    <string name="stats_more_than_month">%1$d %% de plus que le mois précédent</string>
+    <string name="stats_less_than_month">%1$d %% de moins que le mois précédent</string>
+    <string name="stats_same_as_month">Comme le mois précédent</string>
+    <string name="stats_more_than_year">%1$d %% de plus que l\'année précédente</string>
+    <string name="stats_less_than_year">%1$d %% de moins que l\'année précédente</string>
+    <string name="stats_same_as_year">Comme l\'année précédente</string>
+    <string name="stats_same_point">à la même date</string>
+    <string name="stats_streak">Série en cours</string>
+    <string name="stats_longest_streak">Meilleure série</string>
+    <string name="stats_daily_average">Moyenne par jour actif</string>
+    <string name="stats_active_days">Jours avec musique</string>
+    <string name="stats_new_tracks">Nouveaux titres</string>
+    <string name="stats_new_artists">Nouveaux artistes</string>
+    <string name="stats_activity">Activité</string>
+    <string name="stats_hours">À quelle heure vous écoutez</string>
+    <string name="stats_peak">Maximum : %1$s</string>
+    <string name="stats_order_plays">Par écoutes</string>
+    <string name="stats_order_time">Par durée</string>
+    <string name="stats_show_more">Voir plus</string>
+    <string name="stats_show_less">Voir moins</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="many">%1$d jours</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
+    <string name="smart_new">Nouvelle playlist intelligente</string>
+    <string name="smart_new_desc">Avec vos propres règles</string>
+    <string name="smart_edit">Modifier les règles</string>
+    <string name="smart_name">Nom</string>
+    <string name="smart_default_name">Ma playlist intelligente</string>
+    <string name="smart_rules_hint">La playlist se met à jour toute seule avec les titres qui remplissent tous vos critères.</string>
+    <string name="smart_artist">L\'artiste contient</string>
+    <string name="smart_year_from">À partir de l\'année</string>
+    <string name="smart_year_to">Jusqu\'à l\'année</string>
+    <string name="smart_plays">Écoutes</string>
+    <string name="smart_plays_never">Aucune</string>
+    <string name="smart_plays_min">%1$d ou plus</string>
+    <string name="smart_added">Ajoutés au cours des derniers</string>
+    <string name="smart_silent">Pas écoutés depuis</string>
+    <string name="smart_any">Indifférent</string>
+    <string name="smart_days">%1$d jours</string>
+    <string name="smart_only_favorites">Favoris uniquement</string>
+    <string name="smart_only_lossless">Haute qualité uniquement (sans perte)</string>
+    <string name="smart_sort">Tri</string>
+    <string name="smart_sort_title">Titre</string>
+    <string name="smart_sort_artist">Artiste</string>
+    <string name="smart_sort_newest">Plus récents</string>
+    <string name="smart_sort_most_played">Les plus écoutés</string>
+    <string name="smart_sort_least_recent">Pas écoutés depuis le plus longtemps</string>
+    <string name="smart_limit">Nombre maximal de titres</string>
+    <string name="smart_no_limit">Sans limite</string>
+    <string name="smart_delete_confirm">La playlist « %1$s » sera supprimée. Les titres ne sont pas touchés.</string>
+    <string name="auto_backup">Sauvegarde automatique</string>
+    <string name="auto_backup_desc">Enregistre automatiquement une sauvegarde dans le dossier choisi et garde les %1$d dernières</string>
+    <string name="auto_backup_last">Dernière sauvegarde : %1$s</string>
+    <string name="auto_backup_off">Non</string>
+    <string name="auto_backup_daily">Chaque jour</string>
+    <string name="auto_backup_weekly">Chaque semaine</string>
+    <string name="auto_backup_folder">Dossier des sauvegardes</string>
+    <string name="auto_backup_error_folder">Impossible d\'écrire dans le dossier. Choisissez-le de nouveau.</string>
+    <string name="auto_backup_error_library">Sauvegarde non effectuée : aucun titre trouvé sur le téléphone.</string>
+</resources>

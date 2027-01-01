@@ -1,0 +1,835 @@
+<resources>
+    <string name="app_name">Musika</string>
+
+    <!-- Navegación -->
+    <string name="tab_home">Start</string>
+    <string name="tab_library">Bibliothek</string>
+    <string name="tab_folders">Ordner</string>
+    <string name="tab_queues">Listen</string>
+    <string name="tab_discover">Entdecken</string>
+    <string name="tab_songs">Titel</string>
+    <string name="tab_albums">Alben</string>
+    <string name="tab_artists">Künstler</string>
+    <string name="tab_genres">Genres</string>
+    <string name="tab_playlists">Playlists</string>
+    <string name="favorites_title">Favoriten</string>
+    <string name="favorites_empty">Noch keine Favoriten. Tippe im Player auf das Herz oder im Menü eines Titels auf „Gefällt mir“.</string>
+    <string name="playlist_auto">Automatische Playlist</string>
+    <string name="action_delete_playlist">Playlist löschen</string>
+    <string name="action_remove_from_playlist">Aus Playlist entfernen</string>
+    <string name="confirm_delete_playlist">Playlist „%1$s“ löschen? Die Titel werden nicht vom Handy gelöscht.</string>
+    <plurals name="playlist_missing">
+        <item quantity="one">%d ist nicht mehr auf dem Handy</item>
+        <item quantity="other">%d sind nicht mehr auf dem Handy</item>
+    </plurals>
+    <string name="import_title">Aus Musicolet importieren</string>
+    <string name="import_help">Exportiere deine Playlists in Musicolet als M3U-Dateien (auch Favoriten und als Playlist gespeicherte Warteschlangen) und wähle sie hier aus. Du kannst mehrere auf einmal auswählen. Importierst du eine Playlist mit demselben Namen erneut, wird sie aktualisiert.</string>
+    <string name="import_pick">M3U-Dateien auswählen</string>
+    <string name="import_review_title">Was soll mit jeder Datei geschehen?</string>
+    <string name="import_confirm">Importieren</string>
+    <string name="import_to_likes">Gefällt mir</string>
+    <string name="import_to_playlist">Playlist</string>
+    <string name="import_to_queue">Warteschlange</string>
+    <string name="import_read_error">Die Datei konnte nicht gelesen werden.</string>
+    <string name="import_empty_file">Die Datei enthält keine Titel.</string>
+    <plurals name="import_found">
+        <item quantity="one">%1$d von %2$d Titel in deiner Bibliothek gefunden</item>
+        <item quantity="other">%1$d von %2$d Titeln in deiner Bibliothek gefunden</item>
+    </plurals>
+    <string name="import_missing_example">Nicht gefunden: %1$s</string>
+    <string name="import_done">Importiert: %1$d „Gefällt mir“, %2$d Playlists, %3$d Warteschlangen</string>
+    <string name="import_queue_limit">%1$d Warteschlangen wurden nicht erstellt: Du hast bereits das Maximum von 10</string>
+    <string name="now_playing">Aktuelle Wiedergabe</string>
+    <string name="now_playing_up_next">Als Nächstes</string>
+    <string name="settings_title">Einstellungen</string>
+
+    <!-- Acciones -->
+    <string name="action_back">Zurück</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_more">Weitere Optionen</string>
+    <string name="action_play">Abspielen</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Weiter</string>
+    <string name="action_previous">Zurück</string>
+    <string name="action_shuffle">Zufall</string>
+    <string name="action_shuffle_all">Zufall</string>
+    <string name="action_repeat">Wiederholen</string>
+    <string name="action_lyrics">Songtext</string>
+    <string name="action_play_next">Als Nächstes abspielen</string>
+    <string name="action_like">Gefällt mir</string>
+    <string name="action_unlike">Gefällt mir nicht mehr</string>
+    <string name="action_liked">Gefällt dir</string>
+    <string name="action_dislike">Gefällt mir nicht</string>
+    <string name="settings_manage_media">Ohne Bestätigung löschen</string>
+    <string name="settings_manage_media_off">„Gefällt mir nicht“ fragt nach, bevor Titel gelöscht werden, die nicht von Musika heruntergeladen wurden. Tippe, um die Medienverwaltung zu erlauben</string>
+    <string name="settings_manage_media_on">Erlaubt: „Gefällt mir nicht“ löscht Titel ohne Nachfrage</string>
+    <string name="action_add_to_queue">Zur Warteschlange hinzufügen</string>
+    <string name="action_play_in_new_queue">In neuer Warteschlange abspielen</string>
+    <string name="action_new_queue_short">Neue Liste</string>
+    <string name="action_go_to_album">Zum Album</string>
+    <string name="action_go_to_artist">Zum Künstler</string>
+    <string name="action_remove_from_queue">Aus Warteschlange entfernen</string>
+    <string name="action_view_queue">Warteschlange anzeigen</string>
+    <string name="action_view_songs">Titel anzeigen</string>
+    <string name="action_activate_queue">Warteschlange aktivieren</string>
+    <string name="action_resume_queue">Diese Warteschlange fortsetzen</string>
+    <string name="action_reorder">Zum Sortieren ziehen</string>
+    <string name="action_rename">Umbenennen</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_choose">Auswählen</string>
+    <string name="action_remove">Entfernen</string>
+    <string name="action_rescan">Scannen</string>
+    <string name="action_allow_music">Zugriff auf Musik erlauben</string>
+    <string name="action_open_settings">Systemeinstellungen öffnen</string>
+    <string name="action_pick_music_folder">Musikordner auswählen</string>
+
+    <!-- Biblioteca -->
+    <string name="library_empty">Auf diesem Gerät wurde keine Musik gefunden.</string>
+    <string name="genres_empty">Bei deinen Titeln ist kein Genre hinterlegt.</string>
+    <string name="disc_n">CD %1$d</string>
+    <string name="volume_internal">Interner Speicher</string>
+
+    <plurals name="songs_count">
+        <item quantity="one">%1$d Titel</item>
+        <item quantity="other">%1$d Titel</item>
+    </plurals>
+    <plurals name="albums_count">
+        <item quantity="one">%1$d Album</item>
+        <item quantity="other">%1$d Alben</item>
+    </plurals>
+    <plurals name="folders_count">
+        <item quantity="one">%1$d Ordner</item>
+        <item quantity="other">%1$d Ordner</item>
+    </plurals>
+
+    <!-- Colas -->
+    <string name="queues_empty">Noch keine Warteschlangen.\nSpiele etwas aus der Bibliothek oder den Ordnern ab.</string>
+    <string name="queues_count">%1$d von %2$d Warteschlangen · zum Wechseln tippen</string>
+    <string name="queue_name">Name</string>
+    <string name="queue_missing">%1$d nicht gefunden</string>
+    <string name="queue_playing_now">Läuft gerade</string>
+    <string name="queue_detail_empty">Diese Warteschlange ist leer.</string>
+    <string name="queue_delete_title">„%1$s“ löschen?</string>
+    <string name="queue_delete_text">Die Liste und die gespeicherte Position gehen verloren. Die Titel werden nicht vom Gerät gelöscht.</string>
+
+    <!-- Letras -->
+    <string name="lyrics_not_found">Kein Songtext</string>
+    <string name="lyrics_need_folder">Für diesen Titel wurde keine .lrc-Datei gefunden. Falls du eine hast und sie nicht erscheint, gib deinen Musikordner frei, damit die App sie lesen kann.</string>
+    <string name="lyrics_hint">Speichere eine .lrc-Datei mit demselben Namen wie der Titel im selben Ordner.</string>
+
+    <!-- Avisos -->
+    <string name="msg_play_next">%1$d als Nächstes</string>
+    <string name="msg_liked">Zu Favoriten hinzugefügt</string>
+    <string name="msg_disliked">Aus der Warteschlange entfernt und gelöscht</string>
+    <string name="msg_voice_search_empty">„%1$s“ wurde in der Bibliothek nicht gefunden</string>
+    <string name="msg_dislike_kept">Die Datei wurde nicht gelöscht: Der Titel ist wieder in der Bibliothek</string>
+    <string name="msg_unliked">Aus Favoriten entfernt</string>
+    <string name="msg_added_to_queue">%1$d zur Warteschlange hinzugefügt</string>
+    <string name="msg_new_queue">Wiedergabe in neuer Warteschlange</string>
+    <string name="msg_queue_limit">Du hast bereits 10 Warteschlangen: Lösche eine, um eine neue zu erstellen</string>
+    <string name="msg_player_unavailable">Der Player reagiert nicht</string>
+    <string name="msg_queue_deleted">Warteschlange gelöscht</string>
+    <string name="msg_rescan_done">Bibliothek aktualisiert: %1$d Titel</string>
+
+    <!-- Permiso -->
+    <string name="permission_title">Deine Musik, auf deinem Handy</string>
+    <string name="permission_text">Musika benötigt Zugriff auf die Audiodateien des Geräts, um deine Bibliothek anzuzeigen und abzuspielen. Deine Dateien verlassen dein Handy nicht.</string>
+    <string name="permission_blocked">Die Berechtigung ist deaktiviert. Aktiviere sie unter Einstellungen › Berechtigungen › Musik und Audio.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_appearance">Darstellung</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="settings_dynamic_color">Material-You-Farben</string>
+    <string name="settings_dynamic_color_desc">Verwendet die Farben deines Hintergrundbilds statt des Musika-Grüns</string>
+    <string name="settings_dynamic_color_unavailable">Verfügbar ab Android 12</string>
+    <string name="settings_sound">Klang</string>
+    <string name="settings_sound_desc">Equalizer-Profile, Bässe und Überblendung zwischen Titeln</string>
+    <string name="settings_lyrics">Songtexte</string>
+    <string name="settings_lyrics_folder">Musikordner</string>
+    <string name="settings_lyrics_folder_none">Nicht ausgewählt</string>
+    <string name="settings_lyrics_explain">Am besten wählst du den Ordner Music. Songtexte werden als .lrc-Datei neben jedem Titel gesucht und gespeichert; außerdem lassen sich so Tags und Cover ergänzen, ohne für jeden Titel eine Berechtigung zu erfragen.</string>
+    <string name="settings_library">Bibliothek</string>
+    <string name="settings_rescan">Erneut scannen</string>
+    <string name="settings_rescan_desc">Normalerweise nicht nötig: Die Bibliothek aktualisiert sich selbst</string>
+    <string name="settings_about">Über</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_pure_black">Reines Schwarz</string>
+    <string name="settings_pure_black_desc">Hintergrund #000000 im dunklen Design: spart Akku auf OLED-Displays</string>
+    <string name="settings_artwork_accent">Farbe des Covers</string>
+    <string name="settings_artwork_accent_desc">Die Akzentfarbe der App richtet sich nach dem laufenden Titel</string>
+    <string name="notification_channel_playback">Wiedergabe</string>
+    <string name="developer_title">Entwickler</string>
+    <!-- Fase 4: ecualizador y transiciones -->
+    <string name="action_equalizer">Equalizer</string>
+    <string name="action_edit_tags">Tags bearbeiten</string>
+    <string name="action_edit_album">Album bearbeiten</string>
+    <string name="action_edit_lyrics">Songtext bearbeiten</string>
+    <string name="action_create_lyrics">Songtext schreiben</string>
+    <string name="action_reset">Zurücksetzen</string>
+    <string name="action_save_profile">Profil speichern</string>
+    <string name="eq_title">Equalizer und Übergänge</string>
+    <string name="eq_enabled">Equalizer aktivieren</string>
+    <string name="eq_unavailable">Dieses Gerät bietet keinen System-Equalizer.</string>
+    <string name="eq_profiles">Profile</string>
+    <string name="eq_custom">Benutzerdefiniert</string>
+    <string name="eq_bass_boost">Bassverstärkung</string>
+    <string name="eq_db">%1$+.1f dB</string>
+    <string name="eq_profile_name">Name des Profils</string>
+    <string name="eq_profile_delete_title">Profil „%1$s“ löschen?</string>
+    <string name="msg_profile_saved">Profil „%1$s“ gespeichert</string>
+    <string name="transitions">Übergänge</string>
+    <string name="crossfade">Überblendung</string>
+    <string name="crossfade_off">Aus</string>
+    <string name="crossfade_seconds">%1$d s</string>
+    <string name="crossfade_desc">Das Ende jedes Titels überlappt mit dem Anfang des nächsten.</string>
+    <string name="gapless_albums">Keine Überblendung innerhalb eines Albums</string>
+    <string name="gapless_albums_desc">Aufeinanderfolgende Titel desselben Albums gehen nahtlos ineinander über (gapless), ideal für Live- oder Konzeptalben.</string>
+    <string name="gapless_always">Die lückenlose Wiedergabe zwischen Titeln (gapless) ist immer aktiv.</string>
+
+    <!-- Fase 4: editor de etiquetas -->
+    <string name="tags_title_one">Tags bearbeiten</string>
+    <string name="tags_title_many">%1$d Titel bearbeiten</string>
+    <string name="tag_title">Titel</string>
+    <string name="tag_artist">Künstler</string>
+    <string name="tag_album">Album</string>
+    <string name="tag_album_artist">Albumkünstler</string>
+    <string name="tag_genre">Genre</string>
+    <string name="tag_year">Jahr</string>
+    <string name="tag_track">Titelnummer</string>
+    <string name="tag_disc">CD</string>
+    <string name="tag_composer">Komponist</string>
+    <string name="tag_comment">Kommentar</string>
+    <string name="tag_mixed">(mehrere Werte)</string>
+    <string name="tag_file">Datei: %1$s</string>
+    <string name="tags_artwork">Cover</string>
+    <string name="tags_artwork_change">Ändern</string>
+    <string name="tags_artwork_remove">Entfernen</string>
+    <string name="tags_artwork_mixed">Die Titel haben unterschiedliche Cover. Wählst du eines aus, wird es für alle übernommen.</string>
+    <string name="tags_saving">%1$d von %2$d wird gespeichert…</string>
+    <string name="tags_read_error">Die Tags einiger Dateien konnten nicht gelesen werden; es werden die Daten der Bibliothek angezeigt.</string>
+    <string name="msg_tags_saved">Tags gespeichert</string>
+    <string name="msg_tags_saved_partial">%1$d von %2$d Titeln gespeichert. Manche Formate lassen sich nicht bearbeiten.</string>
+    <string name="msg_tags_no_permission">Keine Berechtigung zum Ändern der Dateien</string>
+    <string name="msg_no_changes">Keine Änderungen</string>
+    <string name="tags_discard_title">Änderungen verwerfen?</string>
+    <string name="action_discard">Verwerfen</string>
+
+    <!-- Fase 4: editor de letras -->
+    <string name="lyrics_editor_title">Songtext</string>
+    <string name="lyrics_editor_hint">Füge den Songtext ein oder schreibe ihn. Zum Synchronisieren spiele den Titel ab und tippe zu Beginn jeder Zeile auf „Markieren“: Die Zeitmarke wird in die Zeile mit dem Cursor gesetzt und es geht zur nächsten weiter.</string>
+    <string name="lyrics_editor_placeholder">[00:12.50]Erste Zeile…</string>
+    <string name="action_stamp">Markieren</string>
+    <string name="action_play_this">Diesen Titel abspielen</string>
+    <string name="action_back_2s">2 s zurück</string>
+    <string name="msg_lyrics_saved">Songtext gespeichert</string>
+    <string name="msg_lyrics_failed">Der Songtext konnte nicht gespeichert werden</string>
+    <string name="msg_lyrics_outside">Der freigegebene Ordner enthält diesen Titel nicht. Wähle den Hauptordner deiner Musik.</string>
+    <string name="lyrics_need_folder_write">Um die .lrc-Datei neben dem Titel zu speichern, gib deinen Musikordner frei.</string>
+    <!-- Fase 5: Descubrir -->
+    <string name="action_clear">Löschen</string>
+    <string name="action_download">Herunterladen</string>
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="discover_search_hint">Titel suchen oder YouTube-Link einfügen</string>
+    <string name="discover_because">Weil du %1$s hörst</string>
+    <string name="discover_because_overline">Weil du das hörst</string>
+    <string name="discover_because_liked_overline">Weil dir das gefällt</string>
+    <string name="discover_new_tracks">Neue Titel für dich</string>
+    <string name="discover_new_tracks_hint">Aus den Radios deiner Favoriten und von ähnlichen Künstlern. Keiner stammt von einem Künstler, den du schon hast.</string>
+    <string name="discover_show_all">Alle %1$d anzeigen</string>
+    <string name="discover_show_less">Weniger anzeigen</string>
+    <string name="discover_like_hint">Markiere Titel mit „Gefällt mir“, dann gehen die Empfehlungen von deinen Favoriten aus.</string>
+    <string name="discover_mixes">Mixe für dich</string>
+    <string name="discover_for_you">Für dich</string>
+    <string name="discover_genre_overline">Nach deinen Genres</string>
+    <string name="discover_genre_playlists">Playlists: %1$s</string>
+    <string name="discover_genre_tracks">Titel: %1$s</string>
+    <string name="discover_mix_of">Mix: %1$s</string>
+    <plurals name="discover_mix_songs">
+        <item quantity="one">%d Titel</item>
+        <item quantity="other">%d Titel</item>
+    </plurals>
+    <string name="discover_popular">Beliebte Titel</string>
+    <string name="discover_owned">In deiner Bibliothek</string>
+    <string name="discover_loading">Musik nach deinem Geschmack wird gesucht…</string>
+    <string name="discover_empty">Noch keine Empfehlungen. Wische nach unten, um welche zu suchen.</string>
+    <string name="discover_empty_library">Sobald du Musik auf dem Gerät hast, erscheinen hier ähnliche Künstler.</string>
+    <string name="discover_no_results">Keine Ergebnisse</string>
+    <string name="discover_error_network">Verbindung fehlgeschlagen. Prüfe deine Internetverbindung.</string>
+    <string name="discover_error_lastfm_key">Der Last.fm-Schlüssel ist ungültig. Ändere oder entferne ihn in den Einstellungen.</string>
+    <string name="discover_error_generic">Der Dienst hat nicht wie erwartet geantwortet. Versuche es später erneut.</string>
+    <string name="discover_source_lastfm">Ähnliche Künstler laut Last.fm; Mixe und Titel von YouTube Music.</string>
+    <string name="discover_source_listenbrainz">Ähnliche Künstler und Neuheiten von Deezer; Mixe und Titel von YouTube Music. Mit einem Last.fm-Schlüssel (Einstellungen) passen die Künstler noch besser.</string>
+    <plurals name="discover_download_all">
+        <item quantity="one">%1$d herunterladen</item>
+        <item quantity="other">%1$d herunterladen</item>
+    </plurals>
+    <string name="action_undo">Rückgängig</string>
+    <string name="discover_hide_artist">%1$s interessiert mich nicht</string>
+    <string name="discover_hide_track">Diesen Titel ausblenden</string>
+    <string name="discover_hide_mix">Diesen Mix ausblenden</string>
+    <string name="discover_hide_playlist">Diese Playlist ausblenden</string>
+    <string name="discover_hidden_artist">%1$s wird dir in Entdecken nicht mehr angezeigt</string>
+    <string name="discover_hidden_item">Ausgeblendet. Wird nicht mehr angezeigt.</string>
+    <string name="discover_hidden_title">Ausgeblendete Empfehlungen</string>
+    <string name="discover_hidden_empty">Du hast nichts ausgeblendet.</string>
+    <string name="discover_hidden_kind_artist">Künstler</string>
+    <string name="discover_hidden_kind_item">Empfehlung</string>
+    <string name="discover_hidden_restore">Anzeigen</string>
+    <string name="discover_hidden_restore_all">Alle anzeigen</string>
+    <string name="discover_new_releases">Neues von deinen Künstlern</string>
+    <string name="discover_hide_release">Diese Veröffentlichung ausblenden</string>
+    <string name="discover_release_album">Album</string>
+    <string name="discover_release_single">Single</string>
+    <string name="discover_genre_artists_overline">Am meisten gehört:</string>
+    <string name="discover_genre_artists">Künstler: %1$s</string>
+    <plurals name="discover_hidden_count">
+        <item quantity="one">%1$d ausgeblendete Empfehlung</item>
+        <item quantity="other">%1$d ausgeblendete Empfehlungen</item>
+    </plurals>
+    <string name="download_notice_title">Nur für den persönlichen Gebrauch</string>
+    <string name="download_notice_text">Die Titel stammen von YouTube. Das Herunterladen von Inhalten kann gegen dessen Nutzungsbedingungen und die Urheberrechte der Künstler verstoßen. Nutze diese Funktion nur für Musik, die du speichern darfst, und nur zum eigenen Anhören.</string>
+    <string name="download_notice_accept">Verstanden</string>
+    <string name="msg_download_queued">%1$d in der Download-Warteschlange</string>
+    <string name="msg_download_not_in_library">Der Titel ist noch nicht in der Bibliothek</string>
+
+    <!-- Fase 5: Descargas -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_clear">Abgeschlossene entfernen</string>
+    <string name="downloads_remove">Aus der Liste entfernen</string>
+    <string name="downloads_empty">Keine Downloads. Suche Titel in Entdecken.</string>
+    <string name="downloads_folder_hint">Sie werden unter Musik in einem Ordner pro Künstler gespeichert und erscheinen in deiner Bibliothek.</string>
+    <string name="download_state_queued">In Warteschlange</string>
+    <string name="download_state_searching">Titel wird gesucht…</string>
+    <string name="download_state_resolving">Audio wird vorbereitet…</string>
+    <string name="download_state_downloading">Wird heruntergeladen</string>
+    <string name="download_state_progress">Wird heruntergeladen · %1$.1f von %2$.1f MB</string>
+    <string name="download_state_tagging">Tags und Cover werden hinzugefügt…</string>
+    <string name="download_state_saving">Wird in der Bibliothek gespeichert…</string>
+    <string name="download_state_done">Heruntergeladen</string>
+    <string name="download_untagged">Ohne Tags heruntergeladen: Ergänze sie im Editor</string>
+    <string name="download_state_failed">Fehler</string>
+    <string name="download_state_cancelled">Abgebrochen</string>
+    <string name="download_error_no_source">Keine verlässliche Version dieses Titels gefunden</string>
+    <string name="download_error_captcha">YouTube verlangt eine Überprüfung. Versuche es später erneut.</string>
+    <string name="download_error_unavailable">Das Video ist nicht verfügbar</string>
+    <string name="download_error_network">Netzwerkfehler</string>
+
+    <!-- Fase 5: Ajustes -->
+    <string name="settings_privacy">Datenschutz</string>
+    <string name="settings_artist_photos">Künstlerfotos online laden</string>
+    <string name="settings_artist_photos_desc">Sucht Fotos der Künstler deiner Bibliothek auf YouTube Music. Dafür werden ihre Namen an YouTube (Google) gesendet. Ist die Option aus, werden die Initialen angezeigt; Entdecken zeigt weiterhin Fotos</string>
+    <string name="settings_discover">Entdecken</string>
+    <string name="settings_lastfm_key">Last.fm-Schlüssel</string>
+    <string name="settings_lastfm_key_none">Nicht eingerichtet: Deezer wird verwendet</string>
+    <string name="settings_lastfm_key_set">Eingerichtet</string>
+    <string name="settings_lastfm_key_label">API key</string>
+    <string name="settings_lastfm_key_explain">Optional. Mit einem kostenlosen Last.fm-Schlüssel sind Empfehlungen und beliebte Titel genauer. Erstelle ihn auf last.fm/api/account/create und füge hier den „API key“ ein.</string>
+    <string name="settings_downloads_desc">Fortschritt und Verlauf der Downloads</string>
+    <!-- Duplicados -->
+    <string name="duplicates_title">Duplikate suchen</string>
+    <string name="settings_duplicates_desc">Doppelte Titel in der Bibliothek; du entscheidest, welche Kopien gelöscht werden</string>
+    <string name="duplicates_scanning">Doppelte Titel werden gesucht…</string>
+    <string name="duplicates_none">Keine doppelten Titel</string>
+    <string name="duplicates_explain">Gleicher Künstler, gleicher Titel und ähnliche Dauer. Markiere die Kopien, die du löschen möchtest; „Beste Qualität“ solltest du behalten. Die Schaltfläche ✓✓ oben markiert alle übrigen.</string>
+    <string name="duplicates_select_suggested">Vorgeschlagene Kopien markieren</string>
+    <string name="duplicates_best">Beste Qualität</string>
+    <string name="duplicates_playing">Läuft</string>
+    <string name="duplicates_confirm_title">Dateien löschen?</string>
+    <string name="msg_duplicates_deleted">Gelöschte Dateien: %1$d</string>
+    <plurals name="duplicates_summary">
+        <item quantity="one">%1$d doppelter Titel · %2$d überzählige Kopien</item>
+        <item quantity="other">%1$d doppelte Titel · %2$d überzählige Kopien</item>
+    </plurals>
+    <plurals name="duplicates_delete">
+        <item quantity="one">%1$d Datei löschen (%2$s)</item>
+        <item quantity="other">%1$d Dateien löschen (%2$s)</item>
+    </plurals>
+    <plurals name="duplicates_confirm_text">
+        <item quantity="one">%1$d Datei wird aus dem Speicher gelöscht. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">%1$d Dateien werden aus dem Speicher gelöscht. Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
+
+    <!-- Inicio -->
+    <string name="home_greeting_morning">Guten Morgen</string>
+    <string name="home_greeting_afternoon">Guten Tag</string>
+    <string name="home_greeting_night">Guten Abend</string>
+    <string name="home_shuffle_all">Zufallswiedergabe</string>
+    <string name="home_your_queues">Deine Warteschlangen</string>
+    <string name="home_see_all">Alle anzeigen</string>
+    <string name="home_recently_played">Zuletzt gehört</string>
+    <string name="home_recent_albums">Letzte Alben</string>
+    <string name="home_empty">Hier erscheint, was du hörst. Starte mit einer Zufallswiedergabe deiner Bibliothek.</string>
+    <string name="home_empty_no_music">Auf dem Handy wurde noch keine Musik gefunden.</string>
+
+    <!-- Reproductor: temporizador y accesos rápidos -->
+    <string name="now_playing_from">Wiedergabe aus</string>
+    <string name="action_sleep_timer">Timer</string>
+    <string name="quick_queue">Liste</string>
+    <string name="sleep_minutes">%d Minuten</string>
+    <string name="sleep_end_of_track">Am Ende des Titels</string>
+    <string name="sleep_end_of_track_short">Titelende</string>
+    <string name="sleep_off">Timer ausschalten</string>
+    <string name="msg_sleep_timer_set">Die Musik pausiert in %d min</string>
+    <string name="msg_sleep_timer_end_of_track">Die Musik pausiert am Ende des Titels</string>
+    <string name="msg_sleep_timer_off">Timer ausgeschaltet</string>
+
+    <!-- Android Auto -->
+    <string name="auto_recent">Zuletzt</string>
+    <string name="auto_group_continue">Weiterhören</string>
+    <string name="auto_group_recent">Zuletzt gehört</string>
+    <plurals name="auto_song_count">
+        <item quantity="one">%d Titel</item>
+        <item quantity="other">%d Titel</item>
+    </plurals>
+
+    <!-- Buscar -->
+    <string name="search_title">Suchen</string>
+    <string name="search_hint">Titel, Künstler, Playlists…</string>
+    <string name="search_start">Durchsuche deine gesamte Musik. Akzente sind nicht nötig.</string>
+    <string name="search_no_results">Nichts zu „%1$s“ in deiner Bibliothek</string>
+
+    <!-- Rediseño: reproductor, detalles, Inicio y menús -->
+    <string name="queue_sheet_title">Warteschlange</string>
+    <string name="action_all_queues">Alle Warteschlangen</string>
+    <string name="queue_badge_playing">Läuft</string>
+    <string name="home_recently_added">Zuletzt hinzugefügt</string>
+    <string name="home_most_played">Meistgehört</string>
+    <string name="home_favorite_artists">Deine Lieblingskünstler</string>
+    <string name="home_tile_shuffle_count">%1$d Titel</string>
+    <string name="favorites_subtitle">Titel, die dir gefallen</string>
+    <string name="genre_subtitle">Genre</string>
+    <string name="playlist_subtitle">Playlist</string>
+    <string name="album_subtitle">Album</string>
+    <string name="artist_subtitle">Künstler</string>
+    <plurals name="artists_count">
+        <item quantity="one">%d Künstler</item>
+        <item quantity="other">%d Künstler</item>
+    </plurals>
+    <plurals name="playlists_count">
+        <item quantity="one">%d Playlist</item>
+        <item quantity="other">%d Playlists</item>
+    </plurals>
+    <plurals name="plays_count">
+        <item quantity="one">%d Wiedergabe</item>
+        <item quantity="other">%d Wiedergaben</item>
+    </plurals>
+
+    <!-- Listas: crear, añadir, renombrar, exportar -->
+    <string name="playlist_new">Neue Playlist</string>
+    <string name="playlist_new_desc">Erstelle eine Playlist und fülle sie über das Menü eines beliebigen Titels</string>
+    <string name="playlist_name_label">Name der Playlist</string>
+    <string name="playlist_default_name">Meine Playlist</string>
+    <string name="action_create">Erstellen</string>
+    <string name="action_add_to_playlist">Zu Playlist hinzufügen…</string>
+    <string name="add_to_playlist_title">Zu Playlist hinzufügen</string>
+    <string name="add_to_playlist_new">Neue Playlist erstellen</string>
+    <string name="msg_added_to_playlist">%1$d zu „%2$s“ hinzugefügt</string>
+    <string name="msg_already_in_playlist">Alle waren bereits in „%1$s“</string>
+    <string name="msg_playlist_created">Playlist „%1$s“ erstellt</string>
+    <string name="msg_playlist_name_taken">Es gibt bereits eine Playlist mit diesem Namen</string>
+    <string name="action_rename_playlist">Playlist umbenennen</string>
+    <string name="action_export_m3u">Als .m3u exportieren</string>
+    <string name="msg_playlist_exported">Playlist mit %1$d Titeln exportiert</string>
+    <string name="msg_playlist_export_failed">Die Playlist konnte nicht exportiert werden</string>
+    <string name="playlist_empty">Diese Playlist ist leer. Füge Titel über „Zu Playlist hinzufügen…“ in ihrem Menü hinzu.</string>
+
+    <!-- Ordenación -->
+    <string name="sort_title">Sortieren nach</string>
+    <string name="sort_title_asc">Titel (A-Z)</string>
+    <string name="sort_title_desc">Titel (Z-A)</string>
+    <string name="sort_artist">Künstler</string>
+    <string name="sort_album">Album</string>
+    <string name="sort_date_added">Zuletzt hinzugefügt</string>
+    <string name="sort_duration">Dauer</string>
+    <string name="sort_year">Jahr</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_album_title">Titel</string>
+    <string name="sort_track_count">Anzahl der Titel</string>
+    <string name="sort_album_count">Anzahl der Alben</string>
+    <string name="sort_date_modified">Änderungsdatum</string>
+
+    <!-- Ajustes de biblioteca y gestos -->
+    <string name="settings_min_duration">Mindestdauer</string>
+    <string name="settings_min_duration_desc">Blendet kurze Audiodateien aus, z. B. WhatsApp-Sprachnachrichten oder Benachrichtigungstöne</string>
+    <string name="settings_min_duration_off">Aus</string>
+    <string name="duration_seconds_short">%1$d s</string>
+    <string name="settings_excluded_folders">Ausgeschlossene Ordner</string>
+    <string name="settings_excluded_folders_none">Keine: Deine gesamte Musik ist sichtbar</string>
+    <plurals name="excluded_folders_count">
+        <item quantity="one">%d ausgeblendeter Ordner</item>
+        <item quantity="other">%d ausgeblendete Ordner</item>
+    </plurals>
+    <string name="excluded_folders_explain">Titel aus den markierten Ordnern (und deren Unterordnern) verschwinden aus der Bibliothek, der Suche und Android Auto. Auf dem Handy wird nichts gelöscht und deine Warteschlangen verlieren keine Titel.</string>
+    <string name="excluded_folders_section">Ausgeschlossen</string>
+    <string name="excluded_folders_all">Ordner mit Musik</string>
+    <string name="settings_gestures">Gesten</string>
+    <string name="settings_swipe_to_queue">Zum Einreihen wischen</string>
+    <string name="settings_swipe_to_queue_desc">Wische einen Titel nach rechts, um ihn als Nächstes abzuspielen, oder nach links, um ihn ans Ende der Warteschlange zu setzen</string>
+
+    <!-- Selección múltiple y deslizar -->
+    <plurals name="selected_count">
+        <item quantity="one">%d ausgewählt</item>
+        <item quantity="other">%d ausgewählt</item>
+    </plurals>
+    <string name="action_select_all">Alles auswählen</string>
+    <string name="action_clear_selection">Auswahl aufheben</string>
+    <string name="action_remove_from_favorites">Aus Favoriten entfernen</string>
+    <string name="msg_removed_from_playlist">%1$d aus der Playlist entfernt</string>
+    <string name="msg_removed_from_favorites">%1$d aus den Favoriten entfernt</string>
+    <string name="swipe_play_next">Als Nächstes</string>
+    <string name="swipe_add_to_queue">Einreihen</string>
+
+    <!-- Búsqueda -->
+    <string name="search_recent">Letzte Suchanfragen</string>
+    <string name="action_clear_history">Verlauf löschen</string>
+
+    <!-- Velocidad, tono y repetición A-B -->
+    <string name="speed">Tempo</string>
+    <string name="pitch">Tonhöhe</string>
+    <string name="speed_and_pitch">Tempo und Tonhöhe</string>
+    <string name="pitch_original">Original</string>
+    <string name="pitch_semitones">%1$s Halbtöne</string>
+    <string name="speed_pitch_hint">Das Tempo verändert die Tonhöhe nicht: Stelle sie separat ein, wenn du einen anderen Effekt möchtest. Die Einstellung bleibt erhalten.</string>
+    <string name="ab_mark_a">Punkt A setzen</string>
+    <string name="ab_mark_b">Punkt B setzen</string>
+    <string name="ab_new_range">Neuen A-B-Abschnitt beginnen</string>
+    <string name="ab_off">A-B-Wiederholung ausschalten</string>
+    <string name="ab_waiting_b">A · B fehlt</string>
+    <string name="ab_active">A-B</string>
+    <string name="msg_ab_point_a">Punkt A gesetzt: Setze B dort, wo es wieder von vorn beginnen soll</string>
+    <string name="msg_ab_active">A-B-Abschnitt wird wiederholt</string>
+    <string name="msg_ab_off">A-B-Wiederholung ausgeschaltet</string>
+
+    <!-- Sonido avanzado -->
+    <string name="skip_silence">Stille überspringen</string>
+    <string name="skip_silence_desc">Überspringt lange Stille (Hörbücher, Live-Aufnahmen, versteckte Titel)</string>
+    <string name="sound_volume">Lautstärke</string>
+    <string name="replay_gain">Lautstärke angleichen (ReplayGain)</string>
+    <string name="replay_gain_desc">Nutzt die ReplayGain-Tags jeder Datei. Nur die lautesten Titel werden leiser, daher übersteuert nichts. „Album“ behält die Unterschiede innerhalb eines Albums bei.</string>
+    <string name="replay_gain_off">Aus</string>
+    <string name="replay_gain_track">Titel</string>
+    <string name="replay_gain_album">Album</string>
+    <string name="output_profiles">Profil pro Audioausgabe</string>
+    <string name="output_profiles_desc">Weise jeder Ausgabe ein Profil zu: Es wird automatisch angewendet, sobald du diese Kopfhörer oder diesen Lautsprecher verbindest.</string>
+    <string name="output_current">Aktuelle Ausgabe</string>
+    <string name="output_speaker">Handylautsprecher</string>
+    <string name="output_wired">Kabelkopfhörer</string>
+    <string name="output_bluetooth">Bluetooth-Gerät</string>
+    <string name="output_usb">USB-Audio</string>
+    <string name="output_other">Andere Ausgabe</string>
+    <string name="output_profile_none">Kein festes Profil</string>
+    <string name="output_assigned">Ausgaben mit Profil</string>
+    <string name="output_assign">Profil für diese Ausgabe</string>
+    <string name="msg_output_profile_set">„%1$s“ wird mit %2$s angewendet</string>
+    <string name="msg_output_profile_cleared">%1$s hat kein festes Profil mehr</string>
+    <string name="auto_resume">Beim Verbinden von Kopfhörern fortsetzen</string>
+    <string name="auto_resume_desc">Setzt die Musik fort, wenn du Kopfhörer oder ein Bluetooth-Gerät verbindest, während Musika aktiv ist</string>
+
+    <!-- Letras en línea (LRCLIB) -->
+    <string name="action_search_lyrics_online">Songtext online suchen</string>
+    <string name="lyrics_searching">Suche läuft…</string>
+    <string name="msg_lyrics_downloaded">Songtext heruntergeladen und neben dem Titel gespeichert</string>
+    <string name="msg_lyrics_downloaded_cache">Songtext heruntergeladen und in Musika gespeichert</string>
+    <string name="msg_lyrics_online_not_found">Kein Songtext für diesen Titel auf LRCLIB</string>
+    <string name="msg_lyrics_online_error">Verbindung zu LRCLIB fehlgeschlagen</string>
+    <string name="lyrics_online_title">Songtext online suchen</string>
+    <string name="lyrics_online_query">Titel und Künstler</string>
+    <string name="lyrics_online_empty">Keine Ergebnisse. Versuche es mit einem anderen Text.</string>
+    <string name="lyrics_badge_synced">Synchronisiert</string>
+    <string name="lyrics_badge_plain">Nur Text</string>
+    <string name="lyrics_online_source">Songtexte von LRCLIB.net, einer offenen Datenbank</string>
+    <string name="msg_lyrics_loaded">Songtext geladen: Prüfe und speichere ihn</string>
+
+    <!-- Metadatos en línea (MusicBrainz) -->
+    <string name="action_lookup_metadata">Metadaten / Cover suchen</string>
+    <string name="metadata_title">Ergebnisse von MusicBrainz</string>
+    <string name="metadata_searching">Suche auf MusicBrainz…</string>
+    <string name="metadata_empty">Keine Ergebnisse für diesen Titel</string>
+    <string name="metadata_error">Verbindung zu MusicBrainz fehlgeschlagen</string>
+    <string name="metadata_confirm_title">Diese Daten übernehmen?</string>
+    <string name="metadata_include_cover">Cover ebenfalls herunterladen</string>
+    <string name="metadata_apply">Übernehmen</string>
+    <string name="metadata_downloading_cover">Cover wird heruntergeladen…</string>
+    <string name="metadata_source">Daten von MusicBrainz und Cover Art Archive. Nichts wird in der Datei gespeichert, bis du auf Speichern tippst.</string>
+    <string name="msg_metadata_applied">Daten übernommen: Prüfe und speichere sie</string>
+    <string name="msg_cover_not_found">Diese Ausgabe hat kein Cover im Cover Art Archive</string>
+
+    <!-- Widgets -->
+    <string name="widget_compact_name">Musika kompakt</string>
+    <string name="widget_compact_desc">Cover, Titel und Steuerung in einer Zeile</string>
+    <string name="widget_expanded_name">Musika-Player</string>
+    <string name="widget_expanded_desc">Großes Cover, aktive Warteschlange, „Gefällt mir“ und Steuerung</string>
+    <string name="widget_idle_title">Musika</string>
+    <string name="widget_idle_subtitle">Zum Fortsetzen auf Abspielen tippen</string>
+    <string name="widget_open_player">Player öffnen</string>
+
+    <!-- Tu resumen (estadísticas) -->
+    <string name="stats_title">Dein Rückblick</string>
+    <string name="stats_subtitle">Deine meistgehörten Titel, Künstler und Genres</string>
+    <string name="stats_week">Diese Woche</string>
+    <string name="stats_month">Dieser Monat</string>
+    <string name="stats_year">Dieses Jahr</string>
+    <string name="stats_all">Gesamt</string>
+    <string name="stats_listened">Hörzeit</string>
+    <plurals name="stats_plays">
+        <item quantity="one">%d Wiedergabe</item>
+        <item quantity="other">%d Wiedergaben</item>
+    </plurals>
+    <plurals name="stats_distinct_tracks">
+        <item quantity="one">%d verschiedener Titel</item>
+        <item quantity="other">%d verschiedene Titel</item>
+    </plurals>
+    <plurals name="stats_times">
+        <item quantity="one">%d Mal</item>
+        <item quantity="other">%d Mal</item>
+    </plurals>
+    <string name="stats_top_tracks">Meistgehörte Titel</string>
+    <string name="stats_top_artists">Meistgehörte Künstler</string>
+    <string name="stats_top_liked_artists">Künstler mit den meisten Favoriten</string>
+    <string name="stats_top_albums">Meistgehörte Alben</string>
+    <string name="stats_genres">Genres</string>
+    <string name="stats_unknown_genre">Ohne Genre</string>
+    <string name="stats_empty">In diesem Zeitraum wurde noch nichts gehört. Ein Titel zählt, wenn du ihn eine ganze Weile hörst.</string>
+    <string name="stats_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_minutes">%1$d min</string>
+
+    <!-- Copia de seguridad -->
+    <string name="settings_backup">Sicherung</string>
+    <string name="backup_export">Sicherung exportieren</string>
+    <string name="backup_export_desc">Favoriten, Playlists, Warteschlangen, Equalizer-Profile, Verlauf und Einstellungen in einer .json-Datei</string>
+    <string name="backup_restore">Sicherung wiederherstellen</string>
+    <string name="backup_restore_desc">Wird mit deinen vorhandenen Daten zusammengeführt: Nichts wird gelöscht</string>
+    <string name="backup_restore_confirm_title">Sicherung wiederherstellen?</string>
+    <string name="backup_restore_confirm_text">Favoriten, Playlists, Warteschlangen, Profile und Verlauf aus der Sicherung werden hinzugefügt und ihre Einstellungen übernommen. Playlists mit demselben Namen werden ergänzt und Warteschlangen aktualisiert; die laufende Warteschlange bleibt unverändert. Titel werden über ihren Pfad oder über Titel und Künstler gesucht.</string>
+    <string name="action_restore">Wiederherstellen</string>
+    <string name="backup_working">Sicherung wird verarbeitet…</string>
+    <string name="msg_backup_exported">Sicherung gespeichert: %1$d Playlists, %2$d Favoriten und %3$d Wiedergaben</string>
+    <string name="msg_backup_failed">Die Sicherung konnte nicht gespeichert werden</string>
+    <string name="msg_backup_invalid">Die Datei ist keine gültige Musika-Sicherung</string>
+    <string name="backup_restored_title">Sicherung wiederhergestellt</string>
+    <string name="backup_restored_text">Neue Favoriten: %1$d\nPlaylists: %2$d\nWarteschlangen: %3$d\nEqualizer-Profile: %4$d\nHinzugefügte Wiedergaben: %5$d</string>
+    <string name="backup_unresolved">%1$d von %2$d Titeln der Sicherung sind nicht auf diesem Handy und wurden übersprungen.</string>
+
+    <!-- Descarga de letras de toda la biblioteca -->
+    <string name="lyrics_bulk_title">Alle Songtexte herunterladen</string>
+    <string name="lyrics_bulk_desc">Sucht auf LRCLIB nach Titeln, die noch keinen Songtext haben, und speichert die Texte für die Offline-Anzeige</string>
+    <string name="lyrics_bulk_preparing">Wird vorbereitet…</string>
+    <string name="lyrics_bulk_progress">%1$d von %2$d Titeln · %3$d neue Songtexte</string>
+    <string name="lyrics_bulk_last">Letztes Mal: %1$d neue Songtexte, %2$d nicht gefunden</string>
+    <string name="lyrics_bulk_offline">Mangels Verbindung nach %1$d von %2$d Titeln angehalten (%3$d neue Songtexte)</string>
+    <string name="lyrics_bulk_cancelled">Angehalten. Du kannst erneut starten: Es geht mit den fehlenden weiter</string>
+    <string name="lyrics_bulk_confirm_title">Alle Songtexte herunterladen?</string>
+    <string name="lyrics_bulk_confirm_folder">Auf LRCLIB wird nach Songtexten für Titel gesucht, die noch keinen haben. Sie werden als .lrc-Dateien im gewählten Songtextordner gespeichert. Der Vorgang läuft im Hintergrund weiter, auch wenn du die App verlässt, und lässt sich über die Benachrichtigung anhalten.</string>
+    <string name="lyrics_bulk_confirm_cache">Auf LRCLIB wird nach Songtexten für Titel gesucht, die noch keinen haben. Da du keinen Songtextordner gewählt hast, werden sie in der App gespeichert (wähle einen Ordner, wenn du .lrc-Dateien möchtest). Der Vorgang läuft im Hintergrund weiter, auch wenn du die App verlässt, und lässt sich über die Benachrichtigung anhalten.</string>
+    <string name="action_stop">Anhalten</string>
+    <string name="action_start">Starten</string>
+    <string name="action_choose_folder">Ordner auswählen</string>
+    <string name="settings_tags">Tags und Cover</string>
+    <string name="tags_bulk_title">Infos und Cover ergänzen</string>
+    <string name="tags_bulk_desc">Sucht Cover, Album und Genre für Titel, denen sie fehlen, und speichert sie direkt in der Datei. Das Genre wird schnell pro Künstler ergänzt und bereits geprüfte Titel werden nicht erneut geprüft</string>
+    <string name="tags_bulk_progress">%1$d von %2$d Titeln · %3$d ergänzt</string>
+    <plurals name="tags_bulk_last">
+        <item quantity="one">Letztes Mal: %1$d Titel ergänzt, %2$d nicht gefunden</item>
+        <item quantity="other">Letztes Mal: %1$d Titel ergänzt, %2$d nicht gefunden</item>
+    </plurals>
+    <string name="tags_bulk_retry_not_found">Nicht gefundene erneut versuchen</string>
+    <plurals name="tags_bulk_retry_not_found_desc">
+        <item quantity="one">%1$d Titel wurde nicht gefunden; nur dieser wird geprüft</item>
+        <item quantity="other">%1$d Titel wurden nicht gefunden; nur diese werden geprüft</item>
+    </plurals>
+    <plurals name="tags_breakdown_covers">
+        <item quantity="one">%1$d Cover</item>
+        <item quantity="other">%1$d Cover</item>
+    </plurals>
+    <plurals name="tags_breakdown_genres">
+        <item quantity="one">%1$d Genre</item>
+        <item quantity="other">%1$d Genres</item>
+    </plurals>
+    <plurals name="tags_breakdown_albums">
+        <item quantity="one">%1$d Album</item>
+        <item quantity="other">%1$d Alben</item>
+    </plurals>
+    <plurals name="tags_breakdown_years">
+        <item quantity="one">%1$d Jahr</item>
+        <item quantity="other">%1$d Jahre</item>
+    </plurals>
+    <string name="tags_bulk_offline">Mangels Verbindung nach %1$d von %2$d Titeln angehalten (%3$d ergänzt)</string>
+    <string name="tags_bulk_cancelled">Angehalten. Du kannst erneut starten: Es geht mit den fehlenden weiter</string>
+    <string name="tags_bulk_cancelled_after">Nach %1$d von %2$d Titeln angehalten (%3$d ergänzt). Du kannst erneut starten: Es geht mit den fehlenden weiter</string>
+    <string name="tags_bulk_up_to_date">Alles aktuell: Keinem der %1$d geprüften Titel fehlte etwas</string>
+    <string name="tags_bulk_waiting">In Warteschlange: Startet, sobald eine Internetverbindung besteht</string>
+    <string name="tags_bulk_issue_rate_limited">%1$d wegen Netzwerklimit ausstehend (neuer Versuch beim nächsten Durchlauf)</string>
+    <string name="tags_bulk_issue_no_access">%1$d außerhalb des gewählten Musikordners: konnten nicht gespeichert werden</string>
+    <string name="tags_bulk_issue_unreadable">%1$d nicht lesbare Dateien (beschädigt oder ohne Audio)</string>
+    <string name="tags_bulk_issue_errors">%1$d mit Fehlern</string>
+    <string name="tags_fix_genres_title">Als Code gespeicherte Genres korrigieren</string>
+    <string name="tags_fix_genres_desc">Manche MP3s speichern das Genre als ID3-Nummer, etwa „(137)“ statt „Heavy Metal“, und nicht jeder Player versteht das. Es wird mit demselben Namen als Text geschrieben; eine Verbindung ist nicht nötig</string>
+    <string name="tags_fix_genres_action">Korrigieren</string>
+    <string name="tags_fix_genres_progress">Genres werden geprüft: %1$d von %2$d Titeln · %3$d korrigiert</string>
+    <string name="tags_fix_genres_last">Korrigierte Genres: %1$d von %2$d geprüften MP3-Titeln</string>
+    <string name="damaged_title">Beschädigte Dateien</string>
+    <string name="damaged_review">Prüfen</string>
+    <plurals name="tags_damaged_desc">
+        <item quantity="one">%1$d Datei ohne abspielbares Audio; prüfe sie und verschiebe sie in den Papierkorb</item>
+        <item quantity="other">%1$d Dateien ohne abspielbares Audio; prüfe sie und verschiebe sie in den Papierkorb</item>
+    </plurals>
+    <plurals name="damaged_summary">
+        <item quantity="one">%1$d beschädigte Datei</item>
+        <item quantity="other">%1$d beschädigte Dateien</item>
+    </plurals>
+    <string name="damaged_explain">Sie lassen sich nicht vollständig abspielen; meist sind es fehlgeschlagene Downloads oder Kopien. Prüfe die Liste und entferne die Markierung bei allem, was du behalten möchtest. Sie kommen in den Papierkorb des Handys: Du kannst sie 30 Tage lang über die Dateien-App wiederherstellen.</string>
+    <string name="damaged_explain_no_trash">Sie lassen sich nicht vollständig abspielen; meist sind es fehlgeschlagene Downloads oder Kopien. Prüfe die Liste und entferne die Markierung bei allem, was du behalten möchtest. Diese Android-Version hat keinen Papierkorb: Sie werden endgültig gelöscht.</string>
+    <string name="damaged_none">Keine beschädigten Dateien</string>
+    <string name="damaged_none_yet">Tippe auf „Beschädigte Dateien suchen“, um deine Bibliothek zu prüfen</string>
+    <string name="damaged_settings_desc">Findet leere, abgeschnittene oder tonlose Dateien und entfernt sie</string>
+    <string name="damaged_search">Suchen</string>
+    <string name="damaged_search_button">Beschädigte Dateien suchen</string>
+    <string name="damaged_scan_explain">Prüft jeden Titel der Bibliothek: leere, nicht mehr vorhandene, abgeschnittene Dateien oder solche ohne lesbares Audio. Formate, die Android nicht lesen kann, bleiben unberührt.</string>
+    <string name="damaged_scan_progress">%1$d von %2$d wird geprüft…</string>
+    <plurals name="damaged_scan_done">
+        <item quantity="one">%1$d Titel geprüft</item>
+        <item quantity="other">%1$d Titel geprüft</item>
+    </plurals>
+    <string name="damaged_reason_missing">Die Datei existiert nicht mehr</string>
+    <string name="damaged_reason_empty">Leere Datei (0 Byte)</string>
+    <string name="damaged_reason_no_audio">Kein lesbares Audio</string>
+    <string name="damaged_reason_truncated">Abgeschnitten: Das Ende ist nicht lesbar</string>
+    <plurals name="damaged_trash">
+        <item quantity="one">%1$d in den Papierkorb (%2$s)</item>
+        <item quantity="other">%1$d in den Papierkorb (%2$s)</item>
+    </plurals>
+    <plurals name="damaged_delete">
+        <item quantity="one">%1$d Datei löschen (%2$s)</item>
+        <item quantity="other">%1$d Dateien löschen (%2$s)</item>
+    </plurals>
+    <string name="damaged_confirm_title">Beschädigte Dateien löschen?</string>
+    <plurals name="damaged_confirm_text">
+        <item quantity="one">%1$d Datei wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">%1$d Dateien werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
+    <string name="msg_damaged_deleted">Gelöschte beschädigte Dateien: %1$d</string>
+    <string name="tags_bulk_confirm_title">Infos und Cover ergänzen?</string>
+    <string name="tags_bulk_confirm_text">Fehlende Cover, Alben und Genres werden gesucht und in jeder Datei gespeichert, im selben Ordner. Nur leere Felder werden ausgefüllt: Vorhandenes wird nicht geändert. Fehlt bei einem Titel der Künstler, wird er nur dann aus dem Ordnernamen übernommen, wenn er zum Ergebnis passt. Das Genre wird zur Beschleunigung nur einmal pro Künstler abgefragt; bei fehlenden Alben und Covern wird das Tempolimit von MusicBrainz eingehalten. Der Vorgang läuft im Hintergrund weiter und lässt sich über die Benachrichtigung anhalten.</string>
+    <string name="tags_bulk_confirm_folder">Die Dateien im gewählten Musikordner werden geändert.</string>
+    <string name="tags_bulk_confirm_need_folder">Damit deine Dateien geändert werden können, wähle auf dem nächsten Bildschirm den Ordner Music und tippe auf „Diesen Ordner verwenden“. Das ist nur einmal nötig.</string>
+    <string name="preview_play">Vor dem Download anhören</string>
+    <string name="preview_stop">Stopp</string>
+    <string name="preview_error">Dieser Titel konnte nicht abgespielt werden</string>
+    <string name="msg_lyrics_moved">%1$d Songtexte in den gewählten Ordner verschoben</string>
+
+    <!-- Protección de No me gusta -->
+    <string name="settings_dislike_action">Schaltfläche „Gefällt mir nicht“</string>
+    <string name="settings_dislike_action_desc">Lege fest, ob sie die Datei in den Papierkorb verschiebt (30 Tage wiederherstellbar) oder nur aus der Warteschlange entfernt</string>
+    <string name="settings_dislike_trash">Papierkorb</string>
+    <string name="settings_dislike_skip">Nur entfernen</string>
+    <string name="dislike_confirm_title">Gefällt dir dieser Titel nicht?</string>
+    <string name="dislike_confirm_text">Er wird aus der Warteschlange entfernt und „%1$s“ wird in den Papierkorb des Geräts verschoben.</string>
+    <string name="action_dislike_confirm">In den Papierkorb</string>
+    <string name="msg_disliked_skipped">Aus der Warteschlange entfernt</string>
+
+    <!-- Carpeta Music configurable y listas inteligentes -->
+    <string name="settings_only_music_folder">Nur den Ordner Music lesen</string>
+    <string name="settings_only_music_folder_desc">Ignoriert Audiodateien aus anderen Ordnern wie WhatsApp oder Aufnahmen. Schalte es aus, wenn du Musik in Downloads oder einem anderen Ordner der SD-Karte hast</string>
+    <string name="smart_playlists_title">Intelligente Playlists</string>
+    <string name="your_playlists_title">Deine Playlists</string>
+    <string name="smart_recently_added">Diesen Monat hinzugefügt</string>
+    <string name="smart_most_played">Meistgehört</string>
+    <string name="smart_never_played">Nie gehört</string>
+    <string name="smart_lossless">Hohe Qualität</string>
+    <string name="smart_playlist_empty">Noch kein Titel erfüllt dieses Kriterium.</string>
+
+    <!-- Selector de salida de audio -->
+    <string name="action_output_switcher">Audioausgabe</string>
+    <string name="home_rediscover">Wiederentdecken</string>
+
+    <!-- Desfase de letras y tarjetas compartibles -->
+    <string name="lyrics_offset_zero">0,0 s</string>
+    <string name="action_share_card">Karte teilen</string>
+    <string name="lyrics_share_verses">Teilen (%1$d)</string>
+
+    <!-- EQ 10 bandas y fundido al pausar -->
+    <string name="eq_preamp">Vorverstärker</string>
+    <string name="smooth_play_pause">Sanftes Ausblenden beim Pausieren</string>
+    <string name="smooth_play_pause_desc">Senkt und hebt die Lautstärke beim Pausieren oder Fortsetzen sanft, statt abrupt abzubrechen</string>
+
+    <!-- Accesos directos del launcher -->
+    <string name="shortcut_shuffle_short">Zufall</string>
+    <string name="shortcut_shuffle_long">Alles zufällig abspielen</string>
+    <string name="shortcut_favorites_long">Favoriten öffnen</string>
+    <string name="shortcut_search_long">In der Bibliothek suchen</string>
+    <string name="eq_band_a11y">Band %1$s</string>
+    <string name="unknown_artist">Unbekannter Künstler</string>
+    <string name="unknown_album">Unbekanntes Album</string>
+    <string name="volume_sd">SD-Karte (%1$s)</string>
+    <string name="queue_default_name">Warteschlange %1$d</string>
+    <string name="stats_previous">Vorheriger Zeitraum</string>
+    <string name="stats_next">Nächster Zeitraum</string>
+    <string name="stats_more_than_week">%1$d %% mehr als in der Vorwoche</string>
+    <string name="stats_less_than_week">%1$d %% weniger als in der Vorwoche</string>
+    <string name="stats_same_as_week">Wie in der Vorwoche</string>
+    <string name="stats_more_than_month">%1$d %% mehr als im Vormonat</string>
+    <string name="stats_less_than_month">%1$d %% weniger als im Vormonat</string>
+    <string name="stats_same_as_month">Wie im Vormonat</string>
+    <string name="stats_more_than_year">%1$d %% mehr als im Vorjahr</string>
+    <string name="stats_less_than_year">%1$d %% weniger als im Vorjahr</string>
+    <string name="stats_same_as_year">Wie im Vorjahr</string>
+    <string name="stats_same_point">bis zum selben Datum</string>
+    <string name="stats_streak">Aktuelle Serie</string>
+    <string name="stats_longest_streak">Längste Serie</string>
+    <string name="stats_daily_average">Durchschnitt pro aktivem Tag</string>
+    <string name="stats_active_days">Tage mit Musik</string>
+    <string name="stats_new_tracks">Neue Titel</string>
+    <string name="stats_new_artists">Neue Künstler</string>
+    <string name="stats_activity">Aktivität</string>
+    <string name="stats_hours">Wann du hörst</string>
+    <string name="stats_peak">Maximum: %1$s</string>
+    <string name="stats_order_plays">Nach Wiedergaben</string>
+    <string name="stats_order_time">Nach Zeit</string>
+    <string name="stats_show_more">Mehr anzeigen</string>
+    <string name="stats_show_less">Weniger anzeigen</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <string name="smart_new">Neue intelligente Playlist</string>
+    <string name="smart_new_desc">Mit deinen eigenen Regeln</string>
+    <string name="smart_edit">Regeln bearbeiten</string>
+    <string name="smart_name">Name</string>
+    <string name="smart_default_name">Meine intelligente Playlist</string>
+    <string name="smart_rules_hint">Die Playlist aktualisiert sich selbst mit allen Titeln, die sämtliche gewählten Regeln erfüllen.</string>
+    <string name="smart_artist">Künstler enthält</string>
+    <string name="smart_year_from">Ab Jahr</string>
+    <string name="smart_year_to">Bis Jahr</string>
+    <string name="smart_plays">Wiedergaben</string>
+    <string name="smart_plays_never">Keine</string>
+    <string name="smart_plays_min">%1$d oder mehr</string>
+    <string name="smart_added">Hinzugefügt in den letzten</string>
+    <string name="smart_silent">Nicht gehört seit</string>
+    <string name="smart_any">Egal</string>
+    <string name="smart_days">%1$d Tagen</string>
+    <string name="smart_only_favorites">Nur Favoriten</string>
+    <string name="smart_only_lossless">Nur hohe Qualität (verlustfrei)</string>
+    <string name="smart_sort">Sortierung</string>
+    <string name="smart_sort_title">Titel</string>
+    <string name="smart_sort_artist">Künstler</string>
+    <string name="smart_sort_newest">Neueste</string>
+    <string name="smart_sort_most_played">Meistgehört</string>
+    <string name="smart_sort_least_recent">Am längsten nicht gehört</string>
+    <string name="smart_limit">Maximale Titelanzahl</string>
+    <string name="smart_no_limit">Unbegrenzt</string>
+    <string name="smart_delete_confirm">Die Playlist „%1$s“ wird gelöscht. Die Titel bleiben unberührt.</string>
+    <string name="auto_backup">Automatische Sicherung</string>
+    <string name="auto_backup_desc">Speichert automatisch eine Sicherung im gewählten Ordner und behält die letzten %1$d</string>
+    <string name="auto_backup_last">Letzte Sicherung: %1$s</string>
+    <string name="auto_backup_off">Aus</string>
+    <string name="auto_backup_daily">Täglich</string>
+    <string name="auto_backup_weekly">Wöchentlich</string>
+    <string name="auto_backup_folder">Ordner für Sicherungen</string>
+    <string name="auto_backup_error_folder">In den Ordner kann nicht geschrieben werden. Wähle ihn erneut aus.</string>
+    <string name="auto_backup_error_library">Keine Sicherung erstellt: Auf dem Handy wurden keine Titel gefunden.</string>
+</resources>
