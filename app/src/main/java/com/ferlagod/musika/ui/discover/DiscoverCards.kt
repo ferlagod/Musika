@@ -78,7 +78,7 @@ internal fun ArtistCard(artist: DiscoveredItem.Artist, onHide: (() -> Unit)? = n
         if (onHide != null) {
             LongPressMenu(menu, { menu = false }, listOf(stringResource(R.string.discover_hide_artist, artist.name) to onHide))
         }
-        ArtistAvatar(artist.name, 120.dp)
+        ArtistAvatar(artist.name, 120.dp, inDiscover = true)
         Spacer(Modifier.height(8.dp))
         Text(
             artist.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2,
@@ -93,7 +93,7 @@ internal fun NameArtistCard(name: String, onClick: () -> Unit) {
         Modifier.width(128.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ArtistAvatar(name, 120.dp)
+        ArtistAvatar(name, 120.dp, inDiscover = true)
         Spacer(Modifier.height(8.dp))
         Text(
             name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2,

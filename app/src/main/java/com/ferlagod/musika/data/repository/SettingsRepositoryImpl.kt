@@ -49,6 +49,7 @@ class SettingsRepositoryImpl @Inject constructor(
             sort = p.toSort(),
             dislikeAction = enumOr(p[DISLIKE_ACTION], DislikeAction.DELETE),
             onlyMusicFolder = p[ONLY_MUSIC_FOLDER] ?: true,
+            onlineArtistPhotos = p[ONLINE_ARTIST_PHOTOS] ?: true,
         )
     }.distinctUntilChanged()
 
@@ -64,6 +65,10 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setOnlyMusicFolder(onlyMusic: Boolean) {
         dataStore.edit { it[ONLY_MUSIC_FOLDER] = onlyMusic }
+    }
+
+    override suspend fun setOnlineArtistPhotos(enabled: Boolean) {
+        dataStore.edit { it[ONLINE_ARTIST_PHOTOS] = enabled }
     }
 
     override suspend fun setMinTrackDuration(seconds: Int) {
@@ -222,6 +227,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val SWIPE_TO_QUEUE = booleanPreferencesKey("swipe_to_queue")
         val DISLIKE_ACTION = stringPreferencesKey("dislike_action")
         val ONLY_MUSIC_FOLDER = booleanPreferencesKey("only_music_folder")
+        val ONLINE_ARTIST_PHOTOS = booleanPreferencesKey("online_artist_photos")
         val MIN_DURATION_SEC = intPreferencesKey("min_track_duration_sec")
         val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
         val SORT_TRACKS = stringPreferencesKey("sort_tracks")

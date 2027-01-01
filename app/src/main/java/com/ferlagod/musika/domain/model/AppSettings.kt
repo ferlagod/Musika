@@ -25,6 +25,11 @@ data class AppSettings(
     val dislikeAction: DislikeAction = DislikeAction.DELETE,
     /** Si está activo, la biblioteca solo lee la carpeta Music/ de cada volumen (evita audios de WhatsApp). */
     val onlyMusicFolder: Boolean = true,
+    /**
+     * Buscar en YouTube Music las fotos de los artistas de la biblioteca (envía sus nombres).
+     * Activado por defecto; se puede apagar en Ajustes → Privacidad. «Descubrir» no depende de este ajuste (ya consulta esos servicios al abrirse).
+     */
+    val onlineArtistPhotos: Boolean = true,
 ) {
     val libraryFilter: LibraryFilter get() = LibraryFilter(minTrackDurationSec * 1000L, excludedFolders)
 }

@@ -5,9 +5,14 @@ import com.ferlagod.musika.data.discover.MusicMatching
 import com.ferlagod.musika.data.local.db.dao.ArtistImageDao
 import com.ferlagod.musika.data.local.db.entity.ArtistImageEntity
 import com.ferlagod.musika.data.remote.youtube.YouTubeMusicSource
+import com.ferlagod.musika.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
@@ -16,14 +21,23 @@ import javax.inject.Singleton
 
 /**
  * Fotos de artistas tomadas de YouTube Music. Se buscan solo cuando un artista aparece en pantalla
- * y se guardan en Room: las encontradas valen 60 días y las no encontradas se reintentan a la semana.
+ * (y, fuera de «Descubrir», solo si el usuario no lo ha desactivado: ver [enabled]) y se guardan en Room:
+ * las encontradas valen 60 días y las no encontradas se reintentan a la semana.
  */
 @Singleton
 class ArtistImageRepository @Inject constructor(
     private val dao: ArtistImageDao,
     private val youtube: YouTubeMusicSource,
+    settings: SettingsRepository,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
+    /**
+     * Se pueden buscar fotos para los artistas de la biblioteca. Empieza en `false` hasta leer los
+     * ajustes, para no consultar nada si el usuario las ha desactivado.
+     */
+    val enabled: StateFlow<Boolean> = settings.settings.map { it.onlineArtistPhotos }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
     private val memory = ConcurrentHashMap<String, Result>()
     private val inFlight = ConcurrentHashMap<String, Deferred<String?>>()
     private val network = Semaphore(3)

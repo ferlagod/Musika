@@ -181,6 +181,7 @@ class SettingsViewModel @Inject constructor(
     fun setSwipeToQueue(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSwipeToQueue(enabled) }
     fun setDislikeAction(action: DislikeAction) = viewModelScope.launch { settingsRepository.setDislikeAction(action) }
     fun setOnlyMusicFolder(onlyMusic: Boolean) = viewModelScope.launch { settingsRepository.setOnlyMusicFolder(onlyMusic) }
+    fun setOnlineArtistPhotos(enabled: Boolean) = viewModelScope.launch { settingsRepository.setOnlineArtistPhotos(enabled) }
     fun setMinDuration(seconds: Int) = viewModelScope.launch { settingsRepository.setMinTrackDuration(seconds) }
 
     private val _backupBusy = MutableStateFlow(false)
@@ -487,6 +488,16 @@ fun SettingsScreen(
                         onDismiss = { editingKey = false },
                     )
                 }
+            }
+
+            SettingsCard(stringResource(R.string.settings_privacy)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_artist_photos)) },
+                    supportingContent = { Text(stringResource(R.string.settings_artist_photos_desc)) },
+                    leadingContent = { Icon(Icons.Default.Person, null) },
+                    trailingContent = { Switch(checked = settings.onlineArtistPhotos, onCheckedChange = vm::setOnlineArtistPhotos) },
+                    colors = transparentItemColors(),
+                )
             }
 
             SettingsCard(stringResource(R.string.settings_library)) {

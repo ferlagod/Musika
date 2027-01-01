@@ -46,7 +46,7 @@ fun DiscoverArtistScreen(onBack: () -> Unit, vm: DiscoverArtistViewModel = hiltV
             is ArtistTracksState.Loaded -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                 item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        ArtistAvatar(vm.route.name, 168.dp)
+                        ArtistAvatar(vm.route.name, 168.dp, inDiscover = true)
                         Spacer(Modifier.height(12.dp))
                         Text(vm.route.name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                         vm.route.seed?.let {

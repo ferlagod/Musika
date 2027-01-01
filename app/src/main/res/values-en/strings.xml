@@ -135,7 +135,7 @@
 
     <!-- Permission -->
     <string name="permission_title">Your music, on your phone</string>
-    <string name="permission_text">Musika needs access to audio files on your device to display and play your library. Everything stays on your device.</string>
+    <string name="permission_text">Musika needs access to audio files on your device to display and play your library. Your files never leave your phone.</string>
     <string name="permission_blocked">Permission is disabled. Enable it in Settings › Permissions › Music and audio.</string>
 
     <!-- Settings -->
@@ -322,6 +322,9 @@
     <string name="download_error_network">Network error</string>
 
     <!-- Discover settings -->
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_artist_photos">Online artist photos</string>
+    <string name="settings_artist_photos_desc">Looks up photos of the artists in your library on YouTube Music. This sends their names to YouTube (Google). When off, their initials are shown; Discover still shows photos</string>
     <string name="settings_discover">Discover</string>
     <string name="settings_lastfm_key">Last.fm API key</string>
     <string name="settings_lastfm_key_none">Not set: using Deezer</string>

@@ -97,6 +97,7 @@ data class SettingsEntry(
     val gaplessAlbums: Boolean? = null,
     val smoothPlayPause: Boolean? = null,
     val onlyMusicFolder: Boolean? = null,
+    val onlineArtistPhotos: Boolean? = null,
     val dislikeAction: String? = null,
     val eqEnabled: Boolean? = null,
     val eqBandLevels: List<Int>? = null,

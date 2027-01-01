@@ -69,13 +69,27 @@ También puedes descargar el último archivo `.apk` directamente desde la secci�
 - **Editor de etiquetas y letras** integrado (JAudioTagger) con búsqueda online.
 - **Completado automático en segundo plano:** rellena únicamente campos vacíos (carátulas, álbum, año y género musical) combinando herencia local, iTunes Search (portadas 600×600 y género rápido por artista), MusicBrainz y Cover Art Archive, con compresión automática de portadas, desglose por tipo y reintento selectivo de no encontradas.
 - **Descubrir:** recomendaciones a partir de tus Favoritas, tu historial y **tus géneros más escuchados** (chips interactivos por género y playlists recomendadas), escucha previa sin descargar y descargas integradas. Los artistas parecidos y las novedades salen de Deezer (con ListenBrainz y MusicBrainz de reserva) y el resto de YouTube Music, sin clave ni cuenta; opcionalmente puedes poner tu propia clave de Last.fm.
-- **Privacidad:** no hay cuentas ni analíticas. Para recomendar, *Descubrir* envía a esos servicios solo nombres de artistas, canciones y géneros de tu biblioteca, y nada si no abres esa pestaña.
+- **Privacidad:** no hay cuentas ni analíticas, y la app solo se conecta para las funciones que se detallan en [Privacidad](#privacidad).
 
 ### Integración con Android y diseño
 - **Android Auto:** pestañas Recientes, Biblioteca, Carpetas y Listas, con carátulas, búsqueda y búsqueda por voz.
 - **Notificación y reanudación del sistema:** controles rápidos y soporte de *Media Resumption* en SystemUI y botones Bluetooth.
 - **Widgets y accesos directos:** widgets de pantalla de inicio (compacto y expandido con Jetpack Glance) y accesos directos del launcher (*Mezcla aleatoria*, *Favoritas*, *Buscar*).
 - **Personalización:** tema claro/oscuro/sistema, Material You (Android 12+), **Negro puro OLED**, acento dinámico desde la carátula, tipografía *Plus Jakarta Sans*, navegación adaptativa (`NavigationRail` en pantallas anchas) e interfaz en **español e inglés**.
+
+## Privacidad
+
+Musika no tiene cuentas, anuncios ni analíticas, y tu música, listas e historial no se suben a ningún servidor de la app. Solo se conecta a servicios externos en estos casos:
+
+| Función | Cuándo se conecta | Qué envía | A quién |
+|---|---|---|---|
+| *Descubrir* | Al abrir la pestaña, buscar o escuchar una muestra | Artistas, canciones y géneros de tu biblioteca, y lo que busques | YouTube, Deezer, ListenBrainz, MusicBrainz, Cover Art Archive y, si pones tu clave, Last.fm |
+| Fotos de artistas de tu biblioteca | Automáticamente, al aparecer un artista en pantalla. Se puede desactivar en *Ajustes → Privacidad → Fotos de artistas en línea* | Nombres de los artistas que aparecen en pantalla | YouTube |
+| Letras | Al pedir una descarga, individual o masiva | Título, artista, álbum y duración | LRCLIB |
+| Etiquetas y carátulas | Al buscar en el editor o iniciar el completado automático | Título, artista y álbum | MusicBrainz, Cover Art Archive e iTunes Search |
+| Descargas | Al descargar, al ver la lista de descargas y, una sola vez, al reparar descargas antiguas sin etiquetas | La dirección del audio o de la carátula | YouTube y el servidor de la carátula |
+
+Como en cualquier conexión, esos servicios ven también tu dirección IP. Aparte, si tienes activada la copia de seguridad de Android, el sistema puede guardar los datos de la app en tu cuenta de Google.
 
 ## Requisitos
 

@@ -151,7 +151,7 @@ class BackupTest {
     }
 
     private fun settingsA() = mockk<SettingsRepository>(relaxed = true) {
-        coEvery { settings } returns flowOf(AppSettings(themeMode = ThemeMode.DARK, minTrackDurationSec = 30, excludedFolders = setOf("external_primary:Ringtones"), dislikeAction = DislikeAction.SKIP_ONLY, onlyMusicFolder = false))
+        coEvery { settings } returns flowOf(AppSettings(themeMode = ThemeMode.DARK, minTrackDurationSec = 30, excludedFolders = setOf("external_primary:Ringtones"), dislikeAction = DislikeAction.SKIP_ONLY, onlyMusicFolder = false, onlineArtistPhotos = false))
         coEvery { equalizer } returns flowOf(EqualizerSettings(enabled = true, bandLevels = listOf(300, 0, -200), bassBoost = 500, preamp = -300, profileName = "Rock"))
         coEvery { transitions } returns flowOf(TransitionSettings(crossfadeMs = 4000))
         coEvery { sound } returns flowOf(SoundSettings(speed = 1.25f, replayGain = ReplayGainMode.ALBUM, deviceProfiles = mapOf("bt:Coche" to "Rock")))
@@ -226,6 +226,7 @@ class BackupTest {
         coVerify { settingsB.setMinTrackDuration(30) }
         coVerify { settingsB.setDislikeAction(DislikeAction.SKIP_ONLY) }
         coVerify { settingsB.setOnlyMusicFolder(false) }
+        coVerify { settingsB.setOnlineArtistPhotos(false) }
         coVerify { smartB.addMissing(listOf("Rock viejo" to SmartRules(genres = listOf("Rock"), yearTo = 1990))) }
         coVerify { offsetsB.addMissing(mapOf("Music/a.mp3" to 500L)) }
         coVerify { settingsB.setFolderExcluded("external_primary:Ringtones", true) }

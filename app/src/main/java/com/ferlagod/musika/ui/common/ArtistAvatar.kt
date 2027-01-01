@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.ferlagod.musika.data.repository.ArtistImageRepository
 import dagger.hilt.EntryPoint
@@ -39,15 +40,27 @@ interface ArtistImagesEntryPoint {
 private fun artistImages(context: Context) =
     EntryPointAccessors.fromApplication(context.applicationContext, ArtistImagesEntryPoint::class.java).artistImages()
 
-/**
- * Foto circular del artista (de YouTube Music). Mientras carga, o si no hay foto, se ven sus
- * iniciales sobre un color estable derivado del nombre.
- */
+/** URL de la foto, o `null` sin consultar nada en línea si el usuario ha desactivado las fotos. */
 @Composable
-fun ArtistAvatar(name: String, size: Dp, modifier: Modifier = Modifier) {
+private fun artistPhotoUrl(name: String, inDiscover: Boolean): String? {
     val context = LocalContext.current
     val repo = remember { artistImages(context) }
-    val url by produceState(initialValue = repo.cached(name), name) { value = repo.imageFor(name) }
+    val enabled by repo.enabled.collectAsStateWithLifecycle()
+    val allowed = inDiscover || enabled
+    val url by produceState(initialValue = if (allowed) repo.cached(name) else null, name, allowed) {
+        value = if (allowed) repo.imageFor(name) else null
+    }
+    return url.takeIf { allowed }
+}
+
+/**
+ * Foto circular del artista (de YouTube Music). Mientras carga, o si no hay foto, se ven sus
+ * iniciales sobre un color estable derivado del nombre. Fuera de «Descubrir» ([inDiscover]) solo hay
+ * foto si el usuario no ha desactivado las fotos en línea.
+ */
+@Composable
+fun ArtistAvatar(name: String, size: Dp, modifier: Modifier = Modifier, inDiscover: Boolean = false) {
+    val url = artistPhotoUrl(name, inDiscover)
     Box(modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {
         Initials(name, size)
         if (url != null) {
@@ -62,9 +75,7 @@ fun ArtistAvatar(name: String, size: Dp, modifier: Modifier = Modifier) {
  */
 @Composable
 fun ArtistImage(name: String, modifier: Modifier = Modifier, initialsSize: Dp = 160.dp) {
-    val context = LocalContext.current
-    val repo = remember { artistImages(context) }
-    val url by produceState(initialValue = repo.cached(name), name) { value = repo.imageFor(name) }
+    val url = artistPhotoUrl(name, inDiscover = false)
     Box(modifier, contentAlignment = Alignment.Center) {
         Initials(name, initialsSize)
         if (url != null) {

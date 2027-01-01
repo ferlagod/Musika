@@ -146,6 +146,7 @@ class BackupRepositoryImpl @Inject constructor(
                 gaplessAlbums = transitions.gaplessAlbums,
                 smoothPlayPause = transitions.smoothPlayPause,
                 onlyMusicFolder = app.onlyMusicFolder,
+                onlineArtistPhotos = app.onlineArtistPhotos,
                 dislikeAction = app.dislikeAction.name,
                 eqEnabled = eq.enabled,
                 eqBandLevels = eq.bandLevels,
@@ -251,6 +252,7 @@ class BackupRepositoryImpl @Inject constructor(
         s.artworkAccent?.let { settings.setArtworkAccent(it) }
         s.swipeToQueue?.let { settings.setSwipeToQueue(it) }
         s.onlyMusicFolder?.let { settings.setOnlyMusicFolder(it) }
+        s.onlineArtistPhotos?.let { settings.setOnlineArtistPhotos(it) }
         s.dislikeAction?.let { name -> DislikeAction.entries.firstOrNull { it.name == name } }?.let { settings.setDislikeAction(it) }
         s.minTrackDurationSec?.let { settings.setMinTrackDuration(it) }
         s.excludedFolders?.let { wanted ->

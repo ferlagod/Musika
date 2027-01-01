@@ -135,7 +135,7 @@
 
     <!-- Permiso -->
     <string name="permission_title">Tu música, en tu móvil</string>
-    <string name="permission_text">Musika necesita acceso a los archivos de audio del dispositivo para mostrar y reproducir tu biblioteca. Todo se queda en tu móvil.</string>
+    <string name="permission_text">Musika necesita acceso a los archivos de audio del dispositivo para mostrar y reproducir tu biblioteca. Tus archivos no salen de tu móvil.</string>
     <string name="permission_blocked">El permiso está desactivado. Actívalo en Ajustes › Permisos › Música y audio.</string>
 
     <!-- Ajustes -->
@@ -323,6 +323,9 @@
     <string name="download_error_network">Error de red</string>
 
     <!-- Fase 5: Ajustes -->
+    <string name="settings_privacy">Privacidad</string>
+    <string name="settings_artist_photos">Fotos de artistas en línea</string>
+    <string name="settings_artist_photos_desc">Busca en YouTube Music las fotos de los artistas de tu biblioteca. Para ello envía sus nombres a YouTube (Google). Si está desactivado, se ven sus iniciales; Descubrir muestra fotos igualmente</string>
     <string name="settings_discover">Descubrir</string>
     <string name="settings_lastfm_key">Clave de Last.fm</string>
     <string name="settings_lastfm_key_none">Sin configurar: se usa Deezer</string>
